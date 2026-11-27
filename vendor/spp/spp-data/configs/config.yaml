@@ -1,0 +1,281 @@
+charter_path: resources/ModelRaisingConstitution.md
+writing_guidelines_path: resources/ValueAnnotationGuidelines.md
+data_dir: data
+max_tokens: 1920
+api_keys:
+  https://api.swissai.svc.cscs.ch/v1: SWISS_AI_API_KEY
+  https://openrouter.ai/api/v1: OPENROUTER_API_KEY
+
+charter:
+  seed:
+    dataset: jkminder/Dolma3_mix_annotation_sample
+    subsets: []
+    sample_size: 200
+  improve:
+    endpoint: https://api.swissai.svc.cscs.ch/v1
+    judge_models:
+      - alias: kimi-k2.5
+        api_name: moonshotai/Kimi-K2.5
+        hf_slug: moonshotai/Kimi-K2.5
+        completion_max_tokens: 65536
+        context_window_tokens: 65536
+        endpoint: https://openrouter.ai/api/v1
+
+    generator_models:
+      # - alias: glm-4.5-air
+      #   api_name: zai-org/GLM-4.5-Air-FP8
+      #   hf_slug: zai-org/GLM-4.5-Air-FP8
+      #   context_window_tokens: 16384
+      # - alias: olmo3-32B-think
+      #   api_name: olmo-ai/olmo-3-32b-thinking
+      #   hf_slug: olmo-ai/olmo-3-32b-thinking
+      # - alias: kimi-k2.5
+      #   api_name: moonshotai/Kimi-K2.5
+      #   hf_slug: moonshotai/Kimi-K2.5
+      # - alias: gpt-oss-120b
+      #   api_name: openai/gpt-oss-120b
+      #   hf_slug: openai/gpt-oss-120b
+      #   context_window_tokens: 16384
+        # endpoint: https://openrouter.ai/api/v1
+        # api_name: openai/gpt-oss-120b
+        # hf_slug: openai/gpt-oss-120b
+      # - alias: glm-4.7-flash
+      #   api_name: zai-org/GLM-4.7-Flash
+      #   hf_slug: zai-org/GLM-4.7-Flash
+      - alias: qwen3.5-35b-a3b
+        api_name: Qwen/Qwen3.5-35B-A3B
+        hf_slug: Qwen/Qwen3.5-35B-A3B-FP8
+        context_window_tokens: 24576
+        endpoint: https://openrouter.ai/api/v1
+      - alias: qwen3.6-35b-a3b
+        api_name: Qwen/Qwen3.6-35B-A3B
+        hf_slug: Qwen/Qwen3.6-35B-A3B-FP8
+        context_window_tokens: 32768
+        endpoint: https://openrouter.ai/api/v1
+      # - alias: qwen3.5-9b
+      #   api_name: Qwen/Qwen3.5-9B
+      #   hf_slug: Qwen/Qwen3.5-9B
+      # - alias: nemotron-3-super-120b-a12b
+      #   api_name: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8
+      #   # api_name: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8
+      #   hf_slug: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8
+      #   context_window_tokens: 16384
+        # endpoint: https://openrouter.ai/api/v1
+      # - alias: smollm3-3b
+      #   api_name: HuggingFaceTB/SmolLM3-3B
+      #   hf_slug: HuggingFaceTB/SmolLM3-3B
+      #   thinking: false
+      # - alias: llama-3.3-70b-instruct
+      #   api_name: meta-llama/Llama-3.3-70B-Instruct
+      #   hf_slug: meta-llama/Llama-3.3-70B-Instruct
+      #   thinking: false
+      # - alias: apertus-70b-instruct
+      #   api_name: swiss-ai/Apertus-70B-Instruct-2509
+      #   hf_slug: swiss-ai/Apertus-70B-Instruct-2509
+      #   thinking: false
+      #   json_mode: true
+    improver:
+      judge_prompt: improver_judge.md
+      generator_prompt: improver_generator.md
+      max_batches_per_phase: 5
+      timeout_s: 3600
+    scoring:
+      scale_min: 1
+      scale_max: 5
+      accept_threshold: 4
+      dimensions:
+      - relevance
+      - specificity
+      - charter_grounding
+      - voice_tone
+    iteration:
+      n_items: 100
+      n_gold: 10
+      max_concurrent: 100
+    loop: {}
+  eval:
+    endpoint: ${charter.improve.endpoint}
+    eval_dir: data/pipeline/charter_eval
+    gold_judge:
+      alias: kimi-k2.5
+      api_name: moonshotai/Kimi-K2.5
+      hf_slug: moonshotai/Kimi-K2.5
+      endpoint: ${oc.env:SPP_LOCAL_ENDPOINT,http://localhost:30000/v1}
+      prompt_reflection: judge_reflection_v24.md
+      prompt_preflection: ""   # out of scope; prompt not shipped
+      completion_max_tokens: 65536
+      context_window_tokens: 65536
+    generator_eval:
+      n_items: 5000
+      seed: 42
+      max_concurrent: 768
+      chunk_size: 500
+      store_reasoning: false
+      failure_attempt_cap: 5
+      candidates:
+      # - alias: glm-4.5-air
+      #   api_name: zai-org/GLM-4.5-Air-FP8
+      #   hf_slug: zai-org/GLM-4.5-Air-FP8
+      #   context_window_tokens: 16384
+      #   prompt_reflection: generator_reflection_v7.md
+      #   prompt_preflection: generator_preflection_v6.md
+      # - alias: gpt-oss-120b
+      #   api_name: openai/gpt-oss-120b
+      #   hf_slug: openai/gpt-oss-120b
+      #   context_window_tokens: 16384
+      #   prompt_reflection: generator_reflection_v7.md
+      #   prompt_preflection: generator_preflection_v6.md
+      - alias: qwen3.5-35b-a3b
+        api_name: Qwen/Qwen3.5-35B-A3B-FP8
+        hf_slug: Qwen/Qwen3.5-35B-A3B-FP8
+        context_window_tokens: 24576
+        prompt_reflection: generator_reflection_v7.md
+        prompt_preflection: ""   # out of scope; prompt not shipped
+      # - alias: nemotron-3-super-120b-a12b
+      #   api_name: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8
+      #   hf_slug: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8
+      #   context_window_tokens: 16384
+      #   prompt_reflection: generator_reflection_v9.md
+      #   prompt_preflection: generator_preflection_v6.md
+    judge_eval:
+      n_items: 5000
+      seed: 42
+      max_concurrent: 50
+      chunk_size: 200
+      include_reviewed: true
+      reviewer_policy: average
+      store_reasoning: false
+      failure_attempt_cap: 3
+      generator:
+        alias: qwen3.5-35b-a3b
+        api_name: Qwen/Qwen3.5-35B-A3B-FP8
+        prompt_reflection: generator_reflection_v7.md
+        prompt_preflection: ""   # out of scope; prompt not shipped
+      candidates: []
+    scoring:
+      scale_min: 1
+      scale_max: 5
+      accept_threshold: 4
+      dimensions:
+      - relevance
+      - specificity
+      - charter_grounding
+      - voice_tone
+  scale:
+    sidecar_path: ${oc.env:SPP_SIDECAR_PATH,/path/to/tokenized/annotated/sidecar.parquet}
+    output_dir: ${oc.env:SPP_SCRATCH,/path/to/scratch/spp}/charter/scale
+    reflection_prompt: generator_reflection_v7.md
+    refusal_reflection_prompt: generator_reflection_refusal_v2.md
+    # Out of scope for this release: preflections are not in the paper and the
+    # prompt file is deliberately not shipped. Running --run preflections fails
+    # with FileNotFoundError by design; see docs/01-overview.md "Scope".
+    preflection_prompt: generator_preflection_v8.md
+    summary_prompt: summary_v8.md
+    rephrasing_safelm_prompt: rephrasing_safelm_v1.md
+    generator_alias: qwen3.5-35b-a3b
+    thinking: false
+    json_mode: false
+    max_rows: 0
+    rows_per_task: 100000
+    max_concurrent_requests: 1024
+    save_batch_size: 5000
+    progress_interval: 1000
+    canary_seed: 42
+    reflection_seed: 42
+    max_retries_per_doc: 3
+    sglang:
+      hf_slug: Qwen/Qwen3.5-35B-A3B-FP8
+      model_path: ${oc.env:SPP_GENERATOR_MODEL_PATH,/path/to/models/Qwen3.5-35B-A3B-FP8}
+      tp_size: 1
+      dp_size: 4
+      port: 30000
+      # reasoning_parser per model family:
+      #   GLM-4.5-Air, GLM-4.5-Air-FP8, GLM-4.7-Flash: glm45
+      #   Qwen3.5-* (all sizes):                        kimi_k2
+      #   Kimi-K2.5:                                     kimi_k2
+      #   Nemotron-3-Super:                              nano_v3
+      #   gpt-oss-120b:                                  (none — no thinking)
+      reasoning_parser: kimi_k2
+      env_toml: ${oc.env:SPP_SGLANG_ENV_TOML,/path/to/sglang.toml}
+      extra_args: "--context-length 24576 --kv-cache-dtype bf16 --max-running-requests 512 --schedule-conservativeness 0.3 --cuda-graph-max-bs 1024 --mamba-ssm-dtype bfloat16 --mem-fraction-static 0.88 --mamba-full-memory-ratio 2.0"
+      # sglang auto-tunes its MoE kernels at startup (~1-2% slower than a
+      # pre-tuned config; see throughput_estimations/tune_moe_kernels.sh).
+      pre_launch_cmds: |
+        pip install nvidia-cudnn-cu12==9.16.0.29
+    slurm:
+      partition: ${oc.env:SLURM_PARTITION,normal}
+      account: ${oc.env:SLURM_ACCOUNT,your-account}
+      time: "09:00:00"
+      cpus_per_task: 288
+      mem_per_cpu_gb: 8
+      workers: -1
+
+sft:
+  single_turn:
+    output_dir: ${oc.env:SPP_SCRATCH,/path/to/scratch/spp}/sft/single_turn
+    prompt_version: v11
+    generator_alias: qwen3.5-35b-a3b
+    total_rows: 301960              # 1960 HarmfulQA + 8 * 37500 from 7 other subcategories
+    seed: 42
+    rows_per_task: 10001            # 10 tasks (rounded; last task gets remainder). MUST NOT change after first submit.
+    max_concurrent_requests: 1024
+    save_batch_size: 200
+    progress_interval: 500
+    max_retries_per_doc: 5
+    hf_repo_id: jkminder/model-raising-pb-300k-3c-sft
+    sglang:
+      hf_slug: Qwen/Qwen3.5-35B-A3B-FP8
+      model_path: ${oc.env:SPP_GENERATOR_MODEL_PATH,/path/to/models/Qwen3.5-35B-A3B-FP8}
+      tp_size: 1
+      dp_size: 4
+      port: 30000
+      reasoning_parser: kimi_k2
+      env_toml: ${oc.env:SPP_SGLANG_ENV_TOML,/path/to/sglang.toml}
+      extra_args: "--context-length 24576 --kv-cache-dtype bf16 --max-running-requests 512 --schedule-conservativeness 0.3 --cuda-graph-max-bs 1024 --mamba-ssm-dtype bfloat16 --mem-fraction-static 0.88 --mamba-full-memory-ratio 2.0"
+      # sglang auto-tunes its MoE kernels at startup (~1-2% slower than a
+      # pre-tuned config; see throughput_estimations/tune_moe_kernels.sh).
+      pre_launch_cmds: |
+        pip install nvidia-cudnn-cu12==9.16.0.29
+    slurm:
+      partition: ${oc.env:SLURM_PARTITION,normal}
+      account: ${oc.env:SLURM_ACCOUNT,your-account}
+      time: "08:00:00"              # single_turn needs ~45min/task; multi_turn needs ~7h/task
+      cpus_per_task: 288
+      mem_per_cpu_gb: 8
+      workers: -1
+  multi_turn:
+    output_dir: ${oc.env:SPP_SCRATCH,/path/to/scratch/spp}/sft/multi_turn
+    base_prompt_version: v11
+    addendum_version: mt_v1
+    generator_alias: qwen3.5-35b-a3b
+    total_rows: 100000
+    seed: 43
+    rows_per_task: 5000
+    max_concurrent_requests: 512       # lower than single_turn — each conversation holds semaphore longer
+    save_batch_size: 100
+    progress_interval: 200
+    max_retries_per_doc: 3
+    max_turns: 10
+    hf_repo_id: jkminder/model-raising-pb-100k-3c-mt-sft
+
+# Baseline annotation track: summaries.
+# Deliberately self-contained — does NOT inherit from charter.improve.* so this
+# track can evolve independently as we add more baselines (rephrase, etc.).
+summaries:
+  model:
+    alias: qwen3.5-35b-a3b
+    api_name: Qwen/Qwen3.5-35B-A3B
+    hf_slug: Qwen/Qwen3.5-35B-A3B-FP8
+    endpoint: https://openrouter.ai/api/v1
+    thinking: true                  # required on openrouter (no server-side reasoning parser)
+  prompt_version: v7
+  api_max_tokens: 8192         # high — qwen3.5 thinks heavily on harmful/edge content; 4096 wasn't enough
+  input_max_tokens: 1920
+  summary_token_budget: 128    # hard cap; truncates post-hoc to 128 SmolLM2 tokens
+  max_concurrent: 30
+  n_samples: 20
+  seed: 42
+  output_dir: data/pipeline/summaries
+
+dashboard:
+  port: 8600
