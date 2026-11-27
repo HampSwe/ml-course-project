@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local research inputs, derived datasets, model checkpoints and evaluation outputs
+/inputs/
+/runs/

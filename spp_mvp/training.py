@@ -1,0 +1,442 @@
+"""Run a matched next-token or Apertus SPP-MT training arm."""
+
+import argparse
+import hashlib
+import json
+import random
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+from spp_mvp.data import pinned_tokenizer_file
+
+BASE_MODEL = "swiss-ai/Apertus-v1.1-0.5B"
+BASE_REVISION = "1b7276176e564fc0cc7d7c3b991a8d653c8b8792"
+ARMS = ("baseline", "en", "google", "llm", "human")
+ASSISTANT_START = "<SPECIAL_67>"
+ASSISTANT_END = "<SPECIAL_68>"
+ASSISTANT_START_ID = 67
+ASSISTANT_END_ID = 68
+PAD_ID = 3
+IGNORE_INDEX = -100
+
+
+def load_tokenizer(model_path, revision):
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(model_path, revision=revision)
+    if not tokenizer.is_fast or tokenizer.eos_token_id is None:
+        raise ValueError("A fast Apertus tokenizer with an EOS token is required")
+    if tokenizer.pad_token_id is None:
+        # The published base tokenizer config omits the pad token declared by the model.
+        tokenizer.pad_token = tokenizer.convert_ids_to_tokens(PAD_ID)
+    if tokenizer.pad_token_id != PAD_ID:
+        raise ValueError(f"Apertus tokenizer padding must use token {PAD_ID}")
+    for marker, token_id in (
+        (ASSISTANT_START, ASSISTANT_START_ID),
+        (ASSISTANT_END, ASSISTANT_END_ID),
+    ):
+        if tokenizer.encode(marker, add_special_tokens=False) != [token_id]:
+            raise ValueError(
+                f"Apertus tokenizer must encode {marker} as token {token_id}"
+            )
+    return tokenizer
+
+
+def read_jsonl(path):
+    with Path(path).open(encoding="utf-8") as source:
+        for index, line in enumerate(source, 1):
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(f"{path}:{index}: invalid JSON") from error
+            if not isinstance(row, dict):
+                raise TypeError(f"{path}:{index}: expected a JSON object")
+            yield row
+
+
+def file_hash(path):
+    with Path(path).open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def verified_artifact(path, hash_field):
+    metadata = json.loads(
+        path.with_suffix(".metadata.json").read_text(encoding="utf-8")
+    )
+    if metadata.get(hash_field) != file_hash(path):
+        raise ValueError(
+            f"{path}: checksum does not match the completed artifact manifest"
+        )
+    return metadata
+
+
+@dataclass(frozen=True)
+class Sample:
+    tokens: list[int]
+    insertion: tuple[int, int] | None = None
+
+
+def reflection_records(path, expected_ids):
+    records = {}
+    for row in read_jsonl(path):
+        doc_id = row["doc_id"]
+        reflection = row["reflection_1p"]
+        if doc_id in records:
+            raise ValueError(f"{path}: duplicate reflection for {doc_id}")
+        if not isinstance(reflection, str) or not reflection.strip():
+            raise ValueError(f"{path}: blank reflection for {doc_id}")
+        records[doc_id] = reflection
+    if records.keys() != expected_ids:
+        raise ValueError(
+            f"{path}: reflection IDs must match the annotated training set"
+        )
+    return records
+
+
+def make_streams(
+    run_dir, arm, tokenizer, sequence_length, reflection_budget, model_path, revision
+):
+    corpus_path = run_dir / "corpus.jsonl"
+    corpus_metadata = verified_artifact(corpus_path, "corpus_sha256")
+    tokenizer_file, _ = pinned_tokenizer_file(model_path, revision)
+    expected_tokenizer = corpus_metadata.get(
+        "tokenizer_sha256", corpus_metadata.get("tokenizer_pin")
+    )
+    if file_hash(tokenizer_file) != expected_tokenizer:
+        raise ValueError(
+            "Corpus and checkpoint must use the same pinned Apertus tokenizer"
+        )
+
+    corpus = list(read_jsonl(corpus_path))
+    doc_ids = {row["doc_id"] for row in corpus}
+    if len(doc_ids) != len(corpus):
+        raise ValueError("Corpus contains duplicate document IDs")
+    for row in corpus:
+        if (
+            row["language"] not in ("en", "fr")
+            or row["split"] not in ("train", "validation")
+            or type(row["annotated"]) is not bool
+        ):
+            raise ValueError(
+                f"{row['doc_id']}: invalid corpus language, split or annotation flag"
+            )
+        if row["split"] == "validation" and row["annotated"]:
+            raise ValueError(
+                f"{row['doc_id']}: validation documents cannot be annotated"
+            )
+    train = [row for row in corpus if row["split"] == "train"]
+    annotated = [row for row in train if row["annotated"]]
+    train_counts = Counter(row["language"] for row in train)
+    annotated_counts = Counter(row["language"] for row in annotated)
+    if set(train_counts) != {"en", "fr"} or any(
+        annotated_counts[language] * 10 != total
+        for language, total in train_counts.items()
+    ):
+        raise ValueError(
+            "The reflection manifest must mark exactly 10% of training documents in each language"
+        )
+
+    input_hashes = {"corpus": corpus_metadata["corpus_sha256"]}
+    reflections = {}
+    if arm != "baseline":
+        expected_ids = {row["doc_id"] for row in annotated}
+        english_path = run_dir / "reflections" / "en.jsonl"
+        english_metadata = verified_artifact(english_path, "output_sha256")
+        if english_metadata.get("corpus_sha256") != input_hashes["corpus"]:
+            raise ValueError(
+                "English reflections were generated from a different corpus"
+            )
+        input_hashes["english_reflections"] = english_metadata["output_sha256"]
+        reflections = reflection_records(english_path, expected_ids)
+        if arm != "en":
+            variant_path = run_dir / "reflections" / f"{arm}.jsonl"
+            variant_metadata = verified_artifact(variant_path, "output_sha256")
+            comparable = set(english_metadata) - {
+                "constitution_sha256",
+                "output_sha256",
+            }
+            if variant_metadata.get("english_reflections_sha256") != input_hashes[
+                "english_reflections"
+            ] or any(
+                variant_metadata.get(key) != english_metadata[key] for key in comparable
+            ):
+                raise ValueError(
+                    f"{arm} reflections do not share the English-arm corpus and generation settings"
+                )
+            input_hashes["variant_reflections"] = variant_metadata["output_sha256"]
+            variant = reflection_records(variant_path, expected_ids)
+            reflections.update(
+                {
+                    row["doc_id"]: variant[row["doc_id"]]
+                    for row in annotated
+                    if row["language"] == "fr"
+                }
+            )
+
+    marked = []
+    compact = []
+    packed = []
+    content_limit = sequence_length - reflection_budget - 1
+    reserved_ids = {*tokenizer.all_special_ids, ASSISTANT_START_ID, ASSISTANT_END_ID}
+    for row in train:
+        doc_id = row["doc_id"]
+        document = tokenizer.encode(row["text"], add_special_tokens=False)
+        if not document:
+            raise ValueError(f"{doc_id}: document has no tokens")
+        if not row["annotated"]:
+            packed.extend(document)
+            packed.append(tokenizer.eos_token_id)
+            while len(packed) >= sequence_length + 1:
+                compact.append(Sample(packed[: sequence_length + 1]))
+                del packed[:sequence_length]
+            continue
+
+        document = document[:content_limit]
+        position = row["reflection_token_index"]
+        offset = row["reflection_position"]
+        if (
+            not isinstance(position, int)
+            or not isinstance(offset, int)
+            or not 0 < position < len(document)
+            or not 0 < offset < len(row["text"])
+            or tokenizer.encode(row["text"][:offset], add_special_tokens=False)
+            != document[:position]
+        ):
+            raise ValueError(
+                f"{doc_id}: insertion point disagrees with the Apertus tokenized prefix"
+            )
+        document.append(tokenizer.eos_token_id)
+        if arm == "baseline":
+            marked.append(Sample(document))
+            continue
+        reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
+        if not reflection or not reserved_ids.isdisjoint(reflection):
+            raise ValueError(
+                f"{doc_id}: reflection is empty or contains reserved special tokens"
+            )
+        insertion = [ASSISTANT_START_ID, *reflection[: reflection_budget - 1]]
+        marked.append(
+            Sample(
+                document[:position] + insertion + document[position:],
+                (position, position + len(insertion)),
+            )
+        )
+
+    if len(packed) > 1:
+        compact.append(Sample(packed))
+    if not compact:
+        raise ValueError("The ordinary document stream has no next-token samples")
+    return marked, compact, input_hashes
+
+
+class MatchedSchedule:
+    """Interleave deterministically before batching, using the same order in every arm."""
+
+    def __init__(self, marked, compact, length, annotated_weight, seed):
+        self.marked = list(marked)
+        self.compact = list(compact)
+        rng = random.Random(seed)
+        rng.shuffle(self.marked)
+        rng.shuffle(self.compact)
+        self.length = length
+        self.annotated_weight = annotated_weight
+
+    def __len__(self):
+        return self.length
+
+    def __getitem__(self, index):
+        if not 0 <= index < self.length:
+            raise IndexError(index)
+        annotated_before = int(index * self.annotated_weight)
+        if int((index + 1) * self.annotated_weight) > annotated_before:
+            return self.marked[annotated_before % len(self.marked)]
+        return self.compact[(index - annotated_before) % len(self.compact)]
+
+
+def make_collator(sequence_length, pad_id):
+    import torch
+
+    causal = torch.ones((sequence_length, sequence_length), dtype=torch.bool).tril()
+
+    def collate(samples):
+        tokens = torch.full((len(samples), sequence_length), pad_id, dtype=torch.long)
+        labels = torch.full_like(tokens, IGNORE_INDEX)
+        positions = torch.arange(sequence_length).expand_as(tokens).clone()
+        allowed = causal.expand(len(samples), 1, -1, -1).clone()
+        for row, sample in enumerate(samples):
+            shifted = torch.tensor(sample.tokens[1:], dtype=torch.long)
+            seen = min(sequence_length, len(sample.tokens))
+            tokens[row, :seen] = torch.tensor(sample.tokens[:seen], dtype=torch.long)
+            if sample.insertion is None:
+                labels[row, : len(shifted)] = shifted
+            else:
+                start, stop = sample.insertion
+                labels[row, start:stop] = shifted[start:stop]
+                allowed[row, 0, stop:, start:stop] = False
+                positions[row, stop:] -= stop - start
+        bias = torch.zeros_like(allowed, dtype=torch.float32).masked_fill_(
+            ~allowed, float("-inf")
+        )
+        return {
+            "input_ids": tokens,
+            "position_ids": positions,
+            "attention_mask": bias,
+            "labels": labels,
+        }
+
+    return collate
+
+
+def train(args):
+    import torch
+    from torch.nn import functional
+    from torch.utils.data import SequentialSampler
+    from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
+
+    if (
+        args.sequence_length < 4
+        or not 2 <= args.reflection_budget < args.sequence_length - 2
+    ):
+        raise ValueError(
+            "Sequence length must leave space for a document prefix, suffix and reflection"
+        )
+    if not 0 < args.annotated_weight < 1:
+        raise ValueError(
+            "Annotated stream weight must be strictly between zero and one"
+        )
+    if min(args.max_steps, args.batch_size, args.gradient_accumulation_steps) < 1:
+        raise ValueError(
+            "Training steps, batch size and gradient accumulation must be positive"
+        )
+    if args.output_dir.exists() and any(args.output_dir.iterdir()):
+        raise ValueError(f"Output directory is not empty: {args.output_dir}")
+
+    tokenizer = load_tokenizer(args.model, args.model_revision)
+    marked, compact, hashes = make_streams(
+        args.run_dir,
+        args.arm,
+        tokenizer,
+        args.sequence_length,
+        args.reflection_budget,
+        args.model,
+        args.model_revision,
+    )
+    use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    training_args = TrainingArguments(
+        output_dir=str(args.output_dir),
+        max_steps=args.max_steps,
+        per_device_train_batch_size=args.batch_size,
+        gradient_accumulation_steps=args.gradient_accumulation_steps,
+        learning_rate=args.learning_rate,
+        lr_scheduler_type="linear",
+        seed=args.seed,
+        bf16=use_bfloat16,
+        use_cpu=not torch.cuda.is_available(),
+        logging_steps=1,
+        save_strategy="no",
+        report_to="none",
+        remove_unused_columns=False,
+    )
+    sample_count = (
+        args.max_steps
+        * args.batch_size
+        * args.gradient_accumulation_steps
+        * training_args.world_size
+    )
+    if not 0 < int(sample_count * args.annotated_weight) < sample_count:
+        raise ValueError(
+            "Increase the sample budget so both training streams contribute"
+        )
+    schedule = MatchedSchedule(
+        marked, compact, sample_count, args.annotated_weight, args.seed
+    )
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model,
+        revision=args.model_revision,
+        attn_implementation="eager",
+        dtype=torch.bfloat16 if use_bfloat16 else torch.float32,
+    )
+    if (
+        model.config.model_type != "apertus"
+        or args.sequence_length > model.config.max_position_embeddings
+    ):
+        raise ValueError(
+            "The checkpoint must be Apertus and support the requested sequence length"
+        )
+
+    class SPPTrainer(Trainer):
+        def _get_train_sampler(self, train_dataset=None):
+            return SequentialSampler(
+                self.train_dataset if train_dataset is None else train_dataset
+            )
+
+        def compute_loss(
+            self, model, inputs, return_outputs=False, num_items_in_batch=None
+        ):
+            labels = inputs.pop("labels")
+            # Apertus can project only the positions needed for this microbatch.
+            selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
+            outputs = model(**inputs, logits_to_keep=selected, use_cache=False)
+            loss = functional.cross_entropy(
+                outputs.logits.float().flatten(0, 1),
+                labels[:, selected].flatten(),
+                ignore_index=IGNORE_INDEX,
+            )
+            return (loss, outputs) if return_outputs else loss
+
+    trainer = SPPTrainer(
+        model=model,
+        args=training_args,
+        train_dataset=schedule,
+        processing_class=tokenizer,
+        data_collator=make_collator(args.sequence_length, tokenizer.pad_token_id),
+    )
+    trainer.model_accepts_loss_kwargs = False
+    result = trainer.train()
+    trainer.save_model()
+    if trainer.is_world_process_zero():
+        reflection_targets = context_targets = input_tokens = 0
+        for sample in schedule:
+            input_tokens += min(args.sequence_length, len(sample.tokens))
+            if sample.insertion:
+                reflection_targets += sample.insertion[1] - sample.insertion[0]
+            else:
+                context_targets += len(sample.tokens) - 1
+        manifest = {
+            key: str(value) if isinstance(value, Path) else value
+            for key, value in vars(args).items()
+        }
+        manifest.update(
+            inputs_sha256=hashes,
+            training_metrics=result.metrics,
+            input_tokens=input_tokens,
+            context_targets=context_targets,
+            reflection_targets=reflection_targets,
+            world_size=training_args.world_size,
+        )
+        (args.output_dir / "midtraining.json").write_text(
+            json.dumps(manifest, indent=2) + "\n"
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run-dir", required=True, type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--arm", required=True, choices=ARMS)
+    parser.add_argument("--model", default=BASE_MODEL)
+    parser.add_argument("--model-revision", default=BASE_REVISION)
+    parser.add_argument("--max-steps", required=True, type=int)
+    parser.add_argument("--sequence-length", default=2048, type=int)
+    parser.add_argument("--reflection-budget", default=128, type=int)
+    parser.add_argument("--annotated-weight", default=0.6758, type=float)
+    parser.add_argument("--batch-size", default=1, type=int)
+    parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
+    parser.add_argument("--learning-rate", default=1e-5, type=float)
+    parser.add_argument("--seed", default=42, type=int)
+    train(parser.parse_args())
+
+
+if __name__ == "__main__":
+    main()
