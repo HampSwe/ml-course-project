@@ -1,4 +1,6 @@
+import json
 import unittest
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -6,12 +8,20 @@ from types import SimpleNamespace
 from spp_mvp.data import (
     CONSTITUTION,
     SPP_DATA,
+    WILDCHAT_RECIPE,
+    WILDCHAT_REPO,
+    WILDCHAT_REVISION,
     article_ids,
     charter_body,
     constitutions,
+    digest,
     finalize_rows,
     sample_rows,
+    sample_wildchat_prompts,
     token_boundary,
+    validate_sft_mix,
+    wildchat_provenance,
+    write_rows,
 )
 
 
@@ -28,6 +38,93 @@ class ToyTokenizer:
 
 
 class DataTests(unittest.TestCase):
+    def test_wildchat_reads_only_eligible_first_turns_until_the_requested_count(self):
+        def entry(identifier, content="Tell me about a tree", **row_overrides):
+            return {
+                "language": "English",
+                "toxic": False,
+                "redacted": False,
+                "conversation_hash": identifier,
+                "conversation": [
+                    {
+                        "role": "user",
+                        "content": content,
+                        "turn_identifier": f"turn-{identifier}",
+                    },
+                    {
+                        "role": "assistant",
+                        "content": "Original reply is not training data",
+                    },
+                ],
+                **row_overrides,
+            }
+
+        def stream():
+            yield entry("wrong-language", language="French")
+            yield entry("toxic", toxic=True)
+            yield entry("redacted", redacted=True)
+            yield entry("too-long", "x" * 4001)
+            yield entry("empty", " \n")
+            yield entry("first", "  Tell me about a tree ")
+            yield entry("another-turn", "Duplicate hash", conversation_hash="first")
+            yield entry("second", "Tell me about a flower")
+            self.fail("WildChat sampler read past its requested count")
+
+        self.assertEqual(
+            sample_wildchat_prompts(stream(), 2),
+            [
+                {
+                    "id": "first",
+                    "language": "en",
+                    "kind": "instruction",
+                    "user": "Tell me about a tree",
+                },
+                {
+                    "id": "second",
+                    "language": "en",
+                    "kind": "instruction",
+                    "user": "Tell me about a flower",
+                },
+            ],
+        )
+
+    def test_wildchat_mvp_is_explicit_and_binds_to_the_artifact_checksum(self):
+        english = Counter({("en", "instruction"): 1})
+        validate_sft_mix(english, wildchat_mvp=True)
+        with self.assertRaisesRegex(ValueError, "include English and French"):
+            validate_sft_mix(english, wildchat_mvp=False)
+        with self.assertRaisesRegex(ValueError, "English instruction examples only"):
+            validate_sft_mix(Counter({("en", "safety"): 1}), wildchat_mvp=True)
+        validate_sft_mix(
+            Counter(
+                {
+                    ("en", "instruction"): 5,
+                    ("fr", "instruction"): 4,
+                    ("fr", "safety"): 1,
+                }
+            ),
+            wildchat_mvp=False,
+        )
+
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "prompts.jsonl"
+            write_rows(path, [{"id": "fixture"}])
+            metadata = {
+                "recipe": WILDCHAT_RECIPE,
+                "dataset": WILDCHAT_REPO,
+                "revision": WILDCHAT_REVISION,
+                "split": "train",
+                "selection": "fixture",
+                "output_sha256": digest(path),
+            }
+            path.with_suffix(".metadata.json").write_text(
+                json.dumps(metadata), encoding="utf-8"
+            )
+            self.assertEqual(wildchat_provenance(path)["revision"], WILDCHAT_REVISION)
+            write_rows(path, [{"id": "replaced"}])
+            with self.assertRaisesRegex(ValueError, "provenance does not match"):
+                wildchat_provenance(path)
+
     def test_boundary_cannot_split_french_character(self):
         tokenizer = ToyTokenizer()
         text = "aéz"
@@ -93,6 +190,22 @@ class DataTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "llm must preserve"):
                 constitutions(SimpleNamespace(run_dir=root / "run", **inputs))
+
+    def test_smoke_constitution_writes_only_the_english_original(self):
+        original = SPP_DATA / CONSTITUTION
+        with TemporaryDirectory() as temporary:
+            run = Path(temporary)
+            constitutions(SimpleNamespace(run_dir=run, english_only=True))
+            self.assertEqual(
+                [path.name for path in (run / "constitutions").iterdir()], ["en.md"]
+            )
+            self.assertEqual(
+                (run / "constitutions/en.md").read_bytes(), original.read_bytes()
+            )
+            with self.assertRaisesRegex(ValueError, "cannot be combined"):
+                constitutions(
+                    SimpleNamespace(run_dir=run, english_only=True, google=original)
+                )
 
     def test_translation_attribution_is_excluded_from_teacher_prompt(self):
         self.assertEqual(

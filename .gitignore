@@ -225,3 +225,4 @@ __marimo__/
 # Local research inputs, derived datasets, model checkpoints and evaluation outputs
 /inputs/
 /runs/
+/wandb/

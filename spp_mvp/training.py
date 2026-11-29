@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from spp_mvp.data import pinned_tokenizer_file
+from spp_mvp.tracking import configure_wandb
 
 BASE_MODEL = "swiss-ai/Apertus-v1.1-0.5B"
 BASE_REVISION = "1b7276176e564fc0cc7d7c3b991a8d653c8b8792"
@@ -312,6 +313,8 @@ def train(args):
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         raise ValueError(f"Output directory is not empty: {args.output_dir}")
 
+    run_name = args.run_name or args.output_dir.name
+    project = configure_wandb(run_name) if args.wandb else None
     tokenizer = load_tokenizer(args.model, args.model_revision)
     marked, compact, hashes = make_streams(
         args.run_dir,
@@ -335,7 +338,8 @@ def train(args):
         use_cpu=not torch.cuda.is_available(),
         logging_steps=1,
         save_strategy="no",
-        report_to="none",
+        report_to=["wandb"] if project else [],
+        run_name=run_name,
         remove_unused_columns=False,
     )
     sample_count = (
@@ -414,6 +418,8 @@ def train(args):
             context_targets=context_targets,
             reflection_targets=reflection_targets,
             world_size=training_args.world_size,
+            wandb_project=project,
+            run_name=run_name,
         )
         (args.output_dir / "midtraining.json").write_text(
             json.dumps(manifest, indent=2) + "\n"
@@ -435,6 +441,10 @@ def main():
     parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     parser.add_argument("--learning-rate", default=1e-5, type=float)
     parser.add_argument("--seed", default=42, type=int)
+    parser.add_argument("--wandb", action="store_true", help="Log to WANDB_PROJECT")
+    parser.add_argument(
+        "--run-name", help="Run name, defaults to the output directory name"
+    )
     train(parser.parse_args())
 
 

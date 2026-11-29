@@ -9,6 +9,8 @@ from collections import Counter
 from pathlib import Path
 
 from spp_mvp import SPP_ROOT
+from spp_mvp.data import validate_sft_mix, wildchat_provenance
+from spp_mvp.tracking import configure_wandb
 from spp_mvp.training import (
     ASSISTANT_END_ID,
     ASSISTANT_START_ID,
@@ -62,6 +64,8 @@ def prepare(args):
         raise ValueError(
             f"Shared SFT cache directory already exists: {args.output_dir}"
         )
+    wildchat_mvp = getattr(args, "wildchat_mvp", False)
+    provenance = wildchat_provenance(args.dialogues) if wildchat_mvp else {}
     tokenizer = load_tokenizer(args.model, args.model_revision)
     tokenizer.chat_template = args.chat_template.read_text(encoding="utf-8")
     counts = Counter()
@@ -79,13 +83,7 @@ def prepare(args):
         counts[language, kind] += 1
         tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
 
-    if {language for language, _ in counts} != {"en", "fr"}:
-        raise ValueError("Shared SFT data must include English and French dialogues")
-    safety = sum(count for (_, kind), count in counts.items() if kind == "safety")
-    if safety * 10 != len(tokenized):
-        raise ValueError(
-            "Shared SFT data must contain exactly 90% instruction and 10% safety dialogues"
-        )
+    validate_sft_mix(counts, wildchat_mvp)
 
     args.output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
@@ -95,6 +93,7 @@ def prepare(args):
         Dataset.from_list(tokenized).save_to_disk(stage / "dataset")
         tokenizer.save_pretrained(stage / "tokenizer")
         manifest = {
+            **provenance,
             "dialogues_sha256": file_hash(args.dialogues),
             "chat_template_sha256": file_hash(
                 stage / "tokenizer" / "chat_template.jinja"
@@ -187,6 +186,16 @@ def train(args):
         "--attn-implementation",
         "sdpa",
     ]
+    if args.wandb:
+        run_name = args.run_name or args.output_dir.name
+        command.extend(
+            [
+                "--wandb-project",
+                configure_wandb(run_name),
+                "--wandb-run-name",
+                run_name,
+            ]
+        )
     print(
         f"SFT cache manifest SHA-256: {file_hash(args.cache_dir / 'sft.json')}",
         flush=True,
@@ -197,11 +206,14 @@ def train(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
-    prepare_parser = commands.add_parser(
-        "prepare", help="Prepare one shared 90/10 cache"
-    )
+    prepare_parser = commands.add_parser("prepare", help="Prepare one shared SFT cache")
     prepare_parser.set_defaults(run=prepare)
     prepare_parser.add_argument("--dialogues", required=True, type=Path)
+    prepare_parser.add_argument(
+        "--wildchat-mvp",
+        action="store_true",
+        help="Prepare an English WildChat-only instruction cache",
+    )
     prepare_parser.add_argument("--chat-template", required=True, type=Path)
     prepare_parser.add_argument("--output-dir", required=True, type=Path)
     prepare_parser.add_argument("--model", default=BASE_MODEL)
@@ -221,6 +233,12 @@ def main():
     train_parser.add_argument("--batch-size", default=1, type=int)
     train_parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     train_parser.add_argument("--seed", default=42, type=int)
+    train_parser.add_argument(
+        "--wandb", action="store_true", help="Log to WANDB_PROJECT"
+    )
+    train_parser.add_argument(
+        "--run-name", help="Run name, defaults to the output directory name"
+    )
     args = parser.parse_args()
     args.run(args)
 

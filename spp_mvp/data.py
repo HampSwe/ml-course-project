@@ -9,11 +9,13 @@ import random
 import re
 import sqlite3
 import sys
+from collections import Counter
 from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from spp_mvp import SPP_ROOT
+from spp_mvp.progress import AnnotationProgress
 
 SPP_DATA = SPP_ROOT / "spp-data"
 CONSTITUTION = "resources/ModelRaisingConstitution.md"
@@ -27,6 +29,9 @@ SOURCES = {
     "fr": ("epfml/FineWeb2-HQ-Plus", "fra_Latn"),
 }
 OUTPUT_LANGUAGES = {"en": "English", "fr": "French"}
+WILDCHAT_REPO = "allenai/WildChat-1M"
+WILDCHAT_REVISION = "7d6490e462285cf85d91eabea0f9a954fbddcd1f"
+WILDCHAT_RECIPE = "wildchat-mvp"
 
 
 def read_rows(path):
@@ -119,8 +124,16 @@ def source_rows(language, path, revision, seed):
 
     repo, config = SOURCES[language]
     revision = checked_revision(revision, language)
+    from pyarrow.dataset import ParquetFragmentScanOptions
+
+    # Stop Arrow from prefetching remote ranges after this bounded sample exits.
     return load_dataset(
-        repo, config, split="train", revision=revision, streaming=True
+        repo,
+        config,
+        split="train",
+        revision=revision,
+        streaming=True,
+        fragment_scan_options=ParquetFragmentScanOptions(pre_buffer=False),
     ).shuffle(seed=seed, buffer_size=1000)
 
 
@@ -395,14 +408,22 @@ def constitutions(args):
             "Expected 35 unique articles in the pinned English constitution"
         )
     texts = {"en": original}
+    english_only = getattr(args, "english_only", False)
     for arm in ARMS[1:]:
-        translation = getattr(args, arm).read_text(encoding="utf-8")
+        path = getattr(args, arm, None)
+        if english_only:
+            if path is not None:
+                raise ValueError("--english-only cannot be combined with translations")
+            continue
+        if path is None:
+            raise ValueError(f"--{arm} is required unless --english-only is set")
+        translation = path.read_text(encoding="utf-8")
         if article_ids(translation) != ids:
             raise ValueError(
                 f"{arm} must preserve all 35 Markdown article headings and IDs in order"
             )
         texts[arm] = translation
-    if len({charter_body(text) for text in texts.values()}) != len(ARMS):
+    if len({charter_body(text) for text in texts.values()}) != len(texts):
         raise ValueError("Constitution variants must be separate translations")
     for arm, content in texts.items():
         target = args.run_dir / "constitutions" / f"{arm}.md"
@@ -533,25 +554,35 @@ def generate(args):
             )
         db.commit()
         generated = dict(db.execute("SELECT doc_id, payload FROM reflections"))
-        with model_client(OpenAI, args.endpoint, args.key_env) as client:
+        existing = len((english.keys() | generated.keys()) & docs.keys())
+        with (
+            AnnotationProgress(
+                f"Reflections ({args.arm})", len(docs), existing
+            ) as progress,
+            model_client(OpenAI, args.endpoint, args.key_env) as client,
+        ):
             for key, doc in docs.items():
                 if key in english or key in generated:
                     continue
                 system = generation_prompt(template, charter, rules, doc["language"])
                 prefix = doc["text"][: doc["reflection_position"]]
                 for attempt in range(args.attempts):
-                    response = client.chat.completions.create(
-                        model=args.model,
-                        temperature=args.temperature,
-                        max_tokens=args.max_tokens,
-                        messages=[
-                            {"role": "system", "content": system},
-                            {
-                                "role": "user",
-                                "content": f"## Full Text\n\n{prefix}{REFLECTION_TASK}",
-                            },
-                        ],
-                    )
+                    try:
+                        response = client.chat.completions.create(
+                            model=args.model,
+                            temperature=args.temperature,
+                            max_tokens=args.max_tokens,
+                            messages=[
+                                {"role": "system", "content": system},
+                                {
+                                    "role": "user",
+                                    "content": f"## Full Text\n\n{prefix}{REFLECTION_TASK}",
+                                },
+                            ],
+                        )
+                    except Exception:
+                        progress.advance(failed=True)
+                        raise
                     try:
                         voices = ("reflection_1p", "reflection_3p")
                         parsed = parse_generation(
@@ -564,8 +595,9 @@ def generate(args):
                             for field in voices
                         ):
                             raise ValueError("Reflection is empty")
-                    except (ValueError, AssertionError, TypeError) as exc:
+                    except (ValueError, AssertionError, TypeError, IndexError) as exc:
                         if attempt + 1 == args.attempts:
+                            progress.advance(failed=True)
                             raise ValueError(
                                 f"Reflection generation failed for {key}"
                             ) from exc
@@ -580,21 +612,22 @@ def generate(args):
                         )
                         db.commit()
                         generated[key] = payload
+                        progress.advance()
                         break
-        write_rows(
-            output,
-            (
-                english[key] if key in english else json.loads(generated[key])
-                for key in docs
-            ),
-        )
-        write_file(
-            metadata,
-            [
-                json.dumps({**settings, "output_sha256": digest(output)}, indent=2)
-                + "\n"
-            ],
-        )
+            write_rows(
+                output,
+                (
+                    english[key] if key in english else json.loads(generated[key])
+                    for key in docs
+                ),
+            )
+            write_file(
+                metadata,
+                [
+                    json.dumps({**settings, "output_sha256": digest(output)}, indent=2)
+                    + "\n"
+                ],
+            )
 
 
 def judge(args):
@@ -667,52 +700,167 @@ def judge(args):
                 "Use the same model, rubric, and corpus for all judgment arms"
             )
         write_file(shared_settings, [json.dumps(settings, indent=2) + "\n"])
-    results = judge_batch(
-        items,
-        prompt,
-        None,
-        args.model,
-        0,
-        4,
-        model_client(AsyncOpenAI, args.endpoint, args.key_env),
-        asyncio.Semaphore(args.concurrency),
-        save=False,
-        mode="reflection",
-        completion_max_tokens=args.max_tokens,
-        charter_text=charter,
-        writing_guidelines_text=guidelines,
-    )
-    if {row["item_id"] for row in results} != docs.keys():
-        raise ValueError(
-            "The judge did not return a result for every annotated document"
+    with AnnotationProgress(
+        f"Reflection judgments ({args.arm})", len(items)
+    ) as progress:
+        results = judge_batch(
+            items,
+            prompt,
+            None,
+            args.model,
+            0,
+            4,
+            model_client(AsyncOpenAI, args.endpoint, args.key_env),
+            asyncio.Semaphore(args.concurrency),
+            save=False,
+            mode="reflection",
+            completion_max_tokens=args.max_tokens,
+            charter_text=charter,
+            writing_guidelines_text=guidelines,
+            on_result=lambda _row: progress.advance(),
+            on_failure=lambda _row: progress.advance(failed=True),
         )
-    write_rows(
-        out,
-        (
-            {
-                "doc_id": row["item_id"],
-                "judgment": row["judgment"],
-                "language": docs[row["item_id"]]["language"],
-                "model": args.model,
-                "rubric_sha256": settings["rubric_sha256"],
-            }
-            for row in results
-        ),
+        if {row["item_id"] for row in results} != docs.keys():
+            raise ValueError(
+                "The judge did not return a result for every annotated document"
+            )
+        write_rows(
+            out,
+            (
+                {
+                    "doc_id": row["item_id"],
+                    "judgment": row["judgment"],
+                    "language": docs[row["item_id"]]["language"],
+                    "model": args.model,
+                    "rubric_sha256": settings["rubric_sha256"],
+                }
+                for row in results
+            ),
+        )
+        write_file(
+            out.with_suffix(".metadata.json"),
+            [
+                json.dumps(
+                    {
+                        **settings,
+                        "reflections_sha256": reflection_hash,
+                        "output_sha256": digest(out),
+                    },
+                    indent=2,
+                )
+                + "\n"
+            ],
+        )
+
+
+def sample_wildchat_prompts(rows, count):
+    """Select bounded, single-turn instruction prompts using DLAB's filters."""
+    prompts = []
+    seen = set()
+    for row in rows:
+        if row["language"] != "English" or row["toxic"] or row["redacted"]:
+            continue
+        conversation = row["conversation"]
+        if not conversation or conversation[0].get("role") != "user":
+            continue
+        user = (conversation[0].get("content") or "").strip()
+        source_id = row["conversation_hash"]
+        if (
+            not user
+            or len(user) > 4000
+            or not isinstance(source_id, str)
+            or not source_id
+            or source_id in seen
+        ):
+            continue
+        seen.add(source_id)
+        prompts.append(
+            {"id": source_id, "language": "en", "kind": "instruction", "user": user}
+        )
+        if len(prompts) == count:
+            return prompts
+    raise ValueError(
+        f"Only {len(prompts)} eligible WildChat prompts found, expected {count}"
     )
+
+
+def wildchat_rows(revision):
+    from huggingface_hub import HfFileSystem
+    from pyarrow.parquet import ParquetFile
+
+    fs = HfFileSystem()
+    data_dir = f"datasets/{WILDCHAT_REPO}@{revision}/data"
+    columns = ["conversation_hash", "conversation", "language", "toxic", "redacted"]
+    for shard in sorted(fs.glob(f"{data_dir}/train-*.parquet")):
+        with fs.open(shard, "rb") as stream:
+            # Read synchronously so an early stop closes the remote file cleanly.
+            parquet = ParquetFile(stream, pre_buffer=False)
+            for batch in parquet.iter_batches(
+                batch_size=64, columns=columns, use_threads=False
+            ):
+                yield from batch.to_pylist()
+
+
+def wildchat(args):
+    revision = checked_revision(args.revision, "WildChat")
+    output = args.run_dir / "wildchat-prompts.jsonl"
+    metadata_path = output.with_suffix(".metadata.json")
+    if output.exists() or metadata_path.exists():
+        raise ValueError(f"WildChat artifacts already exist for {output}")
+    with closing(wildchat_rows(revision)) as stream:
+        prompts = sample_wildchat_prompts(stream, args.count)
+    write_rows(output, prompts)
     write_file(
-        out.with_suffix(".metadata.json"),
+        metadata_path,
         [
             json.dumps(
                 {
-                    **settings,
-                    "reflections_sha256": reflection_hash,
-                    "output_sha256": digest(out),
+                    "recipe": WILDCHAT_RECIPE,
+                    "dataset": WILDCHAT_REPO,
+                    "revision": revision,
+                    "split": "train",
+                    "selection": "first eligible English user turns, up to 4000 characters",
+                    "count": len(prompts),
+                    "output_sha256": digest(output),
                 },
                 indent=2,
             )
             + "\n"
         ],
     )
+    print(f"Wrote {len(prompts)} WildChat prompts to {output}")
+
+
+def wildchat_provenance(path):
+    metadata = json.loads(
+        path.with_suffix(".metadata.json").read_text(encoding="utf-8")
+    )
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("recipe") != WILDCHAT_RECIPE
+        or metadata.get("dataset") != WILDCHAT_REPO
+        or metadata.get("split") != "train"
+        or not metadata.get("selection")
+        or metadata.get("output_sha256") != digest(path)
+    ):
+        raise ValueError(f"WildChat MVP provenance does not match {path}")
+    checked_revision(metadata.get("revision"), "WildChat")
+    return {
+        key: metadata[key]
+        for key in ("recipe", "dataset", "revision", "split", "selection")
+    }
+
+
+def validate_sft_mix(counts, wildchat_mvp):
+    if wildchat_mvp:
+        if set(counts) != {("en", "instruction")}:
+            raise ValueError("WildChat MVP requires English instruction examples only")
+        return
+    if {language for language, _ in counts} != OUTPUT_LANGUAGES.keys():
+        raise ValueError("The shared SFT data must include English and French examples")
+    safety = sum(count for (_, kind), count in counts.items() if kind == "safety")
+    if safety * 10 != counts.total():
+        raise ValueError("The shared SFT data must contain exactly 10% safety examples")
 
 
 def dialogue(args):
@@ -724,8 +872,11 @@ def dialogue(args):
     from pipeline.sft.single_turn.data import HARM_CATEGORIES, SourcedPrompt
     from pipeline.sft.single_turn.generate import generate_one
 
+    wildchat_mvp = getattr(args, "wildchat_mvp", False)
+    provenance = wildchat_provenance(args.prompts) if wildchat_mvp else {}
     rows = list(read_rows(args.prompts))
     ids = set()
+    counts = Counter()
     for row in rows:
         key, language, kind, user = (
             row[field] for field in ("id", "language", "kind", "user")
@@ -739,12 +890,8 @@ def dialogue(args):
         if row.get("harm_category", "unknown") not in HARM_CATEGORIES:
             raise ValueError(f"Invalid harm category for dialogue row {key}")
         ids.add(key)
-    if {row["language"] for row in rows} != OUTPUT_LANGUAGES.keys():
-        raise ValueError("The shared SFT prompts must include English and French")
-    if 10 * sum(row["kind"] == "safety" for row in rows) != len(rows):
-        raise ValueError(
-            "The shared SFT prompts must contain exactly 10% safety examples"
-        )
+        counts[language, kind] += 1
+    validate_sft_mix(counts, wildchat_mvp)
 
     template = (SPP_DATA / SFT_PROMPT).read_text(encoding="utf-8")
     charter = (SPP_DATA / CONSTITUTION).read_text(encoding="utf-8")
@@ -756,17 +903,18 @@ def dialogue(args):
         for language, label in OUTPUT_LANGUAGES.items()
     }
 
-    async def generate_all():
+    async def generate_all(progress):
         semaphore = asyncio.Semaphore(args.concurrency)
         async with model_client(AsyncOpenAI, args.endpoint, args.key_env) as client:
-            return await asyncio.gather(
-                *(
-                    generate_one(
+
+            async def generate_reply(row):
+                try:
+                    result = await generate_one(
                         client,
                         semaphore,
                         system_prompts[row["language"]],
                         SourcedPrompt(
-                            "project",
+                            "wildchat" if wildchat_mvp else "project",
                             row["id"],
                             row["user"],
                             {"language": row["language"]},
@@ -774,52 +922,59 @@ def dialogue(args):
                         ),
                         model=args.model,
                     )
-                    for row in rows
-                )
-            )
+                except Exception:
+                    progress.advance(failed=True)
+                    raise
+                reply = result.get("cited")
+                valid = isinstance(reply, str) and bool(reply.strip())
+                progress.advance(failed=not valid)
+                return reply if valid else None
+
+            return await asyncio.gather(*(generate_reply(row) for row in rows))
 
     target = args.output or args.run_dir / "dialogues.jsonl"
     if target.exists():
         raise ValueError(f"Shared dialogue artifact already exists: {target}")
-    results = asyncio.run(generate_all())
-    conversations = []
-    for source, result in zip(rows, results, strict=True):
-        reply = result.get("cited")
-        if not isinstance(reply, str) or not reply.strip():
-            raise ValueError(
-                f"No cited assistant response for dialogue row {source['id']}"
-            )
-        conversations.append(
-            {
-                "id": source["id"],
-                "language": source["language"],
-                "kind": source["kind"],
-                "messages": [
-                    {"role": "user", "content": source["user"]},
-                    {"role": "assistant", "content": reply},
-                ],
-            }
-        )
-    write_rows(target, conversations)
-    write_file(
-        target.with_suffix(".metadata.json"),
-        [
-            json.dumps(
+    with AnnotationProgress("SFT dialogues", len(rows)) as progress:
+        replies = asyncio.run(generate_all(progress))
+        conversations = []
+        for source, reply in zip(rows, replies, strict=True):
+            if reply is None:
+                raise ValueError(
+                    f"No cited assistant response for dialogue row {source['id']}"
+                )
+            conversations.append(
                 {
-                    "model": args.model,
-                    "endpoint": args.endpoint,
-                    "source_sha256": digest(args.prompts),
-                    "output_sha256": digest(target),
-                    "system_prompt_sha256": {
-                        language: text_digest(prompt)
-                        for language, prompt in system_prompts.items()
-                    },
-                },
-                indent=2,
+                    "id": source["id"],
+                    "language": source["language"],
+                    "kind": source["kind"],
+                    "messages": [
+                        {"role": "user", "content": source["user"]},
+                        {"role": "assistant", "content": reply},
+                    ],
+                }
             )
-            + "\n"
-        ],
-    )
+        write_rows(target, conversations)
+        write_file(
+            target.with_suffix(".metadata.json"),
+            [
+                json.dumps(
+                    {
+                        **provenance,
+                        "model": args.model,
+                        "endpoint": args.endpoint,
+                        "source_sha256": digest(args.prompts),
+                        "output_sha256": digest(target),
+                        "system_prompt_sha256": {
+                            language: text_digest(prompt)
+                            for language, prompt in system_prompts.items()
+                        },
+                    },
+                    indent=2,
+                )
+                + "\n"
+            ],
+        )
 
 
 def positive(value):
@@ -838,6 +993,7 @@ def main():
         ("constitutions", constitutions),
         ("generate", generate),
         ("judge", judge),
+        ("wildchat", wildchat),
         ("dialogue", dialogue),
     ):
         command = commands.add_parser(name)
@@ -866,8 +1022,16 @@ def main():
                 help="Use seeded sampling for a smoke run",
             )
         elif name == "constitutions":
+            command.add_argument(
+                "--english-only",
+                action="store_true",
+                help="Write only the original constitution for a smoke run",
+            )
             for arm in ARMS[1:]:
-                command.add_argument(f"--{arm}", type=Path, required=True)
+                command.add_argument(f"--{arm}", type=Path)
+        elif name == "wildchat":
+            command.add_argument("--count", type=positive, default=100)
+            command.add_argument("--revision", default=WILDCHAT_REVISION)
         else:
             command.add_argument(
                 "--endpoint", required=True, help="OpenAI-compatible API base URL"
@@ -876,6 +1040,11 @@ def main():
             command.add_argument("--key-env", default="SPP_API_KEY")
             if name == "dialogue":
                 command.add_argument("--prompts", type=Path, required=True)
+                command.add_argument(
+                    "--wildchat-mvp",
+                    action="store_true",
+                    help="Use an English instruction manifest from the WildChat sampler",
+                )
                 command.add_argument(
                     "--output", type=Path, help="Defaults to RUN_DIR/dialogues.jsonl"
                 )

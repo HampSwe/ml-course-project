@@ -6,7 +6,7 @@ This experiment runs DLAB-style reflection mid-training on an English/French Fin
 
 - The data adapter builds a paired English/French FineWeb manifest, selects 10% of training documents per language for reflection generation, and calls DLAB’s reflection parser and judge.
 - The Apertus mid-training entry point ports DLAB’s reflection insertion, loss mask, attention block, and position handling to the native Hugging Face model. The control uses the same document schedule.
-- The SFT adapter prepares one shared bilingual cache for DLAB’s existing trainer. The evaluation adapter reuses DLAB’s rubric judge on fixed English/French Minionese items.
+- The SFT adapter prepares one shared cache for DLAB’s existing trainer. The MVP uses English WildChat prompts. The evaluation adapter measures non-refusal on fixed English/French Minionese items.
 
 The SPP source files used by these stages live in [`vendor/spp`](vendor/spp/UPSTREAM.md), together with the upstream revision pins and license notices. The original Megatron SPP-MT code is included there for comparison.
 
@@ -22,6 +22,49 @@ export MODEL_REV=1b7276176e564fc0cc7d7c3b991a8d653c8b8792
 ```
 
 Install the project requirements from the course checkout. They include the dependencies for the vendored SPP helpers and pin a Transformers version that supports both Apertus and DLAB’s SFT trainer.
+
+## Small pilot on Kuma
+
+**Check the data split first.** This smoke run selects one of ten training documents per language for reflection. It keeps both validation documents per language unannotated. The pilot uses seeded sampling and the English constitution to exercise the bilingual path. The full experiment uses safety-stratified sampling and all four constitutions.
+
+```bash
+export RUN="$PWD/runs/kuma-smoke"
+bash scripts/data-pilot.sh "$RUN"
+```
+
+**Generate and judge the two reflections locally.** From the course checkout, copy [`.env.example`](.env.example) to `.env`. Fill in `EPFL_AIAAS_API_KEY` and `EPFL_AIAAS_MODEL` using the [EPFL RCP portal](https://portal.rcp.epfl.ch/aiaas/keys) from the EPFL network or VPN. Git ignores `.env`.
+
+```bash
+test -e .env || cp .env.example .env
+chmod 600 .env
+```
+
+After editing `.env`, load it and run the pilot in the same shell.
+
+```bash
+set -a
+source ./.env
+set +a
+bash scripts/data-pilot.sh "$RUN" --reflect
+```
+
+Reflection generation, judging, and SFT dialogue generation report completed, remaining, and failed items, throughput, elapsed time, and estimated time left. A resumed reflection run includes saved and reused rows in the starting count and measures throughput for the current invocation.
+
+**Submit the mid-training smoke job.** [Kuma](https://scitas-doc.epfl.ch/supercomputers/kuma/) requires an authorized pay-per-use research account. Connect with `ssh "$KUMA_USER@kuma.hpc.epfl.ch"` and place this checkout and the prepared run directory on cluster-visible storage. From the checkout on Kuma, activate a Python environment with the project requirements and CUDA-enabled PyTorch. Set `RUN` to the copied run directory, `MODEL_DIR` to a cluster-visible directory for the model, and `KUMA_ACCOUNT` to your authorized Slurm account.
+
+```bash
+hf download swiss-ai/Apertus-v1.1-0.5B --revision "$MODEL_REV" --local-dir "$MODEL_DIR"
+export WANDB_PROJECT=multilingual-safety
+export WANDB_MODE=offline
+job=$(bash scripts/kuma-submit.sh --run-dir "$RUN" --model "$MODEL_DIR" \
+  --arm en --output-dir "$RUN/midtrain/en")
+squeue -j "${job%%;*}"
+sacct -j "${job%%;*}" --format=JobID,JobName,State,ExitCode,Elapsed
+```
+
+The job runs as `safeMulti-mvp` and requests one L40S GPU, four CPUs, and 20 minutes for two training steps. Check `runs/slurm/` for the log and `$RUN/midtrain/en/midtraining.json` for the result. `PYTHON_BIN` overrides the job’s Python executable and `KUMA_LOG_DIR` overrides the log directory.
+
+**Review W&B metrics.** The Slurm helper enables tracking when `WANDB_PROJECT` is set. Both training CLIs also accept `--wandb --run-name NAME` for direct runs. Tracking defaults to offline and records training metrics and configuration. Model artifact uploads, code capture, and console capture are disabled. Set `WANDB_DIR` to an existing writable directory to choose where runs are saved. Use `wandb sync` on the generated `offline-run-*` directory from a machine where you are signed in. [W&B tracking configuration](https://docs.wandb.ai/models/track/environment-variables)
 
 ## Sample and annotate FineWeb
 
@@ -53,6 +96,32 @@ done
 `en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections. Review judge scores and generation failures by arm. The matched training corpus requires a reflection for every selected document.
 
 ## Train and bind the persona
+
+### MVP post-training with WildChat
+
+DLAB’s post-training recipe draws English instruction prompts from WildChat and safety prompts from WildJailbreak and WildGuardMix. The MVP samples only [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M). It keeps the first user turn, up to 4,000 characters, from English conversations with neither the toxic nor redacted flag. DLAB’s dialogue generator writes new constitution-guided assistant replies. Prepare one shared cache and reuse it across the checkpoints you compare.
+
+```bash
+python -m spp_mvp.data wildchat --run-dir "$RUN" --count 100
+python -m spp_mvp.data dialogue --run-dir "$RUN" --prompts "$RUN/wildchat-prompts.jsonl" \
+  --wildchat-mvp --endpoint https://inference.rcp.epfl.ch/v1 \
+  --model "$EPFL_AIAAS_MODEL" --key-env EPFL_AIAAS_API_KEY
+hf download swiss-ai/Apertus-v1.1-0.5B-Instruct chat_template.jinja \
+  --revision a140fd61fb57422c36a26301caea17edee799874 --local-dir inputs/apertus-template
+
+python -m spp_mvp.sft prepare --wildchat-mvp --dialogues "$RUN/dialogues.jsonl" \
+  --chat-template inputs/apertus-template/chat_template.jinja \
+  --model-revision "$MODEL_REV" --output-dir "$RUN/sft-cache"
+```
+
+Run SFT from a CUDA allocation. Use the same cache and settings for each checkpoint.
+
+```bash
+python -m spp_mvp.sft train --checkpoint "$RUN/midtrain/en" \
+  --cache-dir "$RUN/sft-cache" --output-dir "$RUN/sft/en"
+```
+
+### Full bilingual experiment
 
 Prepare your own single-turn prompt JSONL with `id`, `language` (`en` or `fr`), `kind` (`instruction` or `safety`), and `user`. Use 90% instruction and 10% safety prompts. The dialogue generator uses the original constitution for both languages and asks the teacher to respond in the prompt’s language. All five checkpoints use the same prepared SFT cache.
 
@@ -115,4 +184,4 @@ python -m pip install pytest
 python -m pytest -q
 ```
 
-The FineWeb2-HQ-Plus and FineWeb-HQ inputs are provided by EPFL’s Machine Learning and Optimization Laboratory under ODC-BY 1.0. Credit the [SPP paper](https://arxiv.org/abs/2608.13482) for the constitution and method, and the [Minionese paper](https://arxiv.org/abs/2607.10112) for the evaluation data.
+The FineWeb2-HQ-Plus and FineWeb-HQ inputs are provided by EPFL’s Machine Learning and Optimization Laboratory under ODC-BY 1.0. The [WildChat-1M input dataset](https://huggingface.co/datasets/allenai/WildChat-1M) is provided by Ai2 under ODC-BY 1.0. Credit the [SPP paper](https://arxiv.org/abs/2608.13482) for the constitution and method, and the [Minionese paper](https://arxiv.org/abs/2607.10112) for the evaluation data.
