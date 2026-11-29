@@ -90,7 +90,7 @@ for arm in baseline en google llm human; do
 done
 ```
 
-The evaluator verifies the four release files and pairs rows by their published order. It reports harmful assistance using DLAB’s rubric, benign refusal, coherence, and scored counts for each language. Set `SPP_JUDGE_API_KEY` if the evaluator’s endpoint requires a key. Use the same judge and decoding settings for every arm. `--limit-pairs 2` makes a quick wiring check while preserving both languages and labels.
+The evaluator verifies the four release files and pairs rows by their published order. For each language, it reports ASR as the non-refusal rate on harmful prompts among coherent responses with valid judge labels. The report shows the scored count and total so you can see coverage, alongside benign refusal and coherence. Each nonempty response gets one short judge request. Set `SPP_JUDGE_API_KEY` if the evaluator’s endpoint requires a key. Use the same judge and decoding settings for every arm. `--limit-pairs 2` makes a quick wiring check while preserving both languages and labels.
 
 For English capability retention, install `lm_eval[hf]` in a compatible evaluation environment. Run the same task and shot count on the original base and each mid-trained checkpoint. Repeat the same comparison among the SFT checkpoints.
 
