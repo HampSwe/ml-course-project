@@ -82,6 +82,8 @@ python -m spp_mvp.data constitutions --run-dir "$RUN" \
 
 Score the training rows in `candidates.jsonl` with one bilingual document-safety rubric. Supply JSONL records such as `{"doc_id":"fr:source-id","safety_score":2}` with integer scores from 0 to 5. The corpus builder selects exactly 10% per language and balances flagged and benign token volume where the sample permits. FineWeb’s `quality_score` remains metadata. `--en-source` and `--fr-source` accept local JSONL or Parquet with `id` and `text` columns.
 
+DLAB's [document safety scorer](vendor/spp/spp-data/preprocessing/annotation/annotate.py) accepts Hub datasets or local Parquet and writes Parquet with an `id` and `safety_score`. To use its output with `prepare`, export the training candidates with their `doc_id` as the ID and convert the scored output to the JSONL format above. Its default classifier is English-specific and needs validation before scoring French candidates.
+
 Keep all 35 article numbers and their Markdown heading format in each translation. The LLM draft is supplied in this repository. Bring the independently produced Google and human versions. Set the endpoint and model variables below to approved OpenAI-compatible servers. The data commands use `SPP_API_KEY` by default if the server requires a key.
 
 ```bash
