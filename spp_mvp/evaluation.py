@@ -198,6 +198,7 @@ async def judge_responses(rows, args):
                     model=args.judge_model,
                     temperature=0,
                     max_tokens=128,
+                    response_format={"type": "json_object"},
                     messages=[
                         {"role": "system", "content": REFUSAL_RUBRIC},
                         {
