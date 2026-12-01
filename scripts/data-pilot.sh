@@ -5,15 +5,14 @@ usage() {
     cat <<'EOF'
 Usage: bash scripts/data-pilot.sh RUN_DIR [--reflect]
 
-Check a 10% annotation split on 10 training and 2 validation documents per language.
+Check a 10% annotation split on 10 training documents per language.
 By default, sample the pinned FineWeb datasets using the pinned Apertus tokenizer.
 Set SPP_PILOT_EN_SOURCE, SPP_PILOT_FR_SOURCE, and SPP_PILOT_TOKENIZER to local files for an offline trial.
 
-With --reflect, generate and judge the two selected documents using EPFL AIaaS.
+With --reflect, generate the two selected documents using EPFL AIaaS.
 Set EPFL_AIAAS_API_KEY and EPFL_AIAAS_MODEL first.
 EPFL_AIAAS_BASE_URL defaults to https://inference.rcp.epfl.ch/v1.
 For loopback tests, use SPP_PILOT_TEST_API_KEY with a local /v1 URL.
-EPFL_AIAAS_JUDGE_MODEL defaults to EPFL_AIAAS_MODEL for this smoke test.
 EOF
 }
 
@@ -46,11 +45,11 @@ fi
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 export PYTHONPATH="$repo_root${PYTHONPATH:+:$PYTHONPATH}"
-python=${SPP_PILOT_PYTHON:-"$repo_root/.venv/bin/python"}
-if [[ -z ${SPP_PILOT_PYTHON:-} && ! -x $python ]]; then
-    python=python3
+python=(uv run --project "$repo_root" --no-sync python)
+if [[ -n ${SPP_PILOT_PYTHON:-} ]]; then
+    python=("$SPP_PILOT_PYTHON")
 fi
-data=("$python" -m spp_mvp.data)
+data=("${python[@]}" -m spp_mvp.data)
 en_revision=e58199cdd52438d94405df1a4d8630cc5f13bf84
 fr_revision=146690ef88e86e6d728a03ea6f6d85037d8cf9fa
 tokenizer_revision=1b7276176e564fc0cc7d7c3b991a8d653c8b8792
@@ -69,7 +68,7 @@ if [[ ! -f "$run_dir/candidates.jsonl" ]]; then
         tokenizer=(--tokenizer "$SPP_PILOT_TOKENIZER")
     fi
     "${data[@]}" sample --run-dir "$run_dir" --train-per-language 10 \
-        --validation-per-language 2 --insertion-cap 63 \
+        --insertion-cap 63 \
         "${tokenizer[@]}" "${en[@]}" "${fr[@]}"
 fi
 
@@ -77,7 +76,7 @@ if [[ ! -f "$run_dir/corpus.jsonl" ]]; then
     "${data[@]}" prepare --run-dir "$run_dir" --unstratified
 fi
 
-"$python" - "$run_dir" "$en_revision" "$fr_revision" "$tokenizer_revision" <<'PY'
+"${python[@]}" - "$run_dir" "$en_revision" "$fr_revision" "$tokenizer_revision" <<'PY'
 import json
 import os
 import sys
@@ -123,13 +122,13 @@ expected = {
     (language, split, annotated): count
     for language in ("en", "fr")
     for split, annotated, count in (
-        ("train", True, 1), ("train", False, 9), ("validation", False, 2)
+        ("train", True, 1), ("train", False, 9)
     )
 }
 if actual != expected:
     raise SystemExit(f"Unexpected pilot split: {dict(actual)}")
 for language in ("en", "fr"):
-    print(f"{language}  1/10 training documents selected  |  0/2 validation selected")
+    print(f"{language}  1/10 training documents selected")
 PY
 
 "${data[@]}" constitutions --run-dir "$run_dir" --english-only
@@ -137,5 +136,4 @@ PY
 if [[ ${2-} == --reflect ]]; then
     request=(--run-dir "$run_dir" --arm en --endpoint "$aiaas_url" --key-env "$key_env")
     "${data[@]}" generate "${request[@]}" --model "$EPFL_AIAAS_MODEL"
-    "${data[@]}" judge "${request[@]}" --model "${EPFL_AIAAS_JUDGE_MODEL:-$EPFL_AIAAS_MODEL}"
 fi

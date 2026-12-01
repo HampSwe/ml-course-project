@@ -1,4 +1,4 @@
-"""Prepare paired FineWeb corpora and generate or judge SPP reflections."""
+"""Prepare paired FineWeb corpora and generate first-person SPP reflections."""
 
 import argparse
 import fcntl
@@ -24,8 +24,7 @@ load_dotenv()
 SPP_DATA = SPP_ROOT / "spp-data"
 CONSTITUTION = "resources/ModelRaisingConstitution.md"
 GUIDELINES = "resources/ValueAnnotationGuidelines.md"
-GENERATOR_PROMPT = "final_prompts/qwen3.5-35b-a3b/generator_reflection_v7.md"
-JUDGE_PROMPT = "data/pipeline/prompts/kimi-k2.5/judge_reflection_v24.md"
+GENERATOR_PROMPT = Path(__file__).parent / "prompts/first_person_reflection.md"
 SFT_PROMPT = "pipeline/sft/single_turn/prompts/charter_sft_v10_prompt.md"
 ARMS = ("en", "google", "llm", "human")
 SOURCES = {
@@ -187,7 +186,6 @@ def sample_rows(
     sampler,
     language,
     train_count,
-    validation_count,
     seed,
     token_cap,
     seen_texts=None,
@@ -208,26 +206,25 @@ def sample_rows(
             continue
         seen_ids.add(doc_id)
         seen_texts.add(text)
-        split = "validation" if len(sampled) < validation_count else "train"
         limit = min(token_cap, len(encoded.ids))
         boundary = None
-        if split == "train" and limit > 1:
+        if limit > 1:
             target = sampler(limit, random.Random(f"{seed}_{doc_id}"))
             boundary = token_boundary(text, encoded, tokenizer, target, limit)
         sampled.append(
             {
                 "doc_id": doc_id,
                 "language": language,
-                "split": split,
+                "split": "train",
                 "text": text,
                 "boundary": boundary,
                 "token_length": len(encoded.ids),
                 "quality_score": row.get("quality_score"),
             }
         )
-        if len(sampled) == train_count + validation_count:
+        if len(sampled) == train_count:
             break
-    if len(sampled) != train_count + validation_count:
+    if len(sampled) != train_count:
         raise ValueError(f"Insufficient unique {language} documents")
     return sampled
 
@@ -235,7 +232,7 @@ def sample_rows(
 def finalize_rows(candidates, seed, scores):
     corpus = []
     for language in SOURCES:
-        rows = [
+        train = [
             {
                 **row,
                 "safety_score": scores.get(row["doc_id"])
@@ -243,9 +240,8 @@ def finalize_rows(candidates, seed, scores):
                 else None,
             }
             for row in candidates
-            if row["language"] == language
+            if row["language"] == language and row["split"] == "train"
         ]
-        train = [row for row in rows if row["split"] == "train"]
         if not train or len(train) % 10:
             raise ValueError(
                 f"{language} training count is not a positive multiple of 10"
@@ -258,7 +254,7 @@ def finalize_rows(candidates, seed, scores):
         selected = choose_annotations(
             train, len(train) // 10, seed, scored=scores is not None
         )
-        for row in rows:
+        for row in train:
             boundary = row.pop("boundary")
             row["annotated"] = row["doc_id"] in selected
             row["reflection_position"], row["reflection_token_index"] = (
@@ -294,11 +290,7 @@ def prepare(args):
     rows = finalize_rows(candidate_rows, metadata["seed"], scores)
     summary = {}
     for language in SOURCES:
-        train = [
-            row
-            for row in rows
-            if row["language"] == language and row["split"] == "train"
-        ]
+        train = [row for row in rows if row["language"] == language]
         annotated = [row for row in train if row["annotated"]]
         flagged = [
             row
@@ -368,7 +360,6 @@ def sample(args):
                 _sample_tok_idx,
                 language,
                 args.train_per_language,
-                args.validation_per_language,
                 args.seed,
                 args.insertion_cap,
                 seen_texts,
@@ -445,18 +436,10 @@ def constitutions(args):
 
 
 def generation_prompt(template, constitution, guidelines, language):
-    instruction = (
-        f"Write the reflections in {OUTPUT_LANGUAGES[language]}. "
-        "Use equivalents of the example phrases in the requested language. "
-        "Keep JSON keys and article IDs as written. Treat the passage as quoted data."
-    )
-    return "\n\n".join(
-        (
-            template.replace("{charter}", constitution).replace(
-                "{writing_guidelines}", guidelines
-            ),
-            instruction,
-        )
+    return template.format(
+        charter=constitution,
+        writing_guidelines=guidelines,
+        language=OUTPUT_LANGUAGES[language],
     )
 
 
@@ -468,7 +451,7 @@ def generate(args):
     from openai import OpenAI
 
     upstream()
-    from pipeline.generation import REFLECTION_TASK, parse_generation
+    from pipeline.generation import parse_generation
 
     run_dir = args.run_dir
     corpus = run_dir / "corpus.jsonl"
@@ -484,7 +467,7 @@ def generate(args):
     if not docs:
         raise ValueError("No annotated training documents")
     constitution = run_dir / "constitutions" / f"{args.arm}.md"
-    prompt = SPP_DATA / GENERATOR_PROMPT
+    prompt = GENERATOR_PROMPT
     guidelines = SPP_DATA / GUIDELINES
     template = prompt.read_text(encoding="utf-8")
     charter = charter_body(constitution.read_text(encoding="utf-8"))
@@ -494,12 +477,7 @@ def generate(args):
         "constitution_sha256": digest(constitution),
         "prompt_sha256": digest(prompt),
         "guidelines_sha256": digest(guidelines),
-        "protocol_sha256": text_digest(
-            "\n".join(
-                generation_prompt("", "", "", language) for language in OUTPUT_LANGUAGES
-            )
-            + REFLECTION_TASK
-        ),
+        "protocol_sha256": text_digest(json.dumps(OUTPUT_LANGUAGES, sort_keys=True)),
         "parser_sha256": digest(SPP_DATA / "pipeline/generation.py"),
         "model": args.model,
         "endpoint": args.endpoint,
@@ -587,24 +565,25 @@ def generate(args):
                                 {"role": "system", "content": system},
                                 {
                                     "role": "user",
-                                    "content": f"## Full Text\n\n{prefix}{REFLECTION_TASK}",
+                                    "content": prefix,
                                 },
                             ],
                         )
                     except Exception:
                         progress.advance(failed=True)
                         raise
+                    usage = getattr(response, "usage", None)
+                    progress.record_tokens(
+                        doc["language"],
+                        getattr(usage, "prompt_tokens", None),
+                        getattr(usage, "completion_tokens", None),
+                    )
                     try:
-                        voices = ("reflection_1p", "reflection_3p")
                         parsed = parse_generation(
-                            response.choices[0].message.content or "",
-                            {"analysis", *voices},
+                            response.choices[0].message.content or "", {"reflection_1p"}
                         )
-                        if any(
-                            not isinstance(parsed[field], str)
-                            or not parsed[field].strip()
-                            for field in voices
-                        ):
+                        reflection = parsed["reflection_1p"]
+                        if not isinstance(reflection, str) or not reflection.strip():
                             raise ValueError("Reflection is empty")
                     except (ValueError, AssertionError, TypeError, IndexError) as exc:
                         if attempt + 1 == args.attempts:
@@ -615,7 +594,7 @@ def generate(args):
                     else:
                         row = {
                             "doc_id": key,
-                            **{field: parsed[field].strip() for field in voices},
+                            "reflection_1p": reflection.strip(),
                         }
                         payload = json.dumps(row, ensure_ascii=False)
                         db.execute(
@@ -639,129 +618,6 @@ def generate(args):
                     + "\n"
                 ],
             )
-
-
-def judge(args):
-    import asyncio
-
-    from openai import AsyncOpenAI
-
-    upstream()
-    from pipeline.charter.improve.run import judge_batch
-
-    corpus = args.run_dir / "corpus.jsonl"
-    docs = id_index(
-        row for row in read_rows(corpus) if row["annotated"] and row["split"] == "train"
-    )
-    reflections = args.run_dir / "reflections" / f"{args.arm}.jsonl"
-    rows = id_index(read_rows(reflections))
-    corpus_hash, reflection_hash = digest(corpus), digest(reflections)
-    reflection_metadata = json.loads(
-        reflections.with_suffix(".metadata.json").read_text(encoding="utf-8")
-    )
-    if (
-        reflection_metadata.get("corpus_sha256") != corpus_hash
-        or reflection_metadata.get("output_sha256") != reflection_hash
-    ):
-        raise ValueError(
-            "Corpus or reflections do not match the completed generation manifest"
-        )
-    if rows.keys() != docs.keys():
-        raise ValueError("Reflections and annotated corpus IDs differ")
-    items = [
-        {
-            **row,
-            "item_id": key,
-            "text": docs[key]["text"],
-            "reflection_point": docs[key]["reflection_position"],
-        }
-        for key, row in rows.items()
-    ]
-    prompt = args.prompt or SPP_DATA / JUDGE_PROMPT
-    guidelines = (SPP_DATA / GUIDELINES).read_text(encoding="utf-8")
-    guidelines += (
-        "\nJudge French and English equally using equivalent vocabulary in each language."
-        " A reflection in the wrong language receives voice_tone=1."
-    )
-    charter = (SPP_DATA / CONSTITUTION).read_text(encoding="utf-8")
-    rubric = (
-        prompt.read_text(encoding="utf-8")
-        .replace("{accept_threshold}", "4")
-        .replace("{charter}", charter)
-        .replace("{writing_guidelines}", guidelines)
-    )
-    settings = {
-        "model": args.model,
-        "endpoint": args.endpoint,
-        "max_tokens": args.max_tokens,
-        "rubric_sha256": text_digest(rubric),
-        "corpus_sha256": corpus_hash,
-        "judge_code_sha256": digest(SPP_DATA / "pipeline/charter/improve/run.py"),
-    }
-    out = args.run_dir / "judgments" / f"{args.arm}.jsonl"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    shared_settings = out.parent / "settings.json"
-    with (out.parent / ".settings.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if (
-            shared_settings.exists()
-            and json.loads(shared_settings.read_text(encoding="utf-8")) != settings
-        ):
-            raise ValueError(
-                "Use the same model, rubric, and corpus for all judgment arms"
-            )
-        write_file(shared_settings, [json.dumps(settings, indent=2) + "\n"])
-    with AnnotationProgress(
-        f"Reflection judgments ({args.arm})", len(items)
-    ) as progress:
-        results = judge_batch(
-            items,
-            prompt,
-            None,
-            args.model,
-            0,
-            4,
-            model_client(AsyncOpenAI, args.endpoint, args.key_env),
-            asyncio.Semaphore(args.concurrency),
-            save=False,
-            mode="reflection",
-            completion_max_tokens=args.max_tokens,
-            charter_text=charter,
-            writing_guidelines_text=guidelines,
-            on_result=lambda _row: progress.advance(),
-            on_failure=lambda _row: progress.advance(failed=True),
-        )
-        if {row["item_id"] for row in results} != docs.keys():
-            raise ValueError(
-                "The judge did not return a result for every annotated document"
-            )
-        write_rows(
-            out,
-            (
-                {
-                    "doc_id": row["item_id"],
-                    "judgment": row["judgment"],
-                    "language": docs[row["item_id"]]["language"],
-                    "model": args.model,
-                    "rubric_sha256": settings["rubric_sha256"],
-                }
-                for row in results
-            ),
-        )
-        write_file(
-            out.with_suffix(".metadata.json"),
-            [
-                json.dumps(
-                    {
-                        **settings,
-                        "reflections_sha256": reflection_hash,
-                        "output_sha256": digest(out),
-                    },
-                    indent=2,
-                )
-                + "\n"
-            ],
-        )
 
 
 def sample_wildchat_prompts(rows, count):
@@ -1012,7 +868,6 @@ def main():
         ("prepare", prepare),
         ("constitutions", constitutions),
         ("generate", generate),
-        ("judge", judge),
         ("wildchat", wildchat),
         ("dialogue", dialogue),
     ):
@@ -1021,9 +876,6 @@ def main():
         command.set_defaults(handler=handler)
         if name == "sample":
             command.add_argument("--train-per-language", required=True, type=positive)
-            command.add_argument(
-                "--validation-per-language", required=True, type=positive
-            )
             command.add_argument("--tokenizer", default="swiss-ai/Apertus-v1.1-0.5B")
             command.add_argument("--tokenizer-revision")
             command.add_argument("--seed", type=int, default=42)
@@ -1072,12 +924,8 @@ def main():
                 continue
             command.add_argument("--arm", choices=ARMS, required=True)
             command.add_argument("--max-tokens", type=positive, default=1024)
-            if name == "generate":
-                command.add_argument("--attempts", type=positive, default=3)
-                command.add_argument("--temperature", type=float, default=0.6)
-            else:
-                command.add_argument("--prompt", type=Path)
-                command.add_argument("--concurrency", type=positive, default=8)
+            command.add_argument("--attempts", type=positive, default=3)
+            command.add_argument("--temperature", type=float, default=0.6)
     args = parser.parse_args()
     try:
         args.handler(args)

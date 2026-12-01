@@ -150,7 +150,7 @@ class DataTests(unittest.TestCase):
             encoded.ids[:token_index],
         )
 
-    def test_corpus_quota_is_deterministic_and_validation_has_no_reflections(self):
+    def test_training_only_corpus_has_deterministic_quota(self):
         rows = [
             {"id": str(i), "text": f"Phrase {i} en français", "quality_score": 0.9}
             for i in range(24)
@@ -165,7 +165,7 @@ class DataTests(unittest.TestCase):
         def materialize():
             def sample(language):
                 return sample_rows(
-                    rows, ToyTokenizer(), lambda n, rng: n // 2, language, 20, 2, 42, 20
+                    rows, ToyTokenizer(), lambda n, rng: n // 2, language, 20, 42, 20
                 )
 
             return finalize_rows(sample("en") + sample("fr"), 42, scores)
@@ -181,11 +181,13 @@ class DataTests(unittest.TestCase):
                 for row in selected
             )
         )
-        self.assertEqual(
-            len([row for row in corpus if row["split"] == "validation"]), 4
-        )
+        self.assertEqual(len(corpus), 40)
+        self.assertTrue(all(row["split"] == "train" for row in corpus))
         self.assertNotIn("fr:duplicate", {row["doc_id"] for row in corpus})
-        self.assertTrue(all(row["split"] == "train" for row in selected))
+        self.assertEqual(
+            [row["doc_id"] for row in corpus if row["language"] == "fr"],
+            [f"fr:{i}" for i in range(20)],
+        )
 
     def test_constitution_versions_must_keep_ordered_ids(self):
         original = (SPP_DATA / CONSTITUTION).read_text(encoding="utf-8")

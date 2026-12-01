@@ -35,3 +35,19 @@ def test_progress_reports_interruption_without_logging_exception(monkeypatch, ca
     output = capsys.readouterr().err
     assert "stopped | 0/2 done | 2 left | 0 failed" in output
     assert "fixture detail" not in output
+
+
+def test_progress_reports_api_tokens_by_language(monkeypatch, capsys):
+    times = iter([0, 5])
+    monkeypatch.setattr(reporting, "monotonic", lambda: next(times))
+
+    with reporting.AnnotationProgress("Reflections", total=2) as progress:
+        progress.record_tokens("fr", 120, 30)
+        progress.record_tokens("fr", 80, 20)
+        progress.record_tokens("fr", None, None)
+        progress.record_tokens("en", 100, 10)
+
+    final = capsys.readouterr().err.splitlines()[-1]
+    assert "fr: 2 responses with usage, 200 input / 50 output tokens" in final
+    assert "40.0 input / 10.0 output tok/s (stage wall time)" in final
+    assert "en: 1 responses with usage, 100 input / 10 output tokens" in final

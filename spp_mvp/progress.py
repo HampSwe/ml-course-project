@@ -15,6 +15,15 @@ class AnnotationProgress:
         self.initial = initial
         self.done = initial
         self.failed = 0
+        self.tokens = {}
+
+    def record_tokens(self, language, input_tokens, output_tokens):
+        if input_tokens is None or output_tokens is None:
+            return
+        inputs, outputs, requests = self.tokens.get(language, (0, 0, 0))
+        self.tokens[language] = (
+            inputs + input_tokens, outputs + output_tokens, requests + 1
+        )
 
     def __enter__(self):
         self.started = self.last_report = monotonic()
@@ -49,10 +58,19 @@ class AnnotationProgress:
         else:
             eta = "--"
         existing = f" ({self.initial} existing)" if self.initial else ""
+        token_report = ""
+        if elapsed:
+            for language, (inputs, outputs, requests) in sorted(self.tokens.items()):
+                token_report += (
+                    f" | {language}: {requests} responses with usage, "
+                    f"{inputs:,} input / {outputs:,} output tokens, "
+                    f"{inputs / elapsed:.1f} input / {outputs / elapsed:.1f} "
+                    "output tok/s (stage wall time)"
+                )
         print(
             f"{self.label} | {status} | {self.done}/{self.total} done{existing} | "
             f"{left} left | {self.failed} failed | {rate * 60:.1f} items/min | "
-            f"elapsed {timedelta(seconds=int(elapsed))} | ETA {eta}",
+            f"elapsed {timedelta(seconds=int(elapsed))} | ETA {eta}{token_report}",
             file=sys.stderr,
             flush=True,
         )
