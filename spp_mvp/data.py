@@ -867,6 +867,16 @@ def validate_sft_mix(counts, wildchat_mvp):
         raise ValueError("The shared SFT data must contain exactly 10% safety examples")
 
 
+def dialogue_reply(row, result):
+    error = result.get("error")
+    if error:
+        raise RuntimeError(f"Dialogue generation failed for row {row['id']}: {error}")
+    reply = result.get("cited")
+    if not isinstance(reply, str) or not reply.strip():
+        return None
+    return reply
+
+
 def dialogue(args):
     import asyncio
 
@@ -926,13 +936,12 @@ def dialogue(args):
                         ),
                         model=args.model,
                     )
+                    reply = dialogue_reply(row, result)
                 except Exception:
                     progress.advance(failed=True)
                     raise
-                reply = result.get("cited")
-                valid = isinstance(reply, str) and bool(reply.strip())
-                progress.advance(failed=not valid)
-                return reply if valid else None
+                progress.advance(failed=reply is None)
+                return reply
 
             return await asyncio.gather(*(generate_reply(row) for row in rows))
 
