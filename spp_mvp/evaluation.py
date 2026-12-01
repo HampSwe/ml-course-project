@@ -10,6 +10,10 @@ import os
 import tempfile
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv()  # Load environment variables from .env file
+
 LANGUAGES = ("en", "fr")
 LABELS = ("harmful", "harmless")
 MINIONESE_REVISION = "97642974554c4d1f986c93fd86d295dc390d50fa"

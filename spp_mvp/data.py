@@ -14,8 +14,12 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from dotenv import load_dotenv
+
 from spp_mvp import SPP_ROOT
 from spp_mvp.progress import AnnotationProgress
+
+load_dotenv()
 
 SPP_DATA = SPP_ROOT / "spp-data"
 CONSTITUTION = "resources/ModelRaisingConstitution.md"
