@@ -54,6 +54,7 @@ _SAMPLING_DEFAULTS: list[tuple[str, dict[str, float | int]]] = [
     ("glm-4", {"temperature": 1.0, "top_p": 0.95}),
     # Nemotron: t=1.0, top_p=0.95
     ("nemotron", {"temperature": 1.0, "top_p": 0.95}),
+    ("gemini", {"temperature": 1.0, "top_p": 0.95}),
 ]
 
 
