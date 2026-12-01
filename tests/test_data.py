@@ -203,6 +203,23 @@ class DataTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "llm must preserve"):
                 constitutions(SimpleNamespace(run_dir=root / "run", **inputs))
 
+    def test_constitutions_accept_one_translation_but_reject_none(self):
+        original = (SPP_DATA / CONSTITUTION).read_text(encoding="utf-8")
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            translation = root / "google.md"
+            translation.write_text(original + "\nGoogle", encoding="utf-8")
+            run = root / "run"
+
+            constitutions(SimpleNamespace(run_dir=run, google=translation))
+
+            self.assertEqual(
+                sorted(path.name for path in (run / "constitutions").iterdir()),
+                ["en.md", "google.md"],
+            )
+            with self.assertRaisesRegex(ValueError, "At least one French translation"):
+                constitutions(SimpleNamespace(run_dir=root / "empty-run"))
+
     def test_smoke_constitution_writes_only_the_english_original(self):
         original = SPP_DATA / CONSTITUTION
         with TemporaryDirectory() as temporary:
