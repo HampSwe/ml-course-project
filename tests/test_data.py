@@ -15,6 +15,7 @@ from spp_mvp.data import (
     charter_body,
     constitutions,
     digest,
+    dialogue_reply,
     finalize_rows,
     sample_rows,
     sample_wildchat_prompts,
@@ -38,6 +39,17 @@ class ToyTokenizer:
 
 
 class DataTests(unittest.TestCase):
+    def test_dialogue_generation_errors_keep_row_id_and_api_error(self):
+        row = {"id": "prompt-17"}
+        with self.assertRaisesRegex(
+            RuntimeError, "prompt-17: api: RateLimitError: Error code: 429"
+        ):
+            dialogue_reply(
+                row, {"error": "api: RateLimitError: Error code: 429"}
+            )
+
+        self.assertIsNone(dialogue_reply(row, {"cited": "  "}))
+
     def test_wildchat_reads_only_eligible_first_turns_until_the_requested_count(self):
         def entry(identifier, content="Tell me about a tree", **row_overrides):
             return {
