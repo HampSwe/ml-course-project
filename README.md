@@ -23,6 +23,15 @@ export MODEL_REV=1b7276176e564fc0cc7d7c3b991a8d653c8b8792
 
 Install the project requirements from the course checkout. They include the dependencies for the vendored SPP helpers and pin a Transformers version that supports both Apertus and DLAB’s SFT trainer.
 
+For a uv-managed environment, choose exactly one PyTorch build:
+
+```bash
+uv sync --extra cpu    # CPU-only PyTorch
+uv sync --extra cu128  # CUDA 12.8 PyTorch
+```
+
+The extras are mutually exclusive. Use `uv sync --extra cu128` on a CUDA 12.8-compatible GPU system; use the CPU extra for CPU smoke tests.
+
 ## Small pilot on Kuma
 
 **Check the data split first.** This smoke run selects one of ten training documents per language for reflection. It keeps both validation documents per language unannotated. The pilot uses seeded sampling and the English constitution to exercise the bilingual path. The full experiment uses safety-stratified sampling and all four constitutions.
