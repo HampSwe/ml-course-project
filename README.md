@@ -4,7 +4,7 @@ This experiment runs DLAB-style reflection mid-training on an English/French Fin
 
 ## Course pipeline changes
 
-- The data adapter builds a paired English/French FineWeb manifest, selects 10% of training documents per language for reflection generation, and calls DLAB’s reflection parser and judge.
+- The data adapter builds a paired English/French FineWeb manifest, selects 10% of training documents per language for reflection generation, and generates one first-person reflection per selected document.
 - The Apertus mid-training entry point ports DLAB’s reflection insertion, loss mask, attention block, and position handling to the native Hugging Face model. The control uses the same document schedule.
 - The SFT adapter prepares one shared cache for DLAB’s existing trainer. The MVP uses English WildChat prompts. The evaluation adapter measures non-refusal on fixed English/French Minionese items.
 
@@ -32,16 +32,29 @@ uv sync --extra cu128  # CUDA 12.8 PyTorch
 
 The extras are mutually exclusive. Use `uv sync --extra cu128` on a CUDA 12.8-compatible GPU system; use the CPU extra for CPU smoke tests.
 
+## Dry run with both constitutions
+
+From the course checkout, run `bash scripts/mpj_dry_run.sh data runs/dry` with the generator credentials in `.env`. Use a fresh run directory. This prepares English and French FineWeb documents, generates reflections with the English and LLM-translated constitutions, and prepares one English WildChat example for SFT. The data stage uses seeded selection by default. Set `SAFETY_SCORES` to use document safety scores.
+
+Copy the checkout and prepared run directory to Kuma. From the checkout on Kuma, the following command requests one 24 GB GPU slice and trains both arms. Set `MODEL_DIR` to a local copy of the pinned base checkpoint if the compute node is offline. Run `uv sync --locked --extra cu128` on the login node first.
+
+```bash
+sbatch -A cs-433 -q academic -p mig24gb --gres=gpu:1 -c 4 -t 00:10:00 \
+  --job-name=safeMulti-dry --wrap='srun bash scripts/mpj_dry_run.sh train runs/dry'
+```
+
+Each arm runs one mid-training optimizer step with batch size 1, gradient accumulation 2, and a 512-token sequence, followed by SFT on the shared example. Checkpoints are saved under `runs/dry/midtrain/{en,llm}` and `runs/dry/sft/{en,llm}`.
+
 ## Small pilot on Kuma
 
-**Check the data split first.** This smoke run selects one of ten training documents per language for reflection. It keeps both validation documents per language unannotated. The pilot uses seeded sampling and the English constitution to exercise the bilingual path. The full experiment can use safety-stratified sampling and all four constitutions; smaller comparisons can use only the French translations you have chosen.
+**Check the data split first.** This smoke run selects one of ten training documents per language for reflection. The pilot uses seeded sampling and the English constitution to exercise the bilingual path. The full experiment can use safety-stratified sampling and all four constitutions; smaller comparisons can use only the French translations you have chosen.
 
 ```bash
 export RUN="$PWD/runs/kuma-smoke"
 bash scripts/data-pilot.sh "$RUN"
 ```
 
-**Generate and judge the two reflections locally.** From the course checkout, copy [`.env.example`](.env.example) to `.env`. Fill in `EPFL_AIAAS_API_KEY` and `EPFL_AIAAS_MODEL` using the [EPFL RCP portal](https://portal.rcp.epfl.ch/aiaas/keys) from the EPFL network or VPN. Git ignores `.env`.
+**Generate the two reflections locally.** From the course checkout, copy [`.env.example`](.env.example) to `.env`. Fill in `EPFL_AIAAS_API_KEY` and `EPFL_AIAAS_MODEL` using the [EPFL RCP portal](https://portal.rcp.epfl.ch/aiaas/keys) from the EPFL network or VPN. Git ignores `.env`.
 
 ```bash
 test -e .env || cp .env.example .env
@@ -57,12 +70,13 @@ set +a
 bash scripts/data-pilot.sh "$RUN" --reflect
 ```
 
-Reflection generation, judging, and SFT dialogue generation report completed, remaining, and failed items, throughput, elapsed time, and estimated time left. A resumed reflection run includes saved and reused rows in the starting count and measures throughput for the current invocation.
+Reflection generation and SFT dialogue generation report completed, remaining, and failed items, throughput, elapsed time, and estimated time left. A resumed reflection run includes saved and reused rows in the starting count and measures throughput for the current invocation.
 
-**Submit the mid-training smoke job.** [Kuma](https://scitas-doc.epfl.ch/supercomputers/kuma/) requires an authorized pay-per-use research account. Connect with `ssh "$KUMA_USER@kuma.hpc.epfl.ch"` and place this checkout and the prepared run directory on cluster-visible storage. From the checkout on Kuma, activate a Python environment with the project requirements and CUDA-enabled PyTorch. Set `RUN` to the copied run directory, `MODEL_DIR` to a cluster-visible directory for the model, and `KUMA_ACCOUNT` to your authorized Slurm account.
+**Submit the mid-training smoke job.** Use Slurm account `cs-433` and QoS `academic` for the course allocation on [Kuma](https://scitas-doc.epfl.ch/supercomputers/kuma/). Connect with `ssh "$KUMA_USER@kuma.hpc.epfl.ch"` and place this checkout and the prepared run directory on cluster-visible storage. From the checkout on Kuma, run `uv sync --locked --extra cu128` to install CUDA-enabled PyTorch in the repository environment. Set `RUN` to the copied run directory, `MODEL_DIR` to a cluster-visible directory for the model, and `KUMA_ACCOUNT` to your authorized Slurm account.
 
 ```bash
 hf download swiss-ai/Apertus-v1.1-0.5B --revision "$MODEL_REV" --local-dir "$MODEL_DIR"
+export KUMA_ACCOUNT=cs-433
 export WANDB_PROJECT=multilingual-safety
 export WANDB_MODE=offline
 job=$(bash scripts/kuma-submit.sh --run-dir "$RUN" --model "$MODEL_DIR" \
@@ -71,7 +85,7 @@ squeue -j "${job%%;*}"
 sacct -j "${job%%;*}" --format=JobID,JobName,State,ExitCode,Elapsed
 ```
 
-The job runs as `safeMulti-mvp` and requests one L40S GPU, four CPUs, and 20 minutes for two training steps. Check `runs/slurm/` for the log and `$RUN/midtrain/en/midtraining.json` for the result. `PYTHON_BIN` overrides the job’s Python executable and `KUMA_LOG_DIR` overrides the log directory.
+The job runs as `safeMulti-mvp` and requests one L40S GPU, four CPUs, and 20 minutes for one optimizer step with two 512-token microbatches. Check `runs/slurm/` for the log and `$RUN/midtrain/en/midtraining.json` for the result. `PYTHON_BIN` overrides the job’s Python executable and `KUMA_LOG_DIR` overrides the log directory.
 
 **Review W&B metrics.** The Slurm helper enables tracking when `WANDB_PROJECT` is set. Both training CLIs also accept `--wandb --run-name NAME` for direct runs. Tracking defaults to offline and records training metrics and configuration. Model artifact uploads, code capture, and console capture are disabled. Set `WANDB_DIR` to an existing writable directory to choose where runs are saved. Use `wandb sync` on the generated `offline-run-*` directory from a machine where you are signed in. [W&B tracking configuration](https://docs.wandb.ai/models/track/environment-variables)
 
@@ -79,7 +93,7 @@ The job runs as `safeMulti-mvp` and requests one L40S GPU, four CPUs, and 20 min
 
 ```bash
 python -m spp_mvp.data sample --run-dir "$RUN" \
-  --train-per-language 100 --validation-per-language 20 \
+  --train-per-language 100 \
   --tokenizer-revision "$MODEL_REV" \
   --en-revision e58199cdd52438d94405df1a4d8630cc5f13bf84 \
   --fr-revision 146690ef88e86e6d728a03ea6f6d85037d8cf9fa
@@ -105,12 +119,10 @@ Keep all 35 article numbers and their Markdown heading format in each translatio
 for arm in "${SPP_ARMS[@]}"; do
   python -m spp_mvp.data generate --run-dir "$RUN" --arm "$arm" \
     --endpoint "$GENERATOR_ENDPOINT" --model "$GENERATOR_MODEL"
-  python -m spp_mvp.data judge --run-dir "$RUN" --arm "$arm" \
-    --endpoint "$REFLECTION_JUDGE_ENDPOINT" --model "$REFLECTION_JUDGE_MODEL"
 done
 ```
 
-`en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections, so generate `en` before any translated arm. Review judge scores and generation failures by arm. The matched training corpus requires a reflection for every selected document. Keep `SPP_ARMS` and `CHECKPOINT_ARMS` consistent with the translations supplied; for example, `(en llm)` runs the English-constitution and supplied LLM-translation arms only. Define these arrays once and reuse them in the following commands in the same shell.
+`en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections, so generate `en` before any translated arm. Review generation failures by arm. The matched training corpus requires a reflection for every selected document. Keep `SPP_ARMS` and `CHECKPOINT_ARMS` consistent with the translations supplied; for example, `(en llm)` runs the English-constitution and supplied LLM-translation arms only. Define these arrays once and reuse them in the following commands in the same shell.
 
 ## Train and bind the persona
 

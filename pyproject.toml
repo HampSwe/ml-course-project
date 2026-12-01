@@ -14,9 +14,11 @@ dependencies = [
     "loguru>=0.7,<1",
     "omegaconf>=2.3,<3",
     "openai>=2.25,<3",
+    "pyarrow>=21",
     "python-dotenv>=1,<2",
     "PyYAML>=6,<7",
     "transformers==4.57.6",
+    "wandb>=0.19,<1",
 ]
 
 [project.optional-dependencies]

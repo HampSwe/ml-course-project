@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=safeMulti-mvp
 #SBATCH --partition=l40s
+#SBATCH --qos=academic
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
@@ -10,7 +11,7 @@
 set -euo pipefail
 : "${SLURM_JOB_ID:?Submit this script with sbatch}"
 
-python_bin=${PYTHON_BIN:-python}
+python_bin=${PYTHON_BIN:-"$PWD/.venv/bin/python"}
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-1}}
 "$python_bin" - <<'PY'
 import torch
@@ -25,6 +26,6 @@ if [[ -n ${WANDB_PROJECT:-} ]]; then
 fi
 
 exec srun "$python_bin" -m spp_mvp.training \
-    --max-steps 2 --sequence-length 128 --reflection-budget 32 \
-    --batch-size 1 --gradient-accumulation-steps 1 \
+    --max-steps 1 --sequence-length 512 --reflection-budget 128 \
+    --batch-size 1 --gradient-accumulation-steps 2 \
     "${tracking[@]}" "$@"

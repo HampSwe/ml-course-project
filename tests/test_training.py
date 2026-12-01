@@ -1,13 +1,87 @@
 """Check matched stream order and the Apertus intervention at token boundaries."""
 
 import importlib.util
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from spp_mvp.sft import encode_dialogue
-from spp_mvp.training import IGNORE_INDEX, MatchedSchedule, Sample, make_collator
+from spp_mvp.training import (
+    IGNORE_INDEX,
+    MatchedSchedule,
+    Sample,
+    file_hash,
+    make_collator,
+    make_streams,
+)
 
 
 class TrainingTests(unittest.TestCase):
+    def test_training_only_corpus_with_first_person_reflections(self):
+        class Tokenizer:
+            all_special_ids = [2, 67, 68]
+            eos_token_id = 2
+
+            def encode(self, text, add_special_tokens=False):
+                return list(text.encode())
+
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            tokenizer_path = run / "tokenizer.json"
+            tokenizer_path.write_text("{}")
+            corpus = run / "corpus.jsonl"
+            corpus.write_text(
+                "".join(
+                    json.dumps(
+                        dict(
+                            doc_id=f"{lang}-{i}",
+                            language=lang,
+                            split="train",
+                            annotated=i == 0,
+                            text="document",
+                            reflection_token_index=1,
+                            reflection_position=1,
+                        )
+                    )
+                    + "\n"
+                    for lang in ("en", "fr")
+                    for i in range(10)
+                )
+            )
+            corpus_hash = file_hash(corpus)
+            corpus.with_suffix(".metadata.json").write_text(
+                json.dumps(
+                    {
+                        "corpus_sha256": corpus_hash,
+                        "tokenizer_sha256": file_hash(tokenizer_path),
+                    }
+                )
+            )
+            reflections = run / "reflections" / "en.jsonl"
+            reflections.parent.mkdir()
+            reflections.write_text(
+                "".join(
+                    json.dumps({"doc_id": f"{lang}-0", "reflection_1p": "me"}) + "\n"
+                    for lang in ("en", "fr")
+                )
+            )
+            reflections.with_suffix(".metadata.json").write_text(
+                json.dumps(
+                    {
+                        "corpus_sha256": corpus_hash,
+                        "output_sha256": file_hash(reflections),
+                    }
+                )
+            )
+            marked, compact, _ = make_streams(
+                run, "en", Tokenizer(), 16, 4, tokenizer_path, None
+            )
+
+        self.assertEqual(len(marked), 2)
+        self.assertEqual(marked[0].tokens[1:4], [67, *b"me"])
+        self.assertTrue(compact)
+
     def test_schedule_preserves_stream_order_between_arms(self):
         documents = [Sample([7, 8]), Sample([9, 10])]
         reflected = [
