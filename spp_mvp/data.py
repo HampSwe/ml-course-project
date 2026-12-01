@@ -420,13 +420,20 @@ def constitutions(args):
                 raise ValueError("--english-only cannot be combined with translations")
             continue
         if path is None:
-            raise ValueError(f"--{arm} is required unless --english-only is set")
+            print(
+                f"Warning: --{arm} is not provided, skipping constitution validation for this arm."
+            )
+            continue
         translation = path.read_text(encoding="utf-8")
         if article_ids(translation) != ids:
             raise ValueError(
                 f"{arm} must preserve all 35 Markdown article headings and IDs in order"
             )
         texts[arm] = translation
+    if not english_only and len(texts) == 1:
+        raise ValueError(
+            "At least one French translation (--google, --llm, or --human) is required"
+        )
     if len({charter_body(text) for text in texts.values()}) != len(texts):
         raise ValueError("Constitution variants must be separate translations")
     for arm, content in texts.items():

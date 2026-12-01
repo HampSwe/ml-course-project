@@ -34,7 +34,7 @@ The extras are mutually exclusive. Use `uv sync --extra cu128` on a CUDA 12.8-co
 
 ## Small pilot on Kuma
 
-**Check the data split first.** This smoke run selects one of ten training documents per language for reflection. It keeps both validation documents per language unannotated. The pilot uses seeded sampling and the English constitution to exercise the bilingual path. The full experiment uses safety-stratified sampling and all four constitutions.
+**Check the data split first.** This smoke run selects one of ten training documents per language for reflection. It keeps both validation documents per language unannotated. The pilot uses seeded sampling and the English constitution to exercise the bilingual path. The full experiment can use safety-stratified sampling and all four constitutions; smaller comparisons can use only the French translations you have chosen.
 
 ```bash
 export RUN="$PWD/runs/kuma-smoke"
@@ -86,17 +86,23 @@ python -m spp_mvp.data sample --run-dir "$RUN" \
 
 python -m spp_mvp.data prepare --run-dir "$RUN" --safety-scores inputs/safety-scores.jsonl
 python -m spp_mvp.data constitutions --run-dir "$RUN" \
-  --google inputs/google.fr.md --llm constitutions/llm.fr.md --human inputs/human.fr.md
+  --llm constitutions/llm.fr.md
+
+# Select only the provided constitution arms you plan to run.
+SPP_ARMS=(en llm) # Use (en google llm human) for all translations.
+CHECKPOINT_ARMS=("${SPP_ARMS[@]}") # Add baseline here if you want the control.
 ```
+
+Provide at least one of `--google`, `--llm`, or `--human` (unless using `--english-only` for a smoke run). The repository includes the LLM translation, so the example uses it by default. You may provide only the French translations for the arms you intend to run; the English `en` constitution is always included. Add the corresponding flags and names to `SPP_ARMS` when selecting other translations, and use a fresh run directory if you change the selected arms.
 
 Score the training rows in `candidates.jsonl` with one bilingual document-safety rubric. Supply JSONL records such as `{"doc_id":"fr:source-id","safety_score":2}` with integer scores from 0 to 5. The corpus builder selects exactly 10% per language and balances flagged and benign token volume where the sample permits. FineWeb’s `quality_score` remains metadata. `--en-source` and `--fr-source` accept local JSONL or Parquet with `id` and `text` columns.
 
 DLAB's [document safety scorer](vendor/spp/spp-data/preprocessing/annotation/annotate.py) accepts Hub datasets or local Parquet and writes Parquet with an `id` and `safety_score`. To use its output with `prepare`, export the training candidates with their `doc_id` as the ID and convert the scored output to the JSONL format above. Its default classifier is English-specific and needs validation before scoring French candidates.
 
-Keep all 35 article numbers and their Markdown heading format in each translation. The LLM draft is supplied in this repository. Bring the independently produced Google and human versions. Set the endpoint and model variables below to approved OpenAI-compatible servers. The data commands use `SPP_API_KEY` by default if the server requires a key.
+Keep all 35 article numbers and their Markdown heading format in each translation. The LLM draft is supplied in this repository. Provide whichever French translations (Google, LLM, and/or human) you plan to compare; the Google and human versions should be independently produced. Set the endpoint and model variables below to approved OpenAI-compatible servers. The data commands use `SPP_API_KEY` by default if the server requires a key.
 
 ```bash
-for arm in en google llm human; do
+for arm in "${SPP_ARMS[@]}"; do
   python -m spp_mvp.data generate --run-dir "$RUN" --arm "$arm" \
     --endpoint "$GENERATOR_ENDPOINT" --model "$GENERATOR_MODEL"
   python -m spp_mvp.data judge --run-dir "$RUN" --arm "$arm" \
@@ -104,7 +110,7 @@ for arm in en google llm human; do
 done
 ```
 
-`en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections. Review judge scores and generation failures by arm. The matched training corpus requires a reflection for every selected document.
+`en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections, so generate `en` before any translated arm. Review judge scores and generation failures by arm. The matched training corpus requires a reflection for every selected document. Keep `SPP_ARMS` and `CHECKPOINT_ARMS` consistent with the translations supplied; for example, `(en llm)` runs the English-constitution and supplied LLM-translation arms only. Define these arrays once and reuse them in the following commands in the same shell.
 
 ## Train and bind the persona
 
