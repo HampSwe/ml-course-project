@@ -77,16 +77,6 @@ class TrainingTests(unittest.TestCase):
             marked, compact, _ = make_streams(
                 run, "en", Tokenizer(), 16, 4, tokenizer_path, None
             )
-            bilingual_path = reflections.with_name("bilingual.jsonl")
-            reflections.rename(bilingual_path)
-            reflections.with_suffix(".metadata.json").rename(
-                bilingual_path.with_suffix(".metadata.json")
-            )
-            bilingual, _, hashes = make_streams(
-                run, "bilingual", Tokenizer(), 16, 4, tokenizer_path, None
-            )
-            self.assertEqual(bilingual, marked)
-            self.assertEqual(hashes["bilingual_reflections"], file_hash(bilingual_path))
 
         self.assertEqual(len(marked), 2)
         self.assertEqual(marked[0].tokens[1:4], [67, *b"me"])

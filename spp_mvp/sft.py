@@ -65,13 +65,7 @@ def prepare(args):
             f"Shared SFT cache directory already exists: {args.output_dir}"
         )
     wildchat_mvp = getattr(args, "wildchat_mvp", False)
-    wildchat_paired = getattr(args, "wildchat_paired", False)
-    if wildchat_paired:
-        from spp_mvp.wildchat_pairs import paired_provenance
-
-        provenance = paired_provenance(args.dialogues)
-    else:
-        provenance = wildchat_provenance(args.dialogues) if wildchat_mvp else {}
+    provenance = wildchat_provenance(args.dialogues) if wildchat_mvp else {}
     tokenizer = load_tokenizer(args.model, args.model_revision)
     tokenizer.chat_template = args.chat_template.read_text(encoding="utf-8")
     counts = Counter()
@@ -90,12 +84,6 @@ def prepare(args):
         tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
 
     validate_sft_mix(counts, wildchat_mvp)
-    if wildchat_paired:
-        safety = provenance["safety_per_language"]
-        per_kind = {"safety": safety, "instruction": provenance["per_language"] - safety}
-        expected = {(lang, kind): n for lang in ("en", "fr") for kind, n in per_kind.items()}
-        if counts != expected:
-            raise ValueError(f"Bilingual counts differ from the paired dataset manifest: {counts}")
 
     args.output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
@@ -221,15 +209,10 @@ def main():
     prepare_parser = commands.add_parser("prepare", help="Prepare one shared SFT cache")
     prepare_parser.set_defaults(run=prepare)
     prepare_parser.add_argument("--dialogues", required=True, type=Path)
-    recipe = prepare_parser.add_mutually_exclusive_group()
-    recipe.add_argument(
+    prepare_parser.add_argument(
         "--wildchat-mvp",
         action="store_true",
         help="Prepare an English WildChat-only instruction cache",
-    )
-    recipe.add_argument(
-        "--wildchat-paired", action="store_true",
-        help="Verify and prepare a baseline or challenger from the matched bilingual 90/10 mix",
     )
     prepare_parser.add_argument("--chat-template", required=True, type=Path)
     prepare_parser.add_argument("--output-dir", required=True, type=Path)

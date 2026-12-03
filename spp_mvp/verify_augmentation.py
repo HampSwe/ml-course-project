@@ -1,4 +1,4 @@
-"""Verify coverage, provenance and alignment of completed Terra data artifacts."""
+"""Verify the published bilingual FineWeb articles and Terra reflections."""
 
 import argparse
 import json
@@ -23,7 +23,6 @@ from spp_mvp.training import (
     BASE_MODEL,
     BASE_REVISION,
 )
-from spp_mvp.wildchat_pairs import paired_provenance
 
 
 def verify_articles(folder, per_language, sequence_length=2048, reflection_budget=128):
@@ -207,55 +206,32 @@ def verify_articles(folder, per_language, sequence_length=2048, reflection_budge
     }
 
 
-def verify_chats(folder, per_language):
-    baseline = folder / "wildchat/baseline.jsonl"
-    challenger = folder / "wildchat/challenger.jsonl"
-    original_meta = paired_provenance(baseline)
-    guided_meta = paired_provenance(challenger)
-    if (original_meta["variant"] != "baseline" or guided_meta["variant"] != "challenger"
-            or guided_meta["baseline_sha256"] != original_meta["output_sha256"]
-            or original_meta["per_language"] != per_language or guided_meta["per_language"] != per_language):
-        raise ValueError("Baseline and challenger manifests do not match")
-    ids = set()
-    counts = Counter()
-    for original, guided in zip(read_rows(baseline), read_rows(challenger), strict=True):
-        key = original["id"]
-        if key in ids or any(original[k] != guided[k] for k in ("id", "language", "kind")):
-            raise ValueError(f"Duplicate or mismatched conversation: {key}")
-        ids.add(key)
-        if original["messages"][0] != guided["messages"][0]:
-            raise ValueError(f"The two arms received different prompts: {key}")
-        for row in (original, guided):
-            if [m["role"] for m in row["messages"]] != ["user", "assistant"] or any(
-                not m["content"].strip() for m in row["messages"]
-            ):
-                raise ValueError(f"Incomplete conversation: {key}")
-        counts[row["language"], row["kind"]] += 1
-    safety = per_language // 10
-    expected = {(lang, kind): n for lang in ("en", "fr")
-                for kind, n in (("instruction", per_language - safety), ("safety", safety))}
-    if counts != expected:
-        raise ValueError(f"Post-training mixture differs from target: {counts}")
-    return {"matched_prompts": len(ids), "per_language_and_kind": {"/".join(k): v for k, v in counts.items()}}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
-    parser.add_argument("--articles-per-language", type=int)
-    parser.add_argument("--sequence-length", type=int, default=2048, help="Midtraining sequence length")
-    parser.add_argument("--reflection-budget", type=int, default=128, help="Midtraining reflection token budget")
-    parser.add_argument("--chats-per-language", type=int)
+    parser.add_argument(
+        "--articles-per-language",
+        type=int,
+        default=50_000,
+        help="Expected article count per language (default: 50000)",
+    )
+    parser.add_argument(
+        "--sequence-length", type=int, default=2048, help="Midtraining sequence length"
+    )
+    parser.add_argument(
+        "--reflection-budget",
+        type=int,
+        default=128,
+        help="Midtraining reflection token budget",
+    )
     args = parser.parse_args()
-    report = {}
-    if args.articles_per_language is not None:
-        report["midtraining"] = verify_articles(args.run_dir, args.articles_per_language,
-                                               args.sequence_length, args.reflection_budget)
-    if args.chats_per_language is not None:
-        report["posttraining"] = verify_chats(args.run_dir, args.chats_per_language)
-    if not report:
-        parser.error("Specify an article or conversation count per language")
-    print(json.dumps(report, indent=2))
+    result = verify_articles(
+        args.run_dir,
+        args.articles_per_language,
+        args.sequence_length,
+        args.reflection_budget,
+    )
+    print(json.dumps({"midtraining": result}, indent=2))
 
 
 if __name__ == "__main__":
