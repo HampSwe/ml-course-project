@@ -2,6 +2,8 @@ import json
 from contextlib import nullcontext
 from types import SimpleNamespace
 
+import pytest
+
 from spp_mvp import data
 
 
@@ -57,3 +59,62 @@ def test_generate_first_person_for_both_languages_and_resume(tmp_path, monkeypat
             {"doc_id": "en", "reflection_1p": "My reflection."},
             {"doc_id": "fr", "reflection_1p": french},
         ]
+
+
+@pytest.mark.parametrize("refusal", [None, "Sorry, I can't help with that request."])
+def test_standalone_codex_arm_is_bilingual_and_resumable(tmp_path, monkeypatch, refusal):
+    from spp_mvp import codex_teacher
+
+    corpus = tmp_path / "corpus.jsonl"
+    data.write_rows(corpus, [
+        {"doc_id": language, "language": language, "text": f"{language}. More",
+         "reflection_position": 3, "annotated": True, "split": "train"}
+        for language in ("en", "fr")
+    ])
+    data.write_rows(tmp_path / "corpus.metadata.json", [{"corpus_sha256": data.digest(corpus)}])
+    data.write_file(tmp_path / "constitutions/en.md", ["English charter fixture."])
+    data.write_file(tmp_path / "constitutions/llm.md", ["Charte française fictive."])
+    calls = []
+
+    def generate(teacher, instructions, passage, field):
+        calls.append(passage)
+        assert field == "reflection_1p"
+        if passage == "en.":
+            assert "English charter fixture" in instructions
+            return refusal or "I notice an English detail."
+        assert passage == "fr." and "Charte française fictive" in instructions
+        return "Je remarque un détail."
+
+    monkeypatch.setattr(codex_teacher.CodexTeacher, "generate", generate)
+    args = SimpleNamespace(
+        backend="codex", model="gpt-6.1-terra", reasoning_effort="medium",
+        codex_timeout=180, concurrency=2, run_dir=tmp_path, arm="bilingual",
+    )
+    output = tmp_path / "reflections/bilingual.jsonl"
+    for _ in range(2):
+        if refusal:
+            with pytest.raises(ValueError, match="1 selected documents were refused"):
+                data.generate(args)
+        else:
+            data.generate(args)
+    assert sorted(calls) == ["en.", "fr."]
+    if refusal:
+        assert not output.exists()
+        assert list(data.read_rows(output.with_suffix(".refusals.jsonl"))) == [
+            {"doc_id": "en", "language": "en"}
+        ]
+        assert list(data.read_rows(output.with_suffix(".partial.jsonl"))) == [
+            {"doc_id": "fr", "reflection_1p": "Je remarque un détail."}
+        ]
+    else:
+        manifest = json.loads(output.with_suffix(".metadata.json").read_text())
+        assert manifest["backend"] == "codex"
+        assert manifest["constitution_sha256_by_language"] == {
+            "en": data.digest(tmp_path / "constitutions/en.md"),
+            "fr": data.digest(tmp_path / "constitutions/llm.md"),
+        }
+        assert [row["doc_id"] for row in data.read_rows(output)] == ["en", "fr"]
+        assert "temperature" not in manifest and "max_tokens" not in manifest
+        args.reasoning_effort = "high"
+        with pytest.raises(ValueError, match="Inputs changed"):
+            data.generate(args)

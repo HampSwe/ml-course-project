@@ -13,7 +13,7 @@ from spp_mvp.tracking import configure_wandb
 
 BASE_MODEL = "swiss-ai/Apertus-v1.1-0.5B"
 BASE_REVISION = "1b7276176e564fc0cc7d7c3b991a8d653c8b8792"
-ARMS = ("baseline", "en", "google", "llm", "human")
+ARMS = ("baseline", "en", "google", "llm", "human", "bilingual")
 ASSISTANT_START = "<SPECIAL_67>"
 ASSISTANT_END = "<SPECIAL_68>"
 ASSISTANT_START_ID = 67
@@ -142,25 +142,25 @@ def make_streams(
     reflections = {}
     if arm != "baseline":
         expected_ids = {row["doc_id"] for row in annotated}
-        english_path = run_dir / "reflections" / "en.jsonl"
-        english_metadata = verified_artifact(english_path, "output_sha256")
-        if english_metadata.get("corpus_sha256") != input_hashes["corpus"]:
-            raise ValueError(
-                "English reflections were generated from a different corpus"
-            )
-        input_hashes["english_reflections"] = english_metadata["output_sha256"]
-        reflections = reflection_records(english_path, expected_ids)
-        if arm != "en":
+        primary_arm = "bilingual" if arm == "bilingual" else "en"
+        primary_path = run_dir / "reflections" / f"{primary_arm}.jsonl"
+        primary_metadata = verified_artifact(primary_path, "output_sha256")
+        if primary_metadata.get("corpus_sha256") != input_hashes["corpus"]:
+            raise ValueError(f"{primary_arm} reflections were generated from a different corpus")
+        primary_hash_key = "bilingual_reflections" if arm == "bilingual" else "english_reflections"
+        input_hashes[primary_hash_key] = primary_metadata["output_sha256"]
+        reflections = reflection_records(primary_path, expected_ids)
+        if arm != primary_arm:
             variant_path = run_dir / "reflections" / f"{arm}.jsonl"
             variant_metadata = verified_artifact(variant_path, "output_sha256")
-            comparable = set(english_metadata) - {
+            comparable = set(primary_metadata) - {
                 "constitution_sha256",
                 "output_sha256",
             }
             if variant_metadata.get("english_reflections_sha256") != input_hashes[
                 "english_reflections"
             ] or any(
-                variant_metadata.get(key) != english_metadata[key] for key in comparable
+                variant_metadata.get(key) != primary_metadata[key] for key in comparable
             ):
                 raise ValueError(
                     f"{arm} reflections do not share the English-arm corpus and generation settings"

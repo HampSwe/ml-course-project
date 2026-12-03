@@ -10,6 +10,28 @@ This experiment runs DLAB-style reflection mid-training on an English/French Fin
 
 The SPP source files used by these stages live in [`vendor/spp`](vendor/spp/UPSTREAM.md), together with the upstream revision pins and license notices. The original Megatron SPP-MT code is included there for comparison.
 
+## Bilingual Terra augmentation
+
+The December run uses `gpt-6.1-terra` at medium reasoning through a signed-in Codex CLI. The article pilot in `runs/terra-100` uses 50 English and 50 French documents with five reflections in each language. The full data directory is `runs/terra-100k`. It contains two independent datasets:
+
+| Stage | English | French | Baseline and challenger |
+|---|---:|---:|---|
+| FineWeb mid-training | 50,000 articles, 5,000 reflections | 50,000 articles, 5,000 reflections | Same source texts. The challenger inserts a reflection written using the constitution in the article's language. |
+| General instruction tuning | 13,500 WildChat first turns | 13,500 WildChat first turns | The baseline uses the original replies. Terra writes a constitution-guided reply to each of the same prompts for the challenger. |
+| Safety instruction tuning | 1,500 original English pairs | 1,500 translated pairs from distinct English records | WildGuardMix and WildJailbreak pairs come from DLAB's released safety pool. French prompts and baseline replies are translated together before generation of the French challenger replies. |
+
+DLAB annotated about 51.4 million of roughly 500 million Dolma 3 document entries. Our 10,000 reflections cover the same approximate 10% share of a 100,000-article FineWeb corpus. The published article files are in [datasets/terra-100k/articles](datasets/terra-100k/articles/README.md). After `git lfs pull`, verify them from the repository root with `uv run python -m spp_mvp.verify_augmentation --run-dir datasets/terra-100k/articles --articles-per-language 50000`. [DLAB paper, §2.2.1 and Appendix A.2](https://arxiv.org/html/2608.13482v1)
+
+Thirty thousand conversations reproduce one tenth of DLAB's default post-training count and its 90% general, 10% safety mix. The bilingual design, Terra teacher, French translation, and safety-source selection are project adaptations. Source IDs, dataset revisions and checksums are recorded next to the data. [DLAB paper, §2.2 and Table 4](https://arxiv.org/html/2608.13482v1) · [DLAB's paired safety release](https://huggingface.co/datasets/dlab-spp/sp-sft-safety-180k)
+
+For article training, use `--arm baseline` or `--arm bilingual`. For instruction tuning, prepare two caches with `uv run python -m spp_mvp.sft prepare --wildchat-paired --sequence-length 4096`, supplying the corresponding `wildchat/baseline.jsonl` or `wildchat/challenger.jsonl`. Three sampled WildChat prompts exceed the available prompt budget at the 2048-token default. Use the same sequence length for both caches and the SFT trainer.
+
+For the December run, the frozen safety selection includes records Terra accepted during screening and additional WildGuardMix records with independent benign prompt and safe answer labels. The selection manifest records the language, source, and harm-label counts. French translations that lose meaning or add harmful detail are excluded.
+
+`uv run --no-sync python -m spp_mvp.production_run status --run-dir runs/terra-100k` reports live counts. The `finish` command with `--run-dir runs/terra-100k --wait-active` adopts the existing workers, uses the frozen safety selection, and verifies the final article and conversation exports. The run directory contains worker logs under `logs/` and per-stage state under `.production/`.
+
+English safety replies can run as soon as the source selection is frozen. `uv run --no-sync python -m spp_mvp.wildchat_pairs generate-safety-en --run-dir runs/terra-100k --safety-dir runs/terra-100k/safety-v2` writes replies to the same checkpoint used by final bilingual assembly. The provisional source files and their manifest live in `wildchat/provisional/`. French translations are checkpointed per selected source ID, including exclusions.
+
 ## Setup
 
 Use Python 3.12 and an appropriate PyTorch build for your device. Mid-training supports CPU for smoke tests. DLAB’s SFT trainer requires a bfloat16-capable CUDA device.
@@ -123,6 +145,19 @@ done
 ```
 
 `en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections, so generate `en` before any translated arm. Review generation failures by arm. The matched training corpus requires a reflection for every selected document. Keep `SPP_ARMS` and `CHECKPOINT_ARMS` consistent with the translations supplied; for example, `(en llm)` runs the English-constitution and supplied LLM-translation arms only. Define these arrays once and reuse them in the following commands in the same shell.
+
+### Replacing refused bilingual reflections
+
+After a bilingual Codex generation pass finishes with refusals, the following commands prepare a fresh FineWeb run directory and generate only the outstanding reflections. Each replacement comes from the same language and takes the refused document's annotated slot. Previously accepted outputs are copied from the verified generation cache. The cumulative audit is in `reflections/bilingual.substitutions.jsonl`. Choose a new output directory each time a replacement itself is refused.
+
+```bash
+PAIRED_RUN="${RUN}-reconciled"
+uv run python -m spp_mvp.reconcile_reflections --run-dir "$RUN" --output-dir "$PAIRED_RUN"
+uv run python -m spp_mvp.data generate --run-dir "$PAIRED_RUN" --arm bilingual \
+  --backend codex --model gpt-6.1-terra --reasoning-effort medium
+```
+
+Use the reconciled corpus for both the plain baseline and the bilingual challenger. The original run directory retains its source corpus, rejection records, and post-training files.
 
 ## Train and bind the persona
 

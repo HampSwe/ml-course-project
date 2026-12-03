@@ -1,9 +1,11 @@
 import json
+import io
 import unittest
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from spp_mvp.data import (
     CONSTITUTION,
@@ -19,6 +21,7 @@ from spp_mvp.data import (
     finalize_rows,
     sample_rows,
     sample_wildchat_prompts,
+    shard_source_rows,
     token_boundary,
     validate_sft_mix,
     wildchat_provenance,
@@ -39,6 +42,53 @@ class ToyTokenizer:
 
 
 class DataTests(unittest.TestCase):
+    def test_seeded_remote_sampling_limits_rows_and_round_robins_crawls(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        revision = "1" * 40
+        available = {}
+        for crawl in ("data/A", "data/B"):
+            for part in (0, 1):
+                path = f"{crawl}/{part}.parquet"
+                table = pa.table({
+                    "id": [f"{path}:{i}" for i in range(6)],
+                    "text": ["text"] * 6,
+                    "quality_score": [1] * 6,
+                })
+                buffer = io.BytesIO()
+                pq.write_table(table, buffer, row_group_size=2)
+                available[path] = buffer.getvalue()
+
+        def list_tree(repo, path_in_repo, revision, repo_type):
+            self.assertEqual(revision, "1" * 40)
+            if path_in_repo == "data":
+                return [SimpleNamespace(path=path) for path in ("data/A", "data/B")]
+            return [
+                SimpleNamespace(path=path, size=len(contents))
+                for path, contents in available.items() if path.startswith(path_in_repo + "/")
+            ]
+
+        def open_shard(path, mode, block_size):
+            name = path.removeprefix(f"datasets/epfml/FineWeb-HQ@{revision}/")
+            return io.BytesIO(available[name])
+
+        with (
+            patch("huggingface_hub.HfApi", return_value=SimpleNamespace(list_repo_tree=list_tree)),
+            patch("huggingface_hub.HfFileSystem", return_value=SimpleNamespace(open=open_shard)),
+        ):
+            def collect():
+                visited = []
+                rows = list(shard_source_rows("en", revision, 42, visited, rows_per_shard=3))
+                return [row["id"] for row in rows], visited
+
+            ids, visited = collect()
+            self.assertEqual((ids, visited), collect())
+        self.assertEqual(len(set(ids)), 12)
+        self.assertEqual([entry["rows_read"] for entry in visited], [3] * 4)
+        self.assertEqual(len({Path(entry["path"]).parent for entry in visited[:2]}), 2)
+        self.assertTrue(all(len(entry["row_groups"]) == 2 for entry in visited))
+
     def test_dialogue_generation_errors_keep_row_id_and_api_error(self):
         row = {"id": "prompt-17"}
         with self.assertRaisesRegex(
