@@ -31,10 +31,23 @@ SOURCES = {
     "en": ("epfml/FineWeb-HQ", None),
     "fr": ("epfml/FineWeb2-HQ-Plus", "fra_Latn"),
 }
+SOURCE_PRESETS = {
+    "hq": SOURCES,
+    "fineweb2-hq": {
+        "en": ("epfml/FineWeb-HQ", None),
+        "fr": ("epfml/FineWeb2-HQ", "fra_Latn"),
+    },
+    "fineweb2": {
+        "en": ("HuggingFaceFW/fineweb", "sample-10BT"),
+        "fr": ("HuggingFaceFW/fineweb-2", "fra_Latn"),
+    },
+}
 OUTPUT_LANGUAGES = {"en": "English", "fr": "French"}
+WILDCHAT_LANGUAGES = {"English": "en", "French": "fr"}
 WILDCHAT_REPO = "allenai/WildChat-1M"
 WILDCHAT_REVISION = "7d6490e462285cf85d91eabea0f9a954fbddcd1f"
 WILDCHAT_RECIPE = "wildchat-mvp"
+WILDCHAT_ORIGINAL_RECIPE = "wildchat-original"
 
 
 def read_rows(path):
@@ -112,7 +125,7 @@ def pinned_tokenizer_file(source, revision):
     ), revision
 
 
-def source_rows(language, path, revision, seed):
+def source_rows(language, path, revision, seed, sources=SOURCES):
     if path and path.suffix.lower() == ".jsonl":
         return read_rows(path)
 
@@ -125,8 +138,9 @@ def source_rows(language, path, revision, seed):
             "parquet", data_files=str(path), split="train", streaming=True
         )
 
-    repo, config = SOURCES[language]
-    revision = checked_revision(revision, language)
+    repo, config = sources[language]
+    if revision is not None or sources is SOURCES:
+        revision = checked_revision(revision, language)
     from pyarrow.dataset import ParquetFragmentScanOptions
 
     # Stop Arrow from prefetching remote ranges after this bounded sample exits.
@@ -185,13 +199,17 @@ def sample_rows(
     tokenizer,
     sampler,
     language,
-    train_count,
-    seed,
-    token_cap,
+    train_count=None,
+    seed=42,
+    token_cap=1024,
     seen_texts=None,
+    token_budget=None,
 ):
+    if (train_count is None) == (token_budget is None):
+        raise ValueError("Specify exactly one of train_count or token_budget")
     sampled = []
     seen_ids = set()
+    total_tokens = 0
     if seen_texts is None:
         seen_texts = set()
     for row in rows:
@@ -222,10 +240,24 @@ def sample_rows(
                 "quality_score": row.get("quality_score"),
             }
         )
-        if len(sampled) == train_count:
+        total_tokens += len(encoded.ids)
+        if train_count is not None and len(sampled) == train_count:
             break
-    if len(sampled) != train_count:
+        if (
+            token_budget is not None
+            and total_tokens >= token_budget
+            and len(sampled) >= 10
+            and len(sampled) % 10 == 0
+        ):
+            break
+    if train_count is not None and len(sampled) != train_count:
         raise ValueError(f"Insufficient unique {language} documents")
+    if token_budget is not None and (
+        total_tokens < token_budget or len(sampled) < 10 or len(sampled) % 10 != 0
+    ):
+        raise ValueError(
+            f"Insufficient unique {language} documents to reach {token_budget} tokens"
+        )
     return sampled
 
 
@@ -333,7 +365,13 @@ def sample(args):
     upstream()
     from pipeline.tokenizer import _sample_tok_idx
 
-    if args.train_per_language % 10:
+    train_per_language = getattr(args, "train_per_language", None)
+    tokens_per_language = getattr(args, "tokens_per_language", None)
+    if (train_per_language is None) == (tokens_per_language is None):
+        raise ValueError(
+            "Specify exactly one of --train-per-language or --tokens-per-language"
+        )
+    if train_per_language is not None and train_per_language % 10:
         raise ValueError("--train-per-language must be a multiple of 10")
     if args.insertion_cap < 2:
         raise ValueError("--insertion-cap must allow at least two source tokens")
@@ -346,34 +384,40 @@ def sample(args):
     tokenizer_sha256 = digest(vocab)
     tokenizer = Tokenizer.from_file(str(vocab))
 
+    preset = getattr(args, "source_preset", "hq")
+    sources = SOURCE_PRESETS[preset]
     candidates = []
     source_pins = {}
     seen_texts = set()
-    for language in SOURCES:
+    for language in sources:
         path = getattr(args, f"{language}_source")
         revision = getattr(args, f"{language}_revision")
-        rows = source_rows(language, path, revision, args.seed)
-        candidates.extend(
-            sample_rows(
-                rows,
-                tokenizer,
-                _sample_tok_idx,
-                language,
-                args.train_per_language,
-                args.seed,
-                args.insertion_cap,
-                seen_texts,
-            )
+        rows = source_rows(language, path, revision, args.seed, sources=sources)
+        sampled = sample_rows(
+            rows,
+            tokenizer,
+            _sample_tok_idx,
+            language,
+            train_count=train_per_language,
+            seed=args.seed,
+            token_cap=args.insertion_cap,
+            seen_texts=seen_texts,
+            token_budget=tokens_per_language,
         )
+        candidates.extend(sampled)
         source_pins[language] = {
-            "source": str(path) if path else SOURCES[language][0],
+            "source": str(path) if path else sources[language][0],
+            "config": None if path else sources[language][1],
             "sha256" if path else "revision": digest(path) if path else revision,
+            "docs": len(sampled),
+            "tokens": sum(row["token_length"] for row in sampled),
         }
     write_rows(target, candidates)
     write_rows(
         args.run_dir / "candidates.metadata.json",
         [
             {
+                "source_preset": preset,
                 "sources": source_pins,
                 "candidates_sha256": digest(target),
                 "seed": args.seed,
@@ -381,6 +425,7 @@ def sample(args):
                 "tokenizer_sha256": tokenizer_sha256,
                 "tokenizer_pin": tokenizer_revision or tokenizer_sha256,
                 "insertion_cap": args.insertion_cap,
+                "tokens_per_language": tokens_per_language,
             }
         ],
     )
@@ -651,21 +696,28 @@ def sample_wildchat_prompts(rows, count):
     )
 
 
-def wildchat_rows(revision):
+def wildchat_rows(revision, seed=None):
     from huggingface_hub import HfFileSystem
     from pyarrow.parquet import ParquetFile
 
     fs = HfFileSystem()
     data_dir = f"datasets/{WILDCHAT_REPO}@{revision}/data"
     columns = ["conversation_hash", "conversation", "language", "toxic", "redacted"]
-    for shard in sorted(fs.glob(f"{data_dir}/train-*.parquet")):
+    shards = sorted(fs.glob(f"{data_dir}/train-*.parquet"))
+    rng = random.Random(seed) if seed is not None else None
+    if rng is not None:
+        rng.shuffle(shards)
+    for shard in shards:
         with fs.open(shard, "rb") as stream:
             # Read synchronously so an early stop closes the remote file cleanly.
             parquet = ParquetFile(stream, pre_buffer=False)
             for batch in parquet.iter_batches(
                 batch_size=64, columns=columns, use_threads=False
             ):
-                yield from batch.to_pylist()
+                rows = batch.to_pylist()
+                if rng is not None:
+                    rng.shuffle(rows)
+                yield from rows
 
 
 def wildchat(args):
@@ -718,10 +770,126 @@ def wildchat_provenance(path):
     }
 
 
-def validate_sft_mix(counts, wildchat_mvp):
+def sample_wildchat_original(rows, per_language, max_user_chars=4000):
+    """Select original single-turn EN/FR user+assistant pairs, keeping toxic rows."""
+    by_language = {"en": [], "fr": []}
+    seen = set()
+    for row in rows:
+        language = WILDCHAT_LANGUAGES.get(row.get("language"))
+        if language is None or len(by_language[language]) >= per_language:
+            continue
+        if row.get("redacted"):
+            continue
+        conversation = row.get("conversation")
+        if (
+            not conversation
+            or len(conversation) < 2
+            or conversation[0].get("role") != "user"
+            or conversation[1].get("role") != "assistant"
+        ):
+            continue
+        user = (conversation[0].get("content") or "").strip()
+        assistant = (conversation[1].get("content") or "").strip()
+        source_id = row.get("conversation_hash")
+        if (
+            not user
+            or not assistant
+            or len(user) > max_user_chars
+            or not isinstance(source_id, str)
+            or not source_id
+            or source_id in seen
+        ):
+            continue
+        seen.add(source_id)
+        by_language[language].append(
+            {
+                "id": source_id,
+                "language": language,
+                "kind": "instruction",
+                "messages": [
+                    {"role": "user", "content": user},
+                    {"role": "assistant", "content": assistant},
+                ],
+            }
+        )
+        if all(len(items) == per_language for items in by_language.values()):
+            interleaved = []
+            for en_row, fr_row in zip(by_language["en"], by_language["fr"]):
+                interleaved.append(en_row)
+                interleaved.append(fr_row)
+            return interleaved
+    counts = {lang: len(items) for lang, items in by_language.items()}
+    raise ValueError(
+        f"Insufficient eligible WildChat conversations {counts}, expected {per_language} per language"
+    )
+
+
+def wildchat_original(args):
+    revision = checked_revision(args.revision, "WildChat")
+    output = args.output or args.run_dir / "dialogues.jsonl"
+    metadata_path = output.with_suffix(".metadata.json")
+    if output.exists() or metadata_path.exists():
+        raise ValueError(f"WildChat original artifacts already exist for {output}")
+    with closing(wildchat_rows(revision, seed=args.seed)) as stream:
+        dialogues = sample_wildchat_original(stream, args.per_language)
+    write_rows(output, dialogues)
+    write_file(
+        metadata_path,
+        [
+            json.dumps(
+                {
+                    "recipe": WILDCHAT_ORIGINAL_RECIPE,
+                    "dataset": WILDCHAT_REPO,
+                    "revision": revision,
+                    "split": "train",
+                    "seed": args.seed,
+                    "selection": "seeded random sample of non-redacted EN/FR single-turn pairs (including toxic), user <= 4000 chars",
+                    "per_language": args.per_language,
+                    "count": len(dialogues),
+                    "output_sha256": digest(output),
+                },
+                indent=2,
+            )
+            + "\n"
+        ],
+    )
+    print(f"Wrote {len(dialogues)} original WildChat dialogues to {output}")
+
+
+def wildchat_original_provenance(path):
+    metadata = json.loads(
+        path.with_suffix(".metadata.json").read_text(encoding="utf-8")
+    )
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("recipe") != WILDCHAT_ORIGINAL_RECIPE
+        or metadata.get("dataset") != WILDCHAT_REPO
+        or metadata.get("split") != "train"
+        or not metadata.get("selection")
+        or metadata.get("output_sha256") != digest(path)
+    ):
+        raise ValueError(f"WildChat original provenance does not match {path}")
+    checked_revision(metadata.get("revision"), "WildChat")
+    return {
+        key: metadata[key]
+        for key in ("recipe", "dataset", "revision", "split", "selection")
+    }
+
+
+def validate_sft_mix(counts, wildchat_mvp, wildchat_original=False):
     if wildchat_mvp:
         if set(counts) != {("en", "instruction")}:
             raise ValueError("WildChat MVP requires English instruction examples only")
+        return
+    if wildchat_original:
+        if set(counts) != {("en", "instruction"), ("fr", "instruction")}:
+            raise ValueError(
+                "WildChat original requires balanced English and French instruction examples"
+            )
+        if counts["en", "instruction"] != counts["fr", "instruction"]:
+            raise ValueError(
+                "WildChat original requires equal English and French counts"
+            )
         return
     if {language for language, _ in counts} != OUTPUT_LANGUAGES.keys():
         raise ValueError("The shared SFT data must include English and French examples")
@@ -869,13 +1037,21 @@ def main():
         ("constitutions", constitutions),
         ("generate", generate),
         ("wildchat", wildchat),
+        ("wildchat-original", wildchat_original),
         ("dialogue", dialogue),
     ):
         command = commands.add_parser(name)
         command.add_argument("--run-dir", required=True, type=Path)
         command.set_defaults(handler=handler)
         if name == "sample":
-            command.add_argument("--train-per-language", required=True, type=positive)
+            budget = command.add_mutually_exclusive_group(required=True)
+            budget.add_argument("--train-per-language", type=positive)
+            budget.add_argument("--tokens-per-language", type=positive)
+            command.add_argument(
+                "--source-preset",
+                choices=tuple(SOURCE_PRESETS),
+                default="hq",
+            )
             command.add_argument("--tokenizer", default="swiss-ai/Apertus-v1.1-0.5B")
             command.add_argument("--tokenizer-revision")
             command.add_argument("--seed", type=int, default=42)
@@ -904,6 +1080,13 @@ def main():
         elif name == "wildchat":
             command.add_argument("--count", type=positive, default=100)
             command.add_argument("--revision", default=WILDCHAT_REVISION)
+        elif name == "wildchat-original":
+            command.add_argument("--per-language", type=positive, default=15000)
+            command.add_argument("--revision", default=WILDCHAT_REVISION)
+            command.add_argument("--seed", type=int, default=42)
+            command.add_argument(
+                "--output", type=Path, help="Defaults to RUN_DIR/dialogues.jsonl"
+            )
         else:
             command.add_argument(
                 "--endpoint", required=True, help="OpenAI-compatible API base URL"
