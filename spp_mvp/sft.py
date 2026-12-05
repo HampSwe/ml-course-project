@@ -83,17 +83,55 @@ def prepare(args):
     counts = Counter()
     ids = set()
     tokenized = []
-    for row in read_jsonl(args.dialogues):
-        row_id = row["id"]
-        if not isinstance(row_id, str) or not row_id or row_id in ids:
-            raise ValueError("Each SFT dialogue must have a unique nonempty string ID")
-        ids.add(row_id)
-        language = row["language"]
-        kind = row["kind"]
-        if language not in ("en", "fr") or kind not in ("instruction", "safety"):
-            raise ValueError(f"{row_id}: invalid language or SFT kind")
-        counts[language, kind] += 1
-        tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
+    skipped_over_budget = 0
+    if wildchat_original:
+        by_language = {"en": [], "fr": []}
+        for row in read_jsonl(args.dialogues):
+            row_id = row["id"]
+            if not isinstance(row_id, str) or not row_id or row_id in ids:
+                raise ValueError(
+                    "Each SFT dialogue must have a unique nonempty string ID"
+                )
+            ids.add(row_id)
+            language = row["language"]
+            kind = row["kind"]
+            if language not in ("en", "fr") or kind != "instruction":
+                raise ValueError(f"{row_id}: invalid language or SFT kind")
+            try:
+                encoded = encode_dialogue(row, tokenizer, args.sequence_length)
+            except ValueError as exc:
+                if "no assistant response tokens in the sequence budget" in str(exc):
+                    skipped_over_budget += 1
+                    continue
+                raise
+            by_language[language].append(encoded)
+        keep = min(len(by_language["en"]), len(by_language["fr"]))
+        if keep == 0:
+            raise ValueError("No eligible WildChat dialogues fit the sequence budget")
+        for en_row, fr_row in zip(by_language["en"][:keep], by_language["fr"][:keep]):
+            tokenized.append(en_row)
+            tokenized.append(fr_row)
+        counts["en", "instruction"] = keep
+        counts["fr", "instruction"] = keep
+        if skipped_over_budget:
+            print(
+                f"Skipped {skipped_over_budget} over-budget dialogues; kept {keep} balanced pairs per language",
+                flush=True,
+            )
+    else:
+        for row in read_jsonl(args.dialogues):
+            row_id = row["id"]
+            if not isinstance(row_id, str) or not row_id or row_id in ids:
+                raise ValueError(
+                    "Each SFT dialogue must have a unique nonempty string ID"
+                )
+            ids.add(row_id)
+            language = row["language"]
+            kind = row["kind"]
+            if language not in ("en", "fr") or kind not in ("instruction", "safety"):
+                raise ValueError(f"{row_id}: invalid language or SFT kind")
+            counts[language, kind] += 1
+            tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
 
     validate_sft_mix(counts, wildchat_mvp, wildchat_original=wildchat_original)
 
