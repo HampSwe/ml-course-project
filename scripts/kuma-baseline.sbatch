@@ -134,8 +134,8 @@ if [[ ! -f "$run/sft/baseline/config.json" ]]; then
         --cache-dir "$run/sft-cache" \
         --output-dir "$run/sft/baseline" \
         --epochs "$sft_epochs" \
-        --batch-size 8 \
-        --gradient-accumulation-steps 1 \
+        --batch-size 4 \
+        --gradient-accumulation-steps 2 \
         --learning-rate 1e-4 \
         "${sft_tracking[@]}"
 fi
