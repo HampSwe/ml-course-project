@@ -1,7 +1,6 @@
 """Prepare paired FineWeb corpora and generate first-person SPP reflections."""
 
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -448,6 +447,9 @@ def model_client(client_class, endpoint, key_env):
 
 
 def generate(args):
+    # File locking is POSIX-only. Importing it here keeps the other commands usable on Windows.
+    import fcntl
+
     from openai import OpenAI
 
     upstream()

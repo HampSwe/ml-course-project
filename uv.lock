@@ -1,24 +1,24 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version < '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version < '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
@@ -50,7 +50,7 @@ dependencies = [
     { name = "safetensors" },
     { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-17-ml-course-project-cpu') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/62/dd/14c28a3918ae4d3e40d87e2edcb8737731e52c57f28f0980bb780f50dad6/accelerate-1.16.0.tar.gz", hash = "sha256:43c446b9affb145220946a63fe32e14e968fcfca645d25b5f1f3fdbc375657ae", size = 424969, upload-time = "2026-11-16T21:00:38.494Z" }
@@ -78,7 +78,7 @@ dependencies = [
     { name = "frozenlist" },
     { name = "multidict" },
     { name = "propcache" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
     { name = "yarl" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/6c/4c/bdccd81e9ee225b69c60e7766c9a5b05364f118f4d383713b89a682d772d/aiohttp-3.14.5.tar.gz", hash = "sha256:5558a7f5a05af9ecf744af91e5baefc436f93c9333e656c27ec253f9a6bbe178", size = 8078052, upload-time = "2026-10-11T01:05:12.408Z" }
@@ -215,7 +215,7 @@ version = "1.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "frozenlist" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/61/62/06741b579156360248d1ec624842ad0edf697050bbaf7c3e46394e106ad1/aiosignal-1.4.0.tar.gz", hash = "sha256:f47eecd9468083c2029cc99945502cb7708b082c232f9aca65da147157b251c7", size = 25007, upload-time = "2025-07-03T22:54:43.528Z" }
 wheels = [
@@ -232,12 +232,31 @@ wheels = [
 ]
 
 [[package]]
+name = "anthropic"
+version = "1.17.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "docstring-parser" },
+    { name = "httpx2" },
+    { name = "jiter" },
+    { name = "opentelemetry-api" },
+    { name = "pydantic" },
+    { name = "sniffio" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4e/66/4ec271f7607460005276bb09b0d1c749a9ed0cead35a488a8676f15ed6d5/anthropic-1.17.0.tar.gz", hash = "sha256:dcf77a74dde89a9fd12405fca798b012725a107f7c9488454234a74e275c2163", size = 1756371, upload-time = "2026-10-20T22:13:35.117Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/98/9d/b4d4e46ec05bf19bcfd46c1417337e7cf42b9ecb95c3c63f295e2e9fee4b/anthropic-1.17.0-py3-none-any.whl", hash = "sha256:ccb98b85e1a14f81cf1e2ba348393f341f342bad9e07e014f96c9b69f853aaa7", size = 2094718, upload-time = "2026-10-20T22:13:32.585Z" },
+]
+
+[[package]]
 name = "anyio"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna" },
-    { name = "typing-extensions", marker = "python_full_version < '3.15' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.15'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
 wheels = [
@@ -438,7 +457,7 @@ resolution-markers = [
     "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "cuda-pathfinder", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "cuda-pathfinder", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e6/07/6ed9adde0d91573e4397a597ca6ebc0cbb5ce7afab7ba857e8e99db87629/cuda_bindings-12.9.11-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:2188d81b9c3a495691503bc527e018419a9c7ed8b822b2c02d2e0721da55348c", size = 5382870, upload-time = "2026-11-20T16:52:28.367Z" },
@@ -521,37 +540,37 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cuda-runtime-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cufft = [
-    { name = "nvidia-cufft-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cufft-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cufile = [
-    { name = "nvidia-cufile-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cufile-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cuda-cupti-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 curand = [
-    { name = "nvidia-curand-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-curand-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cusolver = [
-    { name = "nvidia-cusolver-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cusolver-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cusparse-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cuda-nvrtc-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvtx-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 
 [[package]]
@@ -568,40 +587,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (platform_machine == 'aarch64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (platform_machine == 'x86_64' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform != 'linux' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128' or extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128'" },
 ]
 
 [[package]]
@@ -703,6 +722,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/fc/f8/98eea607f65de6527f8a2e8885fc8015d3e6f5775df186e443e0964a11c3/distro-1.9.0.tar.gz", hash = "sha256:2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed", size = 60722, upload-time = "2023-12-24T09:54:32.31Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl", hash = "sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2", size = 20277, upload-time = "2023-12-24T09:54:30.421Z" },
+]
+
+[[package]]
+name = "docstring-parser"
+version = "0.18.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e0/4d/f332313098c1de1b2d2ff91cf2674415cc7cddab2ca1b01ae29774bd5fdf/docstring_parser-0.18.0.tar.gz", hash = "sha256:292510982205c12b1248696f44959db3cdd1740237a968ea1e2e7a900eeb2015", size = 29341, upload-time = "2026-04-14T04:09:19.867Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a7/5f/ed01f9a3cdffbd5a008556fc7b2a08ddb1cc6ace7effa7340604b1d16699/docstring_parser-0.18.0-py3-none-any.whl", hash = "sha256:b3fcbed555c47d8479be0796ef7e19c2670d428d72e96da63f3a40122860374b", size = 22484, upload-time = "2026-04-14T04:09:18.638Z" },
 ]
 
 [[package]]
@@ -897,6 +925,19 @@ wheels = [
 ]
 
 [[package]]
+name = "httpcore2"
+version = "2.18.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "h11" },
+    { name = "truststore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/05/38/48d4836fd8711f0ab56f33a4018dcd1a3bea4ba783780c8750f4c2ecbd62/httpcore2-2.18.0.tar.gz", hash = "sha256:b1214ec379c7f96d8c7c587fb4d7fe13489c399899705c2f2d99a1a1051d3e18", size = 72522, upload-time = "2026-12-04T11:08:49.627Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/66/7c/20362d5cb203f5be2b182128967b5fb77dbeb159a5bcda4402468c9b24b0/httpcore2-2.18.0-py3-none-any.whl", hash = "sha256:6e41b9eb2ab5ec4a295cdb5aafe829bc927870fea18c08b68a59e38401727486", size = 87148, upload-time = "2026-12-04T11:08:46.93Z" },
+]
+
+[[package]]
 name = "httpx"
 version = "0.29.0"
 source = { registry = "https://pypi.org/simple" }
@@ -912,13 +953,39 @@ wheels = [
 ]
 
 [[package]]
+name = "httpx2"
+version = "2.18.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio", marker = "sys_platform != 'emscripten'" },
+    { name = "httpcore2", marker = "sys_platform != 'emscripten'" },
+    { name = "httpx2-jsfetch", marker = "sys_platform == 'emscripten'" },
+    { name = "idna" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4b/4d/9ed9d75337432185bb42e00b615ad6054db6a9e09157533cce0cc71ce824/httpx2-2.18.0.tar.gz", hash = "sha256:a979cb9e0b67d5de238b5abb039f5342c2501fd2d09772843947ebe7bc699601", size = 106421, upload-time = "2026-12-04T11:08:50.931Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a8/a5/fe74fb4529649e553510ab82feb8108e2994935b52ff7e6afe7188d895ed/httpx2-2.18.0-py3-none-any.whl", hash = "sha256:38208e71fc37da11d103abdcfa47811d3c18eb0f4d1bcab87c7734fc8857e9bf", size = 99738, upload-time = "2026-12-04T11:08:48.333Z" },
+]
+
+[[package]]
+name = "httpx2-jsfetch"
+version = "1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/cd/c4/0e5636363151a2a1795e0a77617168b9ca438e1748ec05fc9b5687f93d64/httpx2_jsfetch-1.0.tar.gz", hash = "sha256:70a0e3eabfef7cce5ad9c629f7d01ca05e418f586646f4ddf14782e4c1454c60", size = 6872, upload-time = "2026-08-07T00:13:07.492Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/43/832f631d32e4f1211caa2ba368317739fe71f0b8530e4c9d15dc454bac2a/httpx2_jsfetch-1.0-py3-none-any.whl", hash = "sha256:cb916b707601e69a07721aabc8f3f6659be3a6893bc1ff5c6f9e02241df2da32", size = 6382, upload-time = "2026-08-07T00:13:06.567Z" },
+]
+
+[[package]]
 name = "huggingface-hub"
 version = "0.36.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "filelock" },
     { name = "fsspec" },
-    { name = "hf-xet", marker = "platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "hf-xet", marker = "platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'" },
     { name = "packaging" },
     { name = "pyyaml" },
     { name = "requests" },
@@ -1101,7 +1168,7 @@ hf = [
     { name = "peft" },
     { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-17-ml-course-project-cpu') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "transformers" },
 ]
@@ -1111,8 +1178,8 @@ name = "loguru"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "win32-setctime", marker = "sys_platform == 'win32' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "win32-setctime", marker = "sys_platform == 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/61/ce/b5bb93d4d9fc7a067f69140b3bb3782f6ad6360bc76e99b6e3d386cb1320/loguru-0.8.0.tar.gz", hash = "sha256:fb3e4623288e37700a0577f6e0ce776cc1860b5d95c657d67f07a2476b304867", size = 71232, upload-time = "2026-11-11T18:50:26.248Z" }
 wheels = [
@@ -1360,6 +1427,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "accelerate" },
+    { name = "anthropic" },
     { name = "datasets" },
     { name = "datatrove" },
     { name = "dotenv" },
@@ -1387,6 +1455,7 @@ cu128 = [
 [package.metadata]
 requires-dist = [
     { name = "accelerate", specifier = ">=1.0,<2" },
+    { name = "anthropic", specifier = ">=1,<2" },
     { name = "datasets", specifier = ">=4.4,<6" },
     { name = "datatrove", specifier = "==0.8.0" },
     { name = "dotenv", specifier = ">=0.9.9" },
@@ -1784,7 +1853,7 @@ name = "nvidia-cudnn-cu12"
 version = "9.19.0.56"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/09/b8/277c51962ee46fa3e5b203ac5f76107c650f781d6891e681e28e6f3e9fe6/nvidia_cudnn_cu12-9.19.0.56-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:08caaf27fe556aca82a3ee3b5aa49a77e7de0cfcb7ff4e5c29da426387a8267e", size = 656910700, upload-time = "2026-02-03T20:40:25.508Z" },
@@ -1823,7 +1892,7 @@ name = "nvidia-cufft-cu12"
 version = "11.3.3.83"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/bc/7771846d3a0272026c416fbb7e5f4c1f146d6d80704534d0b187dd6f4800/nvidia_cufft_cu12-11.3.3.83-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:848ef7224d6305cdb2a4df928759dca7b1201874787083b6e7550dd6765ce69a", size = 193109211, upload-time = "2025-03-07T01:44:56.873Z" },
@@ -1879,9 +1948,9 @@ name = "nvidia-cusolver-cu12"
 version = "11.7.3.90"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-cusparse-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cusparse-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c8/32/f7cd6ce8a7690544d084ea21c26e910a97e077c9b7f07bf5de623ee19981/nvidia_cusolver_cu12-11.7.3.90-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:db9ed69dbef9715071232caa9b69c52ac7de3a95773c2db65bdba85916e4e5c0", size = 267229841, upload-time = "2025-03-07T01:46:54.356Z" },
@@ -1907,7 +1976,7 @@ name = "nvidia-cusparse-cu12"
 version = "12.5.8.93"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bc/f7/cd777c4109681367721b00a106f491e0d0d15cfa1fd59672ce580ce42a97/nvidia_cusparse_cu12-12.5.8.93-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:9b6c161cb130be1a07a27ea6923df8141f3c295852f4b260c65f18f3e0a091dc", size = 288117129, upload-time = "2025-03-07T01:47:40.407Z" },
@@ -2125,7 +2194,7 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "python-dateutil" },
-    { name = "tzdata", marker = "sys_platform == 'emscripten' or sys_platform == 'win32' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "tzdata", marker = "sys_platform == 'emscripten' or sys_platform == 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/17/ca/24c6bc92aca3d366146358e47f1d374c0e1a50763ef226fc71eff20a63fb/pandas-3.1.1.tar.gz", hash = "sha256:05fed3e3b7c99b226f160e29d7d6cb7ef39638c758cbfe42b3f24ba34f04b859", size = 5936163, upload-time = "2026-11-04T15:08:01.994Z" }
 wheels = [
@@ -2203,7 +2272,7 @@ dependencies = [
     { name = "safetensors" },
     { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-17-ml-course-project-cpu') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "tqdm" },
     { name = "transformers" },
@@ -2991,14 +3060,14 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
-    "python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'emscripten' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
+    "python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version < '3.14' and sys_platform == 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version < '3.14' and sys_platform == 'emscripten' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
     "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128'",
@@ -3123,19 +3192,19 @@ resolution-markers = [
     "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "cuda-bindings", version = "12.9.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "cuda-toolkit", version = "12.8.1", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "cuda-bindings", version = "12.9.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "cuda-toolkit", version = "12.8.1", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
     { name = "filelock", marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "fsspec", marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "jinja2", marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "networkx", marker = "extra == 'extra-17-ml-course-project-cu128'" },
-    { name = "nvidia-cudnn-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-cusparselt-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-nccl-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "nvidia-nvshmem-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "nvidia-cudnn-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-cusparselt-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-nccl-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
+    { name = "nvidia-nvshmem-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
     { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-17-ml-course-project-cu128'" },
     { name = "sympy", marker = "extra == 'extra-17-ml-course-project-cu128'" },
-    { name = "triton", version = "3.6.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' and extra == 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "triton", version = "3.6.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' or extra == 'extra-17-ml-course-project-cpu') and extra == 'extra-17-ml-course-project-cu128'" },
     { name = "typing-extensions", marker = "extra == 'extra-17-ml-course-project-cu128'" },
 ]
 wheels = [
@@ -3197,18 +3266,18 @@ resolution-markers = [
 dependencies = [
     { name = "cuda-bindings", version = "13.5.0", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "cuda-toolkit", version = "13.2.2", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "filelock", marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
-    { name = "fsspec", marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
-    { name = "jinja2", marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
-    { name = "networkx", marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
+    { name = "filelock", marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "fsspec", marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "jinja2", marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "networkx", marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "setuptools", version = "84.2.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
-    { name = "sympy", marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
+    { name = "setuptools", version = "84.2.1", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "sympy", marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
     { name = "triton", version = "3.9.0", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
-    { name = "typing-extensions", marker = "(extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128') or (extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128')" },
+    { name = "typing-extensions", marker = "(extra != 'extra-17-ml-course-project-cpu' and extra != 'extra-17-ml-course-project-cu128') or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/17/24/7b9b755e8c4dd2395c6a94bab6a4ed8aded1735ff2538bc63cbba8abeddd/torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:593e5fd0c204284890d1c3dff643be34e549e1d24523e13402510f960d4da438", size = 138558517, upload-time = "2026-10-28T15:16:35.918Z" },
@@ -3290,7 +3359,7 @@ name = "tqdm"
 version = "4.70.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-17-ml-course-project-cpu' and extra == 'extra-17-ml-course-project-cu128')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/0d/ea/b2a5bd54b28a324dae8211928b2d730b6547500342c7e6c6dea08bd0a485/tqdm-4.70.1.tar.gz", hash = "sha256:cefd0eca11b2a37a3aee776544d4f4ae913f02688135b5556b8788dfa474afc4", size = 171846, upload-time = "2026-09-11T07:25:16.601Z" }
 wheels = [
@@ -3354,6 +3423,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/26/f5/cdcfdc92a47b3df01759a5172f1fa505aad2b23625ba689fa5883d3ac36e/triton-3.9.0-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:eab30be40d412e947f3b74b20f50e4f8e07dd11439e7ddc6bd6184cabda2be79", size = 285881516, upload-time = "2026-10-27T18:28:23.251Z" },
     { url = "https://files.pythonhosted.org/packages/63/78/b0e44de35533e5b179ab75a70aad01b5ae012b15ec566064a29c818813e0/triton-3.9.0-cp315-cp315t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:990d43d967bbcc90f973fc17ad9cd7352e67940f41b31d94afd53b9867a3c1a1", size = 263467108, upload-time = "2026-10-27T18:39:28.236Z" },
     { url = "https://files.pythonhosted.org/packages/b7/bb/931550491793a10fef98a305701a1459129edaaf9146820c529509cdcf74/triton-3.9.0-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:bac2ed42a2b7aa232aeec57c2f7b0d88b61a74a29b3bf358f4cec6b20be356f6", size = 285878775, upload-time = "2026-10-27T18:28:33.737Z" },
+]
+
+[[package]]
+name = "truststore"
+version = "0.10.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
 ]
 
 [[package]]

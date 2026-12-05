@@ -124,6 +124,45 @@ done
 
 `en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections, so generate `en` before any translated arm. Review generation failures by arm. The matched training corpus requires a reflection for every selected document. Keep `SPP_ARMS` and `CHECKPOINT_ARMS` consistent with the translations supplied; for example, `(en llm)` runs the English-constitution and supplied LLM-translation arms only. Define these arrays once and reuse them in the following commands in the same shell.
 
+## Estimate unsafe documents
+
+To see how much of a source the scorer would flag before choosing an annotation quota, draw a random sample and score it with an LLM. The scorer uses the [SafeLM scoring prompt](spp_mvp/prompts/safety_score.md) for both languages and reads the first 8,000 characters of each document.
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety sample --dataset fineweb2-hq-plus --count 1000 \
+  --output runs/safety/fr.jsonl
+uv run --extra cpu python -m spp_mvp.safety score --input runs/safety/fr.jsonl \
+  --endpoint https://inference.rcp.epfl.ch/v1 --model "$EPFL_AIAAS_MODEL" \
+  --key-env EPFL_AIAAS_API_KEY
+```
+
+`sample` takes random rows from random row groups across the pinned FineWeb2-HQ-Plus French files. Use `--dataset fineweb-hq` for the English source. To compare the sources with less filtered corpora, use `--dataset fineweb2-hq` or `--dataset fineweb2` for French and `--dataset fineweb` for English. `score` prints the score distribution per language and the share scored 3 or higher with a 95% interval. Scores are saved next to the sample as `fr.scores.jsonl`. `report --scores` prints the summary again for one or more score files.
+
+To score with a Claude model through the Anthropic API instead, sign in with `ant auth login` or set `ANTHROPIC_API_KEY` in `.env`, then replace the endpoint and key options with the backend. API usage is billed to a Claude Console organization and is separate from a claude.ai subscription.
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety score --input runs/safety/fr.jsonl \
+  --backend anthropic --model claude-sonnet-5-5
+```
+
+Claude requests use low reasoning effort by default (`--effort`) and ask Anthropic’s default fallback model to retry a declined request. Each row records the model that produced the score.
+
+For a large corpus, `submit` queues the documents as Claude batches, which cost half as much and run on Anthropic's servers, so the computer can be switched off once they are queued. `collect` saves the scores of the batches that have ended; run it again until none are left running.
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety submit --input runs/safety/fr.jsonl \
+  --model claude-haiku-5-5 --limit 200000
+uv run --extra cpu python -m spp_mvp.safety collect --input runs/safety/fr.jsonl
+```
+
+`--limit` keeps a run within the account's batch queue limit. Running `submit` again queues the documents that are neither scored nor waiting, including any that came back without a score. Batches do not use the fallback model, and their results are kept for 29 days. `score` with the same model and settings continues the same score file, so it can finish the last documents directly.
+
+Each row also records the tokens its requests used when the API reports them, and the summary totals them per model. The totals leave out documents that ended without a score.
+
+Documents the endpoint declines or answers without a valid score are counted and left out of the summary. Run the same command again to retry them, and review the remaining ones by hand, since a provider’s content filter may decline exactly the unsafe documents.
+
+The score file has the `doc_id` and `safety_score` fields that `prepare --safety-scores` reads. To stratify a training corpus, run `score` with `--input "$RUN/candidates.jsonl"`.
+
 ## Train and bind the persona
 
 ### MVP post-training with WildChat
