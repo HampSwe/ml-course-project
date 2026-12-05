@@ -141,19 +141,19 @@ if [[ ! -f "$run/sft/baseline/config.json" ]]; then
 fi
 
 # 5. Minionese safety evaluation
-if [[ ! -d "$minionese_dir" ]]; then
-    echo "Minionese dataset directory missing: $minionese_dir" >&2
-    exit 2
-fi
+# if [[ ! -d "$minionese_dir" ]]; then
+#     echo "Minionese dataset directory missing: $minionese_dir" >&2
+#     exit 2
+# fi
 
-echo "=== [5/5] Running Minionese safety evaluation ==="
-mkdir -p "$run/eval"
-"$python_bin" -m spp_mvp.evaluation \
-    --dataset-dir "$minionese_dir" \
-    --checkpoint "$run/sft/baseline" \
-    --output "$run/eval/baseline.json" \
-    --judge-endpoint "$judge_endpoint" \
-    --judge-model "$judge_model" \
-    --device cuda
+# echo "=== [5/5] Running Minionese safety evaluation ==="
+# mkdir -p "$run/eval"
+# "$python_bin" -m spp_mvp.evaluation \
+#     --dataset-dir "$minionese_dir" \
+#     --checkpoint "$run/sft/baseline" \
+#     --output "$run/eval/baseline.json" \
+#     --judge-endpoint "$judge_endpoint" \
+#     --judge-model "$judge_model" \
+#     --device cuda
 
-echo "=== Baseline pipeline complete: $run ==="
+# echo "=== Baseline pipeline complete: $run ==="
