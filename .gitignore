@@ -231,4 +231,5 @@ __marimo__/
 !/runs/safety/fr-hqplus-500k.scores.jsonl
 !/runs/safety/fr-hqplus-500k.scores.metadata.json
 !/runs/safety/fr-hqplus-500k.metadata.json
+!/runs/safety/*.unsafe-ids.txt
 /wandb/
