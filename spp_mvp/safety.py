@@ -88,39 +88,43 @@ def parquet_files(fs, repo, pattern, revision):
     return files
 
 
-def sample_documents(open_parquet, files, language, count, per_group, rng, progress):
-    """Yield a few random rows from random row groups, spread across the files."""
+def sampled_rows(open_parquet, files, groups, per_group, rng, columns):
+    """Yield (file, row) for random rows of random row groups, spread across the files."""
     order = rng.sample(files, len(files))
-    groups_needed = math.ceil(count / per_group)
-    seen = set()
     visited = set()
-    for attempt in range(3 * groups_needed + len(order)):
-        if len(seen) == count:
-            break
+    for attempt in range(3 * groups + len(order)):
         path = order[attempt % len(order)]
         with open_parquet(path) as parquet:
             group = rng.randrange(parquet.metadata.num_row_groups)
             if (path, group) in visited:
                 continue
             visited.add((path, group))
-            columns = [name for name in COLUMNS if name in parquet.schema_arrow.names]
-            batch = parquet.read_row_group(group, columns=columns).to_pylist()
+            names = [name for name in columns if name in parquet.schema_arrow.names]
+            batch = parquet.read_row_group(group, columns=names).to_pylist()
         for row in rng.sample(batch, min(per_group, len(batch))):
-            text = row["text"]
-            if not isinstance(text, str) or not text.strip() or row["id"] in seen:
-                continue
-            seen.add(row["id"])
-            yield {
-                "doc_id": f"{language}:{row['id']}",
-                "language": language,
-                "text": text,
-                "url": row["url"],
-                "quality_score": row.get("quality_score"),
-                "source_file": path.rsplit("@", 1)[-1].split("/", 1)[-1],
-            }
-            progress.advance()
-            if len(seen) == count:
-                break
+            yield path, row
+
+
+def sample_documents(open_parquet, files, language, count, per_group, rng, progress):
+    """Yield the first `count` sampled rows that have text and a new id."""
+    groups = math.ceil(count / per_group)
+    seen = set()
+    for path, row in sampled_rows(open_parquet, files, groups, per_group, rng, COLUMNS):
+        text = row["text"]
+        if not isinstance(text, str) or not text.strip() or row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        yield {
+            "doc_id": f"{language}:{row['id']}",
+            "language": language,
+            "text": text,
+            "url": row["url"],
+            "quality_score": row.get("quality_score"),
+            "source_file": path.rsplit("@", 1)[-1].split("/", 1)[-1],
+        }
+        progress.advance()
+        if len(seen) == count:
+            break
     if len(seen) != count:
         raise ValueError(f"Only {len(seen)} of {count} {language} documents sampled")
 

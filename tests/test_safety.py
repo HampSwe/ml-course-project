@@ -456,3 +456,159 @@ def test_batches_are_submitted_in_size_limited_groups_and_collected_once_ended(
     args.model = "another"
     with pytest.raises(ValueError, match="different settings"):
         safety.submit(args)
+
+
+def test_embeddings_are_fetched_in_sample_order_by_repeating_the_draw():
+    from spp_mvp import safety_classifier
+
+    def rows(name):
+        group = [
+            {"id": f"{name}-{index}", "text": f"Text {index}", "url": "u"}
+            for index in range(5)
+        ]
+        group.insert(2, {"id": f"{name}-blank", "text": " ", "url": "u"})
+        return group
+
+    class Parquet:
+        metadata = SimpleNamespace(num_row_groups=3)
+        schema_arrow = SimpleNamespace(names=["text", "id", "url", "embeddings"])
+
+        def __init__(self, name):
+            self.name = name
+
+        def read_row_group(self, index, columns):
+            group = rows(f"{self.name}-{index}")
+            if "embeddings" in columns:
+                group = [
+                    {"id": row["id"], "embeddings": [float(len(row["id"])), 1.0]}
+                    for row in group
+                ]
+            return SimpleNamespace(to_pylist=lambda: group)
+
+    @contextmanager
+    def open_parquet(path):
+        yield Parquet(path)
+
+    files = [f"datasets/repo@rev/fra_Latn/{index}.parquet" for index in range(4)]
+    with AnnotationProgress("Sampling", 9) as progress:
+        sample = list(
+            safety.sample_documents(
+                open_parquet, files, "fr", 9, 3, random.Random(5), progress
+            )
+        )
+    doc_ids = [row["doc_id"].removeprefix("fr:") for row in sample]
+
+    vectors = list(
+        safety_classifier.sampled_embeddings(
+            open_parquet, files, doc_ids, 3, random.Random(5)
+        )
+    )
+    assert vectors == [[float(len(doc_id)), 1.0] for doc_id in doc_ids]
+    assert not any("blank" in doc_id for doc_id in doc_ids)
+
+    with pytest.raises(ValueError, match="could not be repeated"):
+        list(
+            safety_classifier.sampled_embeddings(
+                open_parquet, files, [*doc_ids, "missing"], 3, random.Random(5)
+            )
+        )
+
+
+def test_split_keeps_each_source_file_in_one_part_and_ranking_is_measured():
+    import numpy as np
+
+    from spp_mvp import safety_classifier
+
+    source_files = [f"file-{index % 20}" for index in range(2000)]
+    parts = safety_classifier.assign_parts(
+        source_files, (400, 200, 800), random.Random(1)
+    )
+    sizes = {part: 0 for part in (*safety_classifier.PARTS, "reserve")}
+    for name in source_files:
+        sizes[parts[name]] += 1
+    assert sizes == {"train": 400, "validation": 200, "test": 800, "reserve": 600}
+    with pytest.raises(ValueError, match="Too few documents"):
+        safety_classifier.assign_parts(source_files, (1500, 400, 800), random.Random(1))
+
+    unsafe = np.array(
+        [True, False, True, False, False, False, False, False, False, False]
+    )
+    risk = np.array([0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0])
+    scores = np.array([5, 0, 3, 0, 1, 2, 0, 0, 0, 0])
+    metrics = safety_classifier.ranking_metrics(unsafe, risk, scores)
+    assert metrics["unsafe"] == 2
+    assert abs(metrics["average_precision"] - (1 / 1 + 2 / 3) / 2) < 1e-9
+    assert metrics["recall_in_riskiest_10%"] == 0.5
+    assert metrics["recall_in_riskiest_30%"] == 1.0
+    assert metrics["recall_of_score_5_in_riskiest_10%"] == 1.0
+    assert metrics["recall_of_score_3_in_riskiest_10%"] == 0.0
+    # Flagging the three riskiest catches both unsafe documents and one safe one.
+    assert abs(metrics["best_f1"] - 0.8) < 1e-9
+    assert metrics["best_f1_flagged_share"] == 0.3
+    assert metrics["best_f1_recall"] == 1.0
+    # A threshold of 0.75 flags the two riskiest documents, one of them unsafe.
+    assert safety_classifier.threshold_table(unsafe, risk, (0.75,)) == [
+        {"threshold": 0.75, "flagged": 0.2, "recall": 0.5, "precision": 0.5}
+    ]
+
+
+def test_mlp_learns_to_rank_unsafe_documents_from_embeddings(tmp_path, capsys):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("torch")
+    from spp_mvp import safety_classifier
+
+    generator = np.random.default_rng(0)
+    unsafe = generator.random(1200) < 0.2
+    features = generator.normal(size=(1200, 6)).astype(np.float32)
+    features[:, 0] += 4 * unsafe
+    np.save(tmp_path / "embeddings.npy", features)
+    write_rows(
+        tmp_path / "split.jsonl",
+        [
+            {
+                "doc_id": f"fr:{index}",
+                "part": ("train", "validation", "test")[index % 3],
+                "unsafe": bool(unsafe[index]),
+                "safety_score": 4 if unsafe[index] else 0,
+                "refused": False,
+            }
+            for index in range(1200)
+        ],
+    )
+    args = SimpleNamespace(
+        embeddings=tmp_path / "embeddings.npy",
+        split=tmp_path / "split.jsonl",
+        output=tmp_path / "model.pt",
+        model=tmp_path / "model.pt",
+        part="test",
+        hidden=8,
+        dropout=0.0,
+        learning_rate=0.02,
+        weight_decay=0.0,
+        ridge=1e-4,
+        batch_size=64,
+        epochs=20,
+        seed=0,
+        select="recall",
+        flagged=30,
+    )
+    safety_classifier.train(args)
+    report = json.loads((tmp_path / "model.metrics.json").read_text())
+    assert report["train_documents"] == 400
+    assert report["settings"]["chosen_by"] == "recall_in_riskiest_30%"
+    assert report["best_validation"]["average_precision"] > 0.8
+    assert report["best_validation"]["best_f1"] > 0.8
+    last = report["history"][-1]
+    assert last["train"]["documents"] == last["validation"]["documents"] == 400
+    assert last["train"]["loss"] < report["history"][0]["train"]["loss"]
+    capsys.readouterr()
+    safety_classifier.evaluate(args)
+    measured = json.loads(capsys.readouterr().out)
+    assert measured["recall_in_riskiest_30%"] > 0.9
+    assert [row["threshold"] for row in measured["thresholds"]] == [
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.7,
+    ]

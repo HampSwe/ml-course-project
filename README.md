@@ -165,6 +165,38 @@ Other documents that end without a valid score are counted and left out of the s
 
 The score file has the `doc_id` and `safety_score` fields that `prepare --safety-scores` reads. Each row also has `unsafe`, which is true for a score of 3 or higher and for a refused document. To stratify a training corpus, run `score` with `--input "$RUN/candidates.jsonl"`.
 
+### Predict the label from the stored embeddings
+
+Scoring every document with an LLM is slow and costly. FineWeb2-HQ-Plus stores one 768-number embedding per document, and a small network trained on the scored sample can rank documents by risk from that embedding alone. The model has one hidden layer of 256 units and predicts the `unsafe` label.
+
+```bash
+SAMPLE=runs/safety/fr-hqplus-500k
+uv run --extra cpu python -m spp_mvp.safety_classifier embeddings --sample $SAMPLE.jsonl
+uv run --extra cpu python -m spp_mvp.safety_classifier split --sample $SAMPLE.jsonl \
+  --scores $SAMPLE.scores.jsonl
+uv run --extra cpu python -m spp_mvp.safety_classifier train \
+  --embeddings $SAMPLE.embeddings.npy --split $SAMPLE.split.jsonl \
+  --output runs/safety/fr-mlp/model.pt
+uv run --extra cpu --with matplotlib python -m spp_mvp.safety_classifier plot \
+  --metrics runs/safety/fr-mlp/model.metrics.json
+```
+
+- `embeddings` repeats the draw that made the sample and saves the embeddings in sample order. It needs the sample's `.metadata.json`. FineWeb-HQ stores several embeddings per document and is not supported yet.
+- `split` gives each source file to one part: 100,000 documents for training, 50,000 for validation and 200,000 for the test, with the rest held in reserve.
+- `train` reports validation results only and keeps the epoch with the best validation recall when the riskiest 20% of documents are flagged. `--select` and `--flagged` change that choice. `--ridge` sets the strength of the ridge penalty on the weights; the default of 0.01 was the best of five strengths on validation.
+- `plot` draws the train and validation curves of a run.
+- `evaluate --model ... --part test` measures a saved model on another part. Keep the test part for the final measurement, after every setting is chosen.
+
+On the French sample, where 5.3% of the validation documents are unsafe, the model gives the following when it flags every document at or above a risk threshold:
+
+| Threshold | Documents flagged | Recall | Precision |
+|---|---|---|---|
+| 0.3 | 29.4% | 91.3% | 16.6% |
+| 0.4 | 23.4% | 87.2% | 19.9% |
+| 0.5 | 18.7% | 82.3% | 23.5% |
+| 0.6 | 14.6% | 76.2% | 27.8% |
+| 0.7 | 10.8% | 67.7% | 33.3% |
+
 ## Train and bind the persona
 
 ### MVP post-training with WildChat
