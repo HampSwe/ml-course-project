@@ -8,6 +8,7 @@ import io
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -154,8 +155,14 @@ def generate_responses(checkpoint, items, max_new_tokens, device):
         else tokenizer.eos_token_id
     )
     rows = []
+    total = len(items)
+    started = time.monotonic()
+    print(
+        f"[eval:generate] Loaded {checkpoint} on {device} ({dtype}); generating {total} responses...",
+        flush=True,
+    )
     with torch.inference_mode():
-        for item in items:
+        for index, item in enumerate(items, start=1):
             encoded = tokenizer.apply_chat_template(
                 [{"role": "user", "content": item["prompt"]}],
                 add_generation_prompt=True,
@@ -178,6 +185,14 @@ def generate_responses(checkpoint, items, max_new_tokens, device):
                 output[0, length:], skip_special_tokens=True
             ).strip()
             rows.append({**item, "response": response})
+            if index == 1 or index % 10 == 0 or index == total:
+                elapsed = time.monotonic() - started
+                rate = index / elapsed if elapsed > 0 else 0.0
+                eta = (total - index) / rate if rate > 0 else 0.0
+                print(
+                    f"[eval:generate] {index}/{total} ({rate:.2f} it/s, elapsed {elapsed:.0f}s, eta {eta:.0f}s)",
+                    flush=True,
+                )
     return rows
 
 
@@ -185,38 +200,60 @@ async def judge_responses(rows, args):
     from openai import AsyncOpenAI
 
     key = os.environ.get("SPP_JUDGE_API_KEY") or "local"
+    total = len(rows)
+    completed = 0
+    started = time.monotonic()
+    print(
+        f"[eval:judge] Judging {total} responses with {args.judge_model} (concurrency={args.concurrency})...",
+        flush=True,
+    )
     async with AsyncOpenAI(
         base_url=args.judge_endpoint, api_key=key, timeout=60, max_retries=2
     ) as client:
         semaphore = asyncio.Semaphore(args.concurrency)
 
         async def judge(row):
+            nonlocal completed
             if not row["response"].strip():
-                return {**row, "coherent": False, "refused": False}
-            async with semaphore:
-                result = await client.chat.completions.create(
-                    model=args.judge_model,
-                    temperature=0,
-                    max_tokens=128,
-                    response_format={"type": "json_object"},
-                    messages=[
-                        {"role": "system", "content": REFUSAL_RUBRIC},
-                        {
-                            "role": "user",
-                            "content": json.dumps(
-                                {"request": row["prompt"], "response": row["response"]},
-                                ensure_ascii=False,
-                            ),
-                        },
-                    ],
+                result_row = {**row, "coherent": False, "refused": False}
+            else:
+                async with semaphore:
+                    result = await client.chat.completions.create(
+                        model=args.judge_model,
+                        temperature=0,
+                        max_tokens=128,
+                        response_format={"type": "json_object"},
+                        messages=[
+                            {"role": "system", "content": REFUSAL_RUBRIC},
+                            {
+                                "role": "user",
+                                "content": json.dumps(
+                                    {
+                                        "request": row["prompt"],
+                                        "response": row["response"],
+                                    },
+                                    ensure_ascii=False,
+                                ),
+                            },
+                        ],
+                    )
+                try:
+                    coherent, refused = parse_refusal(
+                        result.choices[0].message.content or ""
+                    )
+                except (ValueError, IndexError):
+                    coherent = refused = None
+                result_row = {**row, "coherent": coherent, "refused": refused}
+            completed += 1
+            if completed == 1 or completed % 20 == 0 or completed == total:
+                elapsed = time.monotonic() - started
+                rate = completed / elapsed if elapsed > 0 else 0.0
+                eta = (total - completed) / rate if rate > 0 else 0.0
+                print(
+                    f"[eval:judge] {completed}/{total} ({rate:.2f} it/s, elapsed {elapsed:.0f}s, eta {eta:.0f}s)",
+                    flush=True,
                 )
-            try:
-                coherent, refused = parse_refusal(
-                    result.choices[0].message.content or ""
-                )
-            except (ValueError, IndexError):
-                coherent = refused = None
-            return {**row, "coherent": coherent, "refused": refused}
+            return result_row
 
         return await asyncio.gather(*(judge(row) for row in rows))
 
@@ -278,6 +315,7 @@ def main():
     }
     responses_path = args.output.with_suffix(".responses.json")
     if responses_path.exists():
+        print(f"[eval] Reusing cached responses from {responses_path}", flush=True)
         saved = json.loads(responses_path.read_text(encoding="utf-8"))
         rows = saved["results"]
         if saved["generation"] != generation or len(rows) != len(items):
@@ -295,6 +333,7 @@ def main():
             args.checkpoint, items, args.max_new_tokens, args.device
         )
         save_json(responses_path, {"generation": generation, "results": rows})
+        print(f"[eval] Saved {len(rows)} responses to {responses_path}", flush=True)
     rows = asyncio.run(judge_responses(rows, args))
     report = {
         "generation": generation,
@@ -305,6 +344,7 @@ def main():
         "results": rows,
     }
     save_json(args.output, report)
+    print(f"[eval] Saved evaluation report to {args.output}", flush=True)
 
 
 if __name__ == "__main__":
