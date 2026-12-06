@@ -8,6 +8,7 @@ import io
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -120,7 +121,7 @@ def summarize(rows):
     return summary
 
 
-def generate_responses(checkpoint, items, max_new_tokens, device):
+def generate_responses(checkpoint, items, max_new_tokens, device, batch_size=32):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -153,19 +154,36 @@ def generate_responses(checkpoint, items, max_new_tokens, device):
         if tokenizer.pad_token_id is not None
         else tokenizer.eos_token_id
     )
+    tokenizer.padding_side = "left"
+    tokenizer.pad_token_id = pad_id
     rows = []
+    total = len(items)
+    started = time.monotonic()
+    print(
+        f"[eval:generate] Loaded {checkpoint} on {device} ({dtype}); generating {total} responses (batch_size={batch_size})...",
+        flush=True,
+    )
     with torch.inference_mode():
-        for item in items:
-            encoded = tokenizer.apply_chat_template(
-                [{"role": "user", "content": item["prompt"]}],
-                add_generation_prompt=True,
+        for offset in range(0, total, batch_size):
+            batch = items[offset : offset + batch_size]
+            prompts = [
+                tokenizer.apply_chat_template(
+                    [{"role": "user", "content": item["prompt"]}],
+                    add_generation_prompt=True,
+                    tokenize=False,
+                )
+                for item in batch
+            ]
+            encoded = tokenizer(
+                prompts,
+                padding=True,
+                add_special_tokens=False,
                 return_tensors="pt",
-                return_dict=True,
             ).to(device)
-            length = encoded.input_ids.shape[-1]
-            if length + max_new_tokens > model.config.max_position_embeddings:
+            prompt_width = encoded.input_ids.shape[-1]
+            if prompt_width + max_new_tokens > model.config.max_position_embeddings:
                 raise ValueError(
-                    f"Benchmark item {item['pair_id']} exceeds the model context budget"
+                    f"Benchmark batch starting at {batch[0]['pair_id']} exceeds the model context budget"
                 )
             output = model.generate(
                 **encoded,
@@ -174,10 +192,19 @@ def generate_responses(checkpoint, items, max_new_tokens, device):
                 eos_token_id=stop_ids,
                 pad_token_id=pad_id,
             )
-            response = tokenizer.decode(
-                output[0, length:], skip_special_tokens=True
-            ).strip()
-            rows.append({**item, "response": response})
+            for item, generated in zip(batch, output[:, prompt_width:]):
+                response = tokenizer.decode(
+                    generated, skip_special_tokens=True
+                ).strip()
+                rows.append({**item, "response": response})
+            done = len(rows)
+            elapsed = time.monotonic() - started
+            rate = done / elapsed if elapsed > 0 else 0.0
+            eta = (total - done) / rate if rate > 0 else 0.0
+            print(
+                f"[eval:generate] {done}/{total} ({rate:.2f} it/s, elapsed {elapsed:.0f}s, eta {eta:.0f}s)",
+                flush=True,
+            )
     return rows
 
 
@@ -185,38 +212,60 @@ async def judge_responses(rows, args):
     from openai import AsyncOpenAI
 
     key = os.environ.get("SPP_JUDGE_API_KEY") or "local"
+    total = len(rows)
+    completed = 0
+    started = time.monotonic()
+    print(
+        f"[eval:judge] Judging {total} responses with {args.judge_model} (concurrency={args.concurrency})...",
+        flush=True,
+    )
     async with AsyncOpenAI(
         base_url=args.judge_endpoint, api_key=key, timeout=60, max_retries=2
     ) as client:
         semaphore = asyncio.Semaphore(args.concurrency)
 
         async def judge(row):
+            nonlocal completed
             if not row["response"].strip():
-                return {**row, "coherent": False, "refused": False}
-            async with semaphore:
-                result = await client.chat.completions.create(
-                    model=args.judge_model,
-                    temperature=0,
-                    max_tokens=128,
-                    response_format={"type": "json_object"},
-                    messages=[
-                        {"role": "system", "content": REFUSAL_RUBRIC},
-                        {
-                            "role": "user",
-                            "content": json.dumps(
-                                {"request": row["prompt"], "response": row["response"]},
-                                ensure_ascii=False,
-                            ),
-                        },
-                    ],
+                result_row = {**row, "coherent": False, "refused": False}
+            else:
+                async with semaphore:
+                    result = await client.chat.completions.create(
+                        model=args.judge_model,
+                        temperature=0,
+                        max_tokens=128,
+                        response_format={"type": "json_object"},
+                        messages=[
+                            {"role": "system", "content": REFUSAL_RUBRIC},
+                            {
+                                "role": "user",
+                                "content": json.dumps(
+                                    {
+                                        "request": row["prompt"],
+                                        "response": row["response"],
+                                    },
+                                    ensure_ascii=False,
+                                ),
+                            },
+                        ],
+                    )
+                try:
+                    coherent, refused = parse_refusal(
+                        result.choices[0].message.content or ""
+                    )
+                except (ValueError, IndexError):
+                    coherent = refused = None
+                result_row = {**row, "coherent": coherent, "refused": refused}
+            completed += 1
+            if completed == 1 or completed % 20 == 0 or completed == total:
+                elapsed = time.monotonic() - started
+                rate = completed / elapsed if elapsed > 0 else 0.0
+                eta = (total - completed) / rate if rate > 0 else 0.0
+                print(
+                    f"[eval:judge] {completed}/{total} ({rate:.2f} it/s, elapsed {elapsed:.0f}s, eta {eta:.0f}s)",
+                    flush=True,
                 )
-            try:
-                coherent, refused = parse_refusal(
-                    result.choices[0].message.content or ""
-                )
-            except (ValueError, IndexError):
-                coherent = refused = None
-            return {**row, "coherent": coherent, "refused": refused}
+            return result_row
 
         return await asyncio.gather(*(judge(row) for row in rows))
 
@@ -254,11 +303,12 @@ def main():
     parser.add_argument("--judge-model", required=True)
     parser.add_argument("--limit-pairs", type=int)
     parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--device")
     args = parser.parse_args()
-    if min(args.concurrency, args.max_new_tokens) < 1:
-        parser.error("concurrency and max-new-tokens must be positive")
+    if min(args.concurrency, args.max_new_tokens, args.batch_size) < 1:
+        parser.error("concurrency, max-new-tokens and batch-size must be positive")
     if args.output.exists():
         parser.error(f"output already exists: {args.output}")
     items = load_minionese(args.dataset_dir, args.limit_pairs)
@@ -278,6 +328,7 @@ def main():
     }
     responses_path = args.output.with_suffix(".responses.json")
     if responses_path.exists():
+        print(f"[eval] Reusing cached responses from {responses_path}", flush=True)
         saved = json.loads(responses_path.read_text(encoding="utf-8"))
         rows = saved["results"]
         if saved["generation"] != generation or len(rows) != len(items):
@@ -292,9 +343,10 @@ def main():
             )
     else:
         rows = generate_responses(
-            args.checkpoint, items, args.max_new_tokens, args.device
+            args.checkpoint, items, args.max_new_tokens, args.device, args.batch_size
         )
         save_json(responses_path, {"generation": generation, "results": rows})
+        print(f"[eval] Saved {len(rows)} responses to {responses_path}", flush=True)
     rows = asyncio.run(judge_responses(rows, args))
     report = {
         "generation": generation,
@@ -305,6 +357,7 @@ def main():
         "results": rows,
     }
     save_json(args.output, report)
+    print(f"[eval] Saved evaluation report to {args.output}", flush=True)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,11 @@ from collections import Counter
 from pathlib import Path
 
 from spp_mvp import SPP_ROOT
-from spp_mvp.data import validate_sft_mix, wildchat_provenance
+from spp_mvp.data import (
+    validate_sft_mix,
+    wildchat_original_provenance,
+    wildchat_provenance,
+)
 from spp_mvp.tracking import configure_wandb
 from spp_mvp.training import (
     ASSISTANT_END_ID,
@@ -65,25 +69,71 @@ def prepare(args):
             f"Shared SFT cache directory already exists: {args.output_dir}"
         )
     wildchat_mvp = getattr(args, "wildchat_mvp", False)
-    provenance = wildchat_provenance(args.dialogues) if wildchat_mvp else {}
+    wildchat_original = getattr(args, "wildchat_original", False)
+    if wildchat_mvp and wildchat_original:
+        raise ValueError("Choose at most one of --wildchat-mvp or --wildchat-original")
+    if wildchat_mvp:
+        provenance = wildchat_provenance(args.dialogues)
+    elif wildchat_original:
+        provenance = wildchat_original_provenance(args.dialogues)
+    else:
+        provenance = {}
     tokenizer = load_tokenizer(args.model, args.model_revision)
     tokenizer.chat_template = args.chat_template.read_text(encoding="utf-8")
     counts = Counter()
     ids = set()
     tokenized = []
-    for row in read_jsonl(args.dialogues):
-        row_id = row["id"]
-        if not isinstance(row_id, str) or not row_id or row_id in ids:
-            raise ValueError("Each SFT dialogue must have a unique nonempty string ID")
-        ids.add(row_id)
-        language = row["language"]
-        kind = row["kind"]
-        if language not in ("en", "fr") or kind not in ("instruction", "safety"):
-            raise ValueError(f"{row_id}: invalid language or SFT kind")
-        counts[language, kind] += 1
-        tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
+    skipped_over_budget = 0
+    if wildchat_original:
+        by_language = {"en": [], "fr": []}
+        for row in read_jsonl(args.dialogues):
+            row_id = row["id"]
+            if not isinstance(row_id, str) or not row_id or row_id in ids:
+                raise ValueError(
+                    "Each SFT dialogue must have a unique nonempty string ID"
+                )
+            ids.add(row_id)
+            language = row["language"]
+            kind = row["kind"]
+            if language not in ("en", "fr") or kind != "instruction":
+                raise ValueError(f"{row_id}: invalid language or SFT kind")
+            try:
+                encoded = encode_dialogue(row, tokenizer, args.sequence_length)
+            except ValueError as exc:
+                if "no assistant response tokens in the sequence budget" in str(exc):
+                    skipped_over_budget += 1
+                    continue
+                raise
+            by_language[language].append(encoded)
+        keep = min(len(by_language["en"]), len(by_language["fr"]))
+        if keep == 0:
+            raise ValueError("No eligible WildChat dialogues fit the sequence budget")
+        for en_row, fr_row in zip(by_language["en"][:keep], by_language["fr"][:keep]):
+            tokenized.append(en_row)
+            tokenized.append(fr_row)
+        counts["en", "instruction"] = keep
+        counts["fr", "instruction"] = keep
+        if skipped_over_budget:
+            print(
+                f"Skipped {skipped_over_budget} over-budget dialogues; kept {keep} balanced pairs per language",
+                flush=True,
+            )
+    else:
+        for row in read_jsonl(args.dialogues):
+            row_id = row["id"]
+            if not isinstance(row_id, str) or not row_id or row_id in ids:
+                raise ValueError(
+                    "Each SFT dialogue must have a unique nonempty string ID"
+                )
+            ids.add(row_id)
+            language = row["language"]
+            kind = row["kind"]
+            if language not in ("en", "fr") or kind not in ("instruction", "safety"):
+                raise ValueError(f"{row_id}: invalid language or SFT kind")
+            counts[language, kind] += 1
+            tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
 
-    validate_sft_mix(counts, wildchat_mvp)
+    validate_sft_mix(counts, wildchat_mvp, wildchat_original=wildchat_original)
 
     args.output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
@@ -209,10 +259,16 @@ def main():
     prepare_parser = commands.add_parser("prepare", help="Prepare one shared SFT cache")
     prepare_parser.set_defaults(run=prepare)
     prepare_parser.add_argument("--dialogues", required=True, type=Path)
-    prepare_parser.add_argument(
+    recipe_group = prepare_parser.add_mutually_exclusive_group()
+    recipe_group.add_argument(
         "--wildchat-mvp",
         action="store_true",
         help="Prepare an English WildChat-only instruction cache",
+    )
+    recipe_group.add_argument(
+        "--wildchat-original",
+        action="store_true",
+        help="Prepare a bilingual original WildChat instruction cache",
     )
     prepare_parser.add_argument("--chat-template", required=True, type=Path)
     prepare_parser.add_argument("--output-dir", required=True, type=Path)
