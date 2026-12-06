@@ -232,4 +232,5 @@ __marimo__/
 !/runs/safety/*-500k.scores.metadata.json
 !/runs/safety/*-500k.metadata.json
 !/runs/safety/*.unsafe-ids.txt
+!/runs/safety/terra-annotated.all-scores.jsonl
 /wandb/
