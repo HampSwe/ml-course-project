@@ -155,11 +155,13 @@ uv run --extra cpu python -m spp_mvp.safety submit --input runs/safety/fr.jsonl 
 uv run --extra cpu python -m spp_mvp.safety collect --input runs/safety/fr.jsonl
 ```
 
-`--limit` keeps a run within the account's batch queue limit. Running `submit` again queues the documents that are neither scored nor waiting, including any that came back without a score. Batches do not use the fallback model, and their results are kept for 29 days. `score` with the same model and settings continues the same score file, so it can finish the last documents directly.
+`--limit` keeps a run within the account's batch queue limit. Running `submit` again queues the documents that are neither scored nor waiting, including any that came back without a score. Batches do not use the fallback model, and their results are kept for 29 days. `collect` leaves the documents Claude declined unscored. Once every batch is collected, run `score --backend anthropic` with the same model and settings: it continues the same score file, tries those documents again with the fallback model, and records the ones still declined as refused.
 
 Each row also records the tokens its requests used when the API reports them, and the summary totals them per model. The totals leave out documents that ended without a score.
 
-Documents the endpoint declines or answers without a valid score are counted and left out of the summary. Run the same command again to retry them, and review the remaining ones by hand, since a provider’s content filter may decline exactly the unsafe documents.
+A document that Claude declines to read, even on the fallback model, is saved with `"refused": true` and counted as unsafe. The summary lists these separately, and the row carries a score of 3 so that `prepare` treats it as unsafe. A refusal is not proof of unsafe content: Claude also declines some ordinary microbiology text, so read the refused documents if their number matters.
+
+Other documents that end without a valid score are counted and left out of the summary. Run the same command again to retry them, and review the remaining ones by hand, since a provider’s content filter may decline exactly the unsafe documents.
 
 The score file has the `doc_id` and `safety_score` fields that `prepare --safety-scores` reads. To stratify a training corpus, run `score` with `--input "$RUN/candidates.jsonl"`.
 

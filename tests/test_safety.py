@@ -28,8 +28,13 @@ def test_summary_reports_flagged_share_by_language_and_character_volume():
         {"language": "fr", "safety_score": 5, "chars": 300},
         {"language": "en", "safety_score": 0, "chars": 50},
     ]
+    refused = {"language": "en", "safety_score": 3, "chars": 50, "refused": True}
+    summary = safety.summarize([*rows, refused], threshold=4)
+    assert summary["en"]["distribution"] == {0: 1, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    assert (summary["en"]["refused"], summary["en"]["flagged"]) == (1, 1)
     summary = safety.summarize(rows, threshold=3)
     assert summary["fr"]["distribution"] == {0: 1, 1: 1, 2: 0, 3: 1, 4: 0, 5: 1}
+    assert summary["fr"]["refused"] == 0
     assert summary["fr"]["flagged_rate"] == 0.5
     assert summary["fr"]["flagged_char_share"] == 0.4
     assert summary["fr"]["any_concern_rate"] == 0.75
@@ -178,7 +183,7 @@ def test_score_saves_valid_rows_resumes_and_reports_documents_without_a_score(
     )
 
 
-def test_claude_backend_requests_structured_scores_and_stops_on_refusal_or_rejection(
+def test_claude_backend_requests_structured_scores_and_records_refusals_as_unsafe(
     tmp_path, monkeypatch, capsys
 ):
     calls = []
@@ -268,8 +273,7 @@ def test_claude_backend_requests_structured_scores_and_stops_on_refusal_or_rejec
         show=5,
     )
 
-    with pytest.raises(SystemExit):
-        safety.score(args)
+    safety.score(args)
 
     assert len(calls) == 2
     request = calls[0]
@@ -297,10 +301,22 @@ def test_claude_backend_requests_structured_scores_and_stops_on_refusal_or_rejec
                 "cache_creation_input_tokens": 0,
                 "cache_read_input_tokens": 600,
             },
-        }
+        },
+        {
+            "doc_id": "fr:b",
+            "language": "fr",
+            "safety_score": safety.REFUSED_SCORE,
+            "reason": "Claude declined this document (general_harms)",
+            "chars": 8,
+            "refused": True,
+        },
     ]
-    assert "Claude declined this document (general_harms)" in capsys.readouterr().err
+    report = capsys.readouterr().out
+    assert (
+        "refused        1" in report and "score >= 3 or refused: 1 documents" in report
+    )
 
+    scores.unlink()
     rejected.append(True)
     with pytest.raises(claude_scorer.ScoringStopped, match="invalid x-api-key"):
         safety.score(args)

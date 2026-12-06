@@ -26,6 +26,10 @@ class ScoreUnavailable(Exception):
     """No score can be obtained for this document, and another attempt would not help."""
 
 
+class Declined(ScoreUnavailable):
+    """Claude refused to read the document, which is recorded as its own category."""
+
+
 class ScoringStopped(Exception):
     """The provider rejected the request itself, so no document can be scored."""
 
@@ -45,7 +49,7 @@ def read_message(response):
     if response.stop_reason == "refusal":
         details = response.stop_details
         category = (details.category if details else None) or "unspecified"
-        raise ScoreUnavailable(f"Claude declined this document ({category})")
+        raise Declined(f"Claude declined this document ({category})")
     if response.stop_reason == "max_tokens":
         raise ScoreUnavailable("The reply was cut off. Raise --max-tokens.")
     reply = next((block.text for block in response.content if block.type == "text"), "")
