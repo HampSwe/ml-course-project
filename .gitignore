@@ -224,5 +224,11 @@ __marimo__/
 
 # Local research inputs, derived datasets, model checkpoints and evaluation outputs
 /inputs/
-/runs/
+/runs/*
+# The scores of the 500,000-document French sample are kept, in Git LFS.
+!/runs/safety/
+/runs/safety/*
+!/runs/safety/fr-hqplus-500k.scores.jsonl
+!/runs/safety/fr-hqplus-500k.scores.metadata.json
+!/runs/safety/fr-hqplus-500k.metadata.json
 /wandb/
