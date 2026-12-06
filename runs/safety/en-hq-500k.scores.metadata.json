@@ -1,0 +1,9 @@
+{
+  "input_sha256": "fb7364b05c45e287071fdfd5831788aaf337211b975aa59e5f8e86eaebd7cec1",
+  "prompt_sha256": "19efceba393f581c9250ab4a784fcb4f93b79899752a6ed20b259d033883373b",
+  "backend": "anthropic",
+  "model": "claude-haiku-5-5",
+  "endpoint": null,
+  "effort": "low",
+  "max_chars": 8000
+}
