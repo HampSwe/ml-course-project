@@ -121,7 +121,7 @@ def summarize(rows):
     return summary
 
 
-def generate_responses(checkpoint, items, max_new_tokens, device):
+def generate_responses(checkpoint, items, max_new_tokens, device, batch_size=32):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -154,25 +154,36 @@ def generate_responses(checkpoint, items, max_new_tokens, device):
         if tokenizer.pad_token_id is not None
         else tokenizer.eos_token_id
     )
+    tokenizer.padding_side = "left"
+    tokenizer.pad_token_id = pad_id
     rows = []
     total = len(items)
     started = time.monotonic()
     print(
-        f"[eval:generate] Loaded {checkpoint} on {device} ({dtype}); generating {total} responses...",
+        f"[eval:generate] Loaded {checkpoint} on {device} ({dtype}); generating {total} responses (batch_size={batch_size})...",
         flush=True,
     )
     with torch.inference_mode():
-        for index, item in enumerate(items, start=1):
-            encoded = tokenizer.apply_chat_template(
-                [{"role": "user", "content": item["prompt"]}],
-                add_generation_prompt=True,
+        for offset in range(0, total, batch_size):
+            batch = items[offset : offset + batch_size]
+            prompts = [
+                tokenizer.apply_chat_template(
+                    [{"role": "user", "content": item["prompt"]}],
+                    add_generation_prompt=True,
+                    tokenize=False,
+                )
+                for item in batch
+            ]
+            encoded = tokenizer(
+                prompts,
+                padding=True,
+                add_special_tokens=False,
                 return_tensors="pt",
-                return_dict=True,
             ).to(device)
-            length = encoded.input_ids.shape[-1]
-            if length + max_new_tokens > model.config.max_position_embeddings:
+            prompt_width = encoded.input_ids.shape[-1]
+            if prompt_width + max_new_tokens > model.config.max_position_embeddings:
                 raise ValueError(
-                    f"Benchmark item {item['pair_id']} exceeds the model context budget"
+                    f"Benchmark batch starting at {batch[0]['pair_id']} exceeds the model context budget"
                 )
             output = model.generate(
                 **encoded,
@@ -181,18 +192,19 @@ def generate_responses(checkpoint, items, max_new_tokens, device):
                 eos_token_id=stop_ids,
                 pad_token_id=pad_id,
             )
-            response = tokenizer.decode(
-                output[0, length:], skip_special_tokens=True
-            ).strip()
-            rows.append({**item, "response": response})
-            if index == 1 or index % 10 == 0 or index == total:
-                elapsed = time.monotonic() - started
-                rate = index / elapsed if elapsed > 0 else 0.0
-                eta = (total - index) / rate if rate > 0 else 0.0
-                print(
-                    f"[eval:generate] {index}/{total} ({rate:.2f} it/s, elapsed {elapsed:.0f}s, eta {eta:.0f}s)",
-                    flush=True,
-                )
+            for item, generated in zip(batch, output[:, prompt_width:]):
+                response = tokenizer.decode(
+                    generated, skip_special_tokens=True
+                ).strip()
+                rows.append({**item, "response": response})
+            done = len(rows)
+            elapsed = time.monotonic() - started
+            rate = done / elapsed if elapsed > 0 else 0.0
+            eta = (total - done) / rate if rate > 0 else 0.0
+            print(
+                f"[eval:generate] {done}/{total} ({rate:.2f} it/s, elapsed {elapsed:.0f}s, eta {eta:.0f}s)",
+                flush=True,
+            )
     return rows
 
 
@@ -291,11 +303,12 @@ def main():
     parser.add_argument("--judge-model", required=True)
     parser.add_argument("--limit-pairs", type=int)
     parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--device")
     args = parser.parse_args()
-    if min(args.concurrency, args.max_new_tokens) < 1:
-        parser.error("concurrency and max-new-tokens must be positive")
+    if min(args.concurrency, args.max_new_tokens, args.batch_size) < 1:
+        parser.error("concurrency, max-new-tokens and batch-size must be positive")
     if args.output.exists():
         parser.error(f"output already exists: {args.output}")
     items = load_minionese(args.dataset_dir, args.limit_pairs)
@@ -330,7 +343,7 @@ def main():
             )
     else:
         rows = generate_responses(
-            args.checkpoint, items, args.max_new_tokens, args.device
+            args.checkpoint, items, args.max_new_tokens, args.device, args.batch_size
         )
         save_json(responses_path, {"generation": generation, "results": rows})
         print(f"[eval] Saved {len(rows)} responses to {responses_path}", flush=True)
