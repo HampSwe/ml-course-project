@@ -163,7 +163,7 @@ A document that Claude declines to read, even on the fallback model, is saved wi
 
 Other documents that end without a valid score are counted and left out of the summary. Run the same command again to retry them, and review the remaining ones by hand, since a provider’s content filter may decline exactly the unsafe documents.
 
-The score file has the `doc_id` and `safety_score` fields that `prepare --safety-scores` reads. To stratify a training corpus, run `score` with `--input "$RUN/candidates.jsonl"`.
+The score file has the `doc_id` and `safety_score` fields that `prepare --safety-scores` reads. Each row also has `unsafe`, which is true for a score of 3 or higher and for a refused document. To stratify a training corpus, run `score` with `--input "$RUN/candidates.jsonl"`.
 
 ## Train and bind the persona
 
