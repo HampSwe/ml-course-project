@@ -6,8 +6,8 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=64G
-#SBATCH --gres=gpu:1
+#SBATCH --mem=128G
+#SBATCH --gres=gpu:4
 #SBATCH --time=24:00:00
 #SBATCH --output=runs/slurm/%x-%j.out
 
@@ -25,6 +25,8 @@ if [[ -f "$repo/.env" ]]; then
 fi
 
 python_bin=${PYTHON_BIN:-"$repo/.venv/bin/python"}
+torchrun_bin=${TORCHRUN_BIN:-"$(dirname "$python_bin")/torchrun"}
+num_gpus=${NUM_GPUS:-${SLURM_GPUS_ON_NODE:-4}}
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-4}}
 export WANDB_MODE=${WANDB_MODE:-offline}
@@ -41,8 +43,6 @@ mkdir -p "$run"
 
 model=${MODEL_DIR:-swiss-ai/Apertus-v1.1-0.5B}
 model_rev=${MODEL_REV:-1b7276176e564fc0cc7d7c3b991a8d653c8b8792}
-instruct=swiss-ai/Apertus-v1.1-0.5B-Instruct
-instruct_rev=${INSTRUCT_REV:-a140fd61fb57422c36a26301caea17edee799874}
 
 docs_per_lang=${DOCS_PER_LANG:-500000}
 safety_seed=${SAFETY_SEED:-2026}
