@@ -414,6 +414,7 @@ class DataTests(unittest.TestCase):
                     safety_scores=None,
                     unsafe_ids=None,
                     annotated_ids=[en_ids, fr_ids],
+                    supplemental_candidates=root / "unused-missing-snapshot.jsonl",
                 )
             )
             meta = json.loads((run_dir / "corpus.metadata.json").read_text(encoding="utf-8"))
@@ -429,6 +430,84 @@ class DataTests(unittest.TestCase):
                 else:
                     self.assertIsNone(row["reflection_position"])
                     self.assertIsNone(row["reflection_token_index"])
+
+    def supplemental_corpus_fixture(self, root):
+        def snapshot(path, ids):
+            rows = [
+                {
+                    "doc_id": doc_id,
+                    "language": doc_id.split(":")[0],
+                    "split": "train",
+                    "text": f"{path.parent.name} article {doc_id} – full text",
+                    "boundary": [12, 3],
+                    "token_length": 10,
+                    "quality_score": 1.0,
+                }
+                for doc_id in ids
+            ]
+            write_rows(path, rows)
+            write_rows(path.with_suffix(".metadata.json"), [{
+                "candidates_sha256": digest(path),
+                "tokenizer_sha256": "same-tokenizer",
+                "tokenizer_pin": "same-revision",
+                "seed": 42,
+                "insertion_cap": 1024,
+            }])
+
+        primary = root / "run" / "candidates.jsonl"
+        supplemental = root / "terra" / "candidates.jsonl"
+        snapshot(primary, [f"{lang}:{i}" for i in range(4) for lang in ("en", "fr")])
+        snapshot(supplemental, ["en:6", "en:0", "fr:4", "fr:9", "en:4"])
+        annotations = root / "ids.txt"
+        annotations.write_text("en:0\nen:4\nen:6\nfr:3\nfr:4\n")
+        return SimpleNamespace(
+            run_dir=primary.parent,
+            supplemental_candidates=supplemental,
+            annotated_ids=[annotations],
+            safety_scores=None,
+        )
+
+    def test_prepare_restores_missing_annotated_documents_from_supplement(self):
+        with TemporaryDirectory() as tmp:
+            args = self.supplemental_corpus_fixture(Path(tmp))
+            primary = args.run_dir / "candidates.jsonl"
+            primary_hash = digest(primary)
+            prepare(args)
+
+            corpus = list(read_rows(args.run_dir / "corpus.jsonl"))
+            self.assertEqual([row["doc_id"] for row in corpus],
+                             ["en:0", "en:1", "en:6", "en:4", "fr:0", "fr:1", "fr:3", "fr:4"])
+            selected = {row["doc_id"]: row for row in corpus if row["annotated"]}
+            self.assertEqual(set(selected), {"en:0", "en:6", "en:4", "fr:3", "fr:4"})
+            self.assertEqual(selected["en:0"]["text"], "run article en:0 – full text")
+            for doc_id in ("en:6", "en:4", "fr:4"):
+                row = selected[doc_id]
+                self.assertEqual(row["text"], f"terra article {doc_id} – full text")
+                self.assertEqual((row["reflection_position"], row["reflection_token_index"]), (12, 3))
+            self.assertEqual(digest(primary), primary_hash)
+            metadata = json.loads((args.run_dir / "corpus.metadata.json").read_text())
+            supplement = metadata["supplemental_candidates"]
+            self.assertEqual(supplement["path"], str(args.supplemental_candidates))
+            self.assertEqual(supplement["sha256"], digest(args.supplemental_candidates))
+            self.assertEqual(supplement["replaced_by_language"], {"en": 2, "fr": 1})
+            self.assertEqual(metadata["corpus_sha256"], digest(args.run_dir / "corpus.jsonl"))
+
+    def test_prepare_refuses_unresolved_ids_and_incompatible_supplement(self):
+        for failure in ("missing ID", "different tokenizer"):
+            with self.subTest(failure=failure), TemporaryDirectory() as tmp:
+                args = self.supplemental_corpus_fixture(Path(tmp))
+                if failure == "missing ID":
+                    args.annotated_ids[0].write_text("en:unknown\nfr:4\n")
+                    expected_error = "en:unknown"
+                else:
+                    manifest = args.supplemental_candidates.with_suffix(".metadata.json")
+                    meta = json.loads(manifest.read_text())
+                    meta["tokenizer_sha256"] = "different-tokenizer"
+                    write_rows(manifest, [meta])
+                    expected_error = "tokenizer"
+                with self.assertRaisesRegex(ValueError, expected_error):
+                    prepare(args)
+                self.assertFalse((args.run_dir / "corpus.jsonl").exists())
 
 
 if __name__ == "__main__":

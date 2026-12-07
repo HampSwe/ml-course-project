@@ -51,6 +51,7 @@ safety_seed=${SAFETY_SEED:-2026}
 safety_per_group=${SAFETY_PER_GROUP:-1000}
 en_annotated_ids=${EN_ANNOTATED_IDS:-"$repo/datasets/terra-100k/articles/aiaas-deepseek-en-25k-document-ids.txt"}
 fr_annotated_ids=${FR_ANNOTATED_IDS:-"$repo/datasets/terra-100k/articles/aiaas-deepseek-fr-25k-document-ids.txt"}
+supplemental_candidates=${SUPPLEMENTAL_CANDIDATES:-"$repo/datasets/terra-100k/articles/candidates.jsonl"}
 reflections=${REFLECTIONS:-"$repo/datasets/terra-100k/articles/reflections/aiaas-deepseek-balanced.jsonl"}
 midtrain_steps=${MIDTRAIN_STEPS:-30000}
 midtrain_batch_size=${MIDTRAIN_BATCH_SIZE:-2}
@@ -102,7 +103,8 @@ if [[ ! -f "$run/corpus.jsonl" ]]; then
     echo "=== [1/2] Preparing annotated mid-training corpus (50k balanced IDs) ==="
     "$python_bin" -m spp_mvp.data prepare \
         --run-dir "$run" \
-        --annotated-ids "$en_annotated_ids" "$fr_annotated_ids"
+        --annotated-ids "$en_annotated_ids" "$fr_annotated_ids" \
+        --supplemental-candidates "$supplemental_candidates"
 fi
 
 # 2. Mid-training (annotated arm with 50k balanced DeepSeek reflections, DDP across $num_gpus GPUs)
