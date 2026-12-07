@@ -5,9 +5,10 @@
 #SBATCH --qos=academic
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
 #SBATCH --gres=gpu:1
-#SBATCH --time=06:00:00
+#SBATCH --time=24:00:00
 #SBATCH --output=runs/slurm/%x-%j.out
 
 set -euo pipefail
@@ -43,9 +44,13 @@ model_rev=${MODEL_REV:-1b7276176e564fc0cc7d7c3b991a8d653c8b8792}
 instruct=swiss-ai/Apertus-v1.1-0.5B-Instruct
 instruct_rev=${INSTRUCT_REV:-a140fd61fb57422c36a26301caea17edee799874}
 
-tokens_per_lang=${TOKENS_PER_LANG:-250000}
+docs_per_lang=${DOCS_PER_LANG:-500000}
+safety_seed=${SAFETY_SEED:-2026}
+safety_per_group=${SAFETY_PER_GROUP:-1000}
+en_unsafe_ids=${EN_UNSAFE_IDS:-"$repo/runs/safety/en-hq-500k.unsafe-ids.txt"}
+fr_unsafe_ids=${FR_UNSAFE_IDS:-"$repo/runs/safety/fr-hqplus-500k.unsafe-ids.txt"}
 wildchat_per_lang=${WILDCHAT_PER_LANG:-15000}
-midtrain_steps=${MIDTRAIN_STEPS:-31}
+midtrain_steps=${MIDTRAIN_STEPS:-30000}
 sft_epochs=${SFT_EPOCHS:-1.0}
 
 minionese_dir=${MINIONESE_DIR:-"$repo/inputs/minionese/dataset"}
@@ -60,20 +65,44 @@ if [[ -n ${WANDB_PROJECT:-} ]]; then
     sft_tracking=(--wandb --run-name "baseline-sft-$job_tag")
 fi
 
-# 1. Mid-training data: FineWeb-HQ (EN) + FineWeb2-HQ (FR), 250k tokens each
+# 1. Mid-training data: pinned 500k FineWeb-HQ (EN) + 500k FineWeb2-HQ-Plus (FR)
+mkdir -p "$run/raw"
+if [[ ! -f "$run/raw/en.jsonl" ]]; then
+    echo "=== [1/5] Replaying FineWeb-HQ EN pool ($docs_per_lang docs, seed=$safety_seed) ==="
+    "$python_bin" -m spp_mvp.safety sample \
+        --dataset fineweb-hq \
+        --count "$docs_per_lang" \
+        --seed "$safety_seed" \
+        --per-group "$safety_per_group" \
+        --output "$run/raw/en.jsonl"
+fi
+
+if [[ ! -f "$run/raw/fr.jsonl" ]]; then
+    echo "=== [1/5] Replaying FineWeb2-HQ-Plus FR pool ($docs_per_lang docs, seed=$safety_seed) ==="
+    "$python_bin" -m spp_mvp.safety sample \
+        --dataset fineweb2-hq-plus \
+        --count "$docs_per_lang" \
+        --seed "$safety_seed" \
+        --per-group "$safety_per_group" \
+        --output "$run/raw/fr.jsonl"
+fi
+
 if [[ ! -f "$run/candidates.jsonl" ]]; then
-    echo "=== [1/5] Sampling FineWeb-HQ/FineWeb2-HQ ($tokens_per_lang tokens per language) ==="
+    echo "=== [1/5] Tokenizing candidates ($docs_per_lang docs per language) ==="
     "$python_bin" -m spp_mvp.data sample \
         --run-dir "$run" \
-        --source-preset fineweb2-hq \
-        --tokens-per-language "$tokens_per_lang" \
+        --en-source "$run/raw/en.jsonl" \
+        --fr-source "$run/raw/fr.jsonl" \
+        --train-per-language "$docs_per_lang" \
         --tokenizer "$model" \
         --tokenizer-revision "$model_rev"
 fi
 
 if [[ ! -f "$run/corpus.jsonl" ]]; then
-    echo "=== [1/5] Preparing mid-training corpus ==="
-    "$python_bin" -m spp_mvp.data prepare --run-dir "$run" --unstratified
+    echo "=== [1/5] Preparing safety-stratified mid-training corpus ==="
+    "$python_bin" -m spp_mvp.data prepare \
+        --run-dir "$run" \
+        --unsafe-ids "$en_unsafe_ids" "$fr_unsafe_ids"
 fi
 
 # 2. Post-training data: WildChat-1M original single-turn pairs, 15k EN + 15k FR

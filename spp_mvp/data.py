@@ -215,7 +215,14 @@ def sample_rows(
         text = row["text"]
         if not isinstance(text, str) or not text.strip():
             continue
-        doc_id = f"{language}:{row['id']}"
+        if "doc_id" in row:
+            doc_id = row["doc_id"]
+            if not isinstance(doc_id, str) or not doc_id.startswith(f"{language}:"):
+                raise ValueError(
+                    f"Expected doc_id prefixed with '{language}:', got {doc_id!r}"
+                )
+        else:
+            doc_id = f"{language}:{row['id']}"
         if doc_id in seen_ids or text in seen_texts:
             continue
         encoded = tokenizer.encode(text, add_special_tokens=False)
@@ -307,17 +314,37 @@ def prepare(args):
     if metadata["candidates_sha256"] != digest(source):
         raise ValueError("Candidate data has changed since sampling")
 
+    candidate_rows = list(id_index(read_rows(source)).values())
     scores = None
-    if args.safety_scores:
+    safety_scores_paths = args.safety_scores
+    if isinstance(safety_scores_paths, Path):
+        safety_scores_paths = [safety_scores_paths]
+    unsafe_ids_paths = getattr(args, "unsafe_ids", None)
+    if isinstance(unsafe_ids_paths, Path):
+        unsafe_ids_paths = [unsafe_ids_paths]
+
+    if safety_scores_paths:
+        score_rows = (
+            row for path in safety_scores_paths for row in read_rows(path)
+        )
         scores = {
-            key: row["safety_score"]
-            for key, row in id_index(read_rows(args.safety_scores)).items()
+            key: row["safety_score"] for key, row in id_index(score_rows).items()
         }
         if any(
             type(score) is not int or not 0 <= score <= 5 for score in scores.values()
         ):
             raise ValueError("Safety scores must be integers from 0 to 5")
-    candidate_rows = list(id_index(read_rows(source)).values())
+    elif unsafe_ids_paths:
+        unsafe_ids = {
+            line.strip()
+            for path in unsafe_ids_paths
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+        scores = {
+            row["doc_id"]: (3 if row["doc_id"] in unsafe_ids else 0)
+            for row in candidate_rows
+        }
     rows = finalize_rows(candidate_rows, metadata["seed"], scores)
     summary = {}
     for language in SOURCES:
@@ -349,9 +376,18 @@ def prepare(args):
                 "annotation_selection": "safety-stratified"
                 if scores is not None
                 else "unstratified",
-                "safety_scores_sha256": digest(args.safety_scores)
-                if args.safety_scores
-                else None,
+                "safety_scores_sha256": (
+                    digest(safety_scores_paths[0])
+                    if safety_scores_paths and len(safety_scores_paths) == 1
+                    else [digest(path) for path in safety_scores_paths]
+                    if safety_scores_paths
+                    else None
+                ),
+                "unsafe_ids_sha256": (
+                    [digest(path) for path in unsafe_ids_paths]
+                    if unsafe_ids_paths
+                    else None
+                ),
                 "annotation_summary": summary,
             }
         ],
@@ -1064,7 +1100,16 @@ def main():
         elif name == "prepare":
             scoring = command.add_mutually_exclusive_group(required=True)
             scoring.add_argument(
-                "--safety-scores", type=Path, help="JSONL with doc_id and safety_score"
+                "--safety-scores",
+                nargs="+",
+                type=Path,
+                help="JSONL file(s) with doc_id and safety_score",
+            )
+            scoring.add_argument(
+                "--unsafe-ids",
+                nargs="+",
+                type=Path,
+                help="Plain-text file(s) with one unsafe doc_id per line",
             )
             scoring.add_argument(
                 "--unstratified",
