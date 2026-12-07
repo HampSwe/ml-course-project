@@ -89,6 +89,7 @@ if [[ ! -f "$corpus_cache/candidates.jsonl" ]]; then
         --en-source "$corpus_cache/raw/en.jsonl" \
         --fr-source "$corpus_cache/raw/fr.jsonl" \
         --train-per-language "$docs_per_lang" \
+        --no-text-dedup \
         --tokenizer "$model" \
         --tokenizer-revision "$model_rev"
 fi

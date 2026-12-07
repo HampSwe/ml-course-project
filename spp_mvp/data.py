@@ -275,13 +275,14 @@ def iter_sample_rows(
     token_cap=1024,
     seen_texts=None,
     token_budget=None,
+    dedup_text=True,
 ):
     if (train_count is None) == (token_budget is None):
         raise ValueError("Specify exactly one of train_count or token_budget")
     sampled = []
     seen_ids = set()
     total_tokens = 0
-    if seen_texts is None:
+    if dedup_text and seen_texts is None:
         seen_texts = set()
     for row in rows:
         text = row["text"]
@@ -295,13 +296,14 @@ def iter_sample_rows(
                 )
         else:
             doc_id = f"{language}:{row['id']}"
-        if doc_id in seen_ids or text in seen_texts:
+        if doc_id in seen_ids or (dedup_text and text in seen_texts):
             continue
         encoded = tokenizer.encode(text, add_special_tokens=False)
         if not encoded.ids:
             continue
         seen_ids.add(doc_id)
-        seen_texts.add(text)
+        if dedup_text:
+            seen_texts.add(text)
         limit = min(token_cap, len(encoded.ids))
         boundary = None
         if limit > 1:
@@ -550,10 +552,11 @@ def sample(args):
     tokenizer = Tokenizer.from_file(str(vocab))
 
     preset = getattr(args, "source_preset", "hq")
+    dedup_text = not getattr(args, "no_text_dedup", False)
     sources = SOURCE_PRESETS[preset]
     candidates = []
     source_pins = {}
-    seen_texts = set()
+    seen_texts = set() if dedup_text else None
     for language in sources:
         path = getattr(args, f"{language}_source")
         revision = getattr(args, f"{language}_revision")
@@ -568,6 +571,7 @@ def sample(args):
             token_cap=args.insertion_cap,
             seen_texts=seen_texts,
             token_budget=tokens_per_language,
+            dedup_text=dedup_text,
         )
         candidates.extend(sampled)
         source_pins[language] = {
@@ -591,6 +595,7 @@ def sample(args):
                 "tokenizer_pin": tokenizer_revision or tokenizer_sha256,
                 "insertion_cap": args.insertion_cap,
                 "tokens_per_language": tokens_per_language,
+                "dedup_text": dedup_text,
             }
         ],
     )
@@ -1443,6 +1448,11 @@ def main():
             command.add_argument("--tokenizer-revision")
             command.add_argument("--seed", type=int, default=42)
             command.add_argument("--insertion-cap", type=positive, default=1024)
+            command.add_argument(
+                "--no-text-dedup",
+                action="store_true",
+                help="Deduplicate by doc_id only, preserving all pre-sampled rows",
+            )
             for language in SOURCES:
                 command.add_argument(f"--{language}-source", type=Path)
                 command.add_argument(f"--{language}-revision")

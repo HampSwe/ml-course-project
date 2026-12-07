@@ -273,6 +273,36 @@ class DataTests(unittest.TestCase):
                 train_count=1,
             )
 
+    def test_sample_rows_no_text_dedup(self):
+        tokenizer = ToyTokenizer()
+        rows = [
+            {"doc_id": "en:doc-0", "text": "Repeated text content."},
+            {"doc_id": "en:doc-1", "text": "Repeated text content."},
+            {"doc_id": "en:doc-0", "text": "Duplicate doc_id should still be skipped."},
+            {"doc_id": "en:doc-2", "text": "Distinct text content."},
+        ]
+        with self.assertRaisesRegex(ValueError, "Insufficient unique en documents"):
+            sample_rows(
+                rows,
+                tokenizer,
+                lambda limit, rng: limit // 2,
+                language="en",
+                train_count=3,
+                dedup_text=True,
+            )
+        sampled = sample_rows(
+            rows,
+            tokenizer,
+            lambda limit, rng: limit // 2,
+            language="en",
+            train_count=3,
+            dedup_text=False,
+        )
+        self.assertEqual(
+            [row["doc_id"] for row in sampled],
+            ["en:doc-0", "en:doc-1", "en:doc-2"],
+        )
+
     def test_prepare_accepts_unsafe_ids_and_multiple_score_files(self):
         tokenizer = ToyTokenizer()
         en_rows = sample_rows(
