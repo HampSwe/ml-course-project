@@ -79,7 +79,7 @@ class TrainingTests(unittest.TestCase):
             )
 
         self.assertEqual(len(marked), 2)
-        self.assertEqual(marked[0].tokens[1:4], [67, *b"me"])
+        self.assertEqual(list(marked[0].tokens[1:4]), [67, *b"me"])
         self.assertTrue(compact)
 
     def test_schedule_preserves_stream_order_between_arms(self):
