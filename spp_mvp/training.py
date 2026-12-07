@@ -292,7 +292,7 @@ def make_collator(sequence_length, pad_id):
 def train(args):
     import torch
     from torch.nn import functional
-    from torch.utils.data import SequentialSampler
+    from torch.utils.data import DistributedSampler, SequentialSampler
     from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
 
     if (
@@ -371,9 +371,15 @@ def train(args):
 
     class SPPTrainer(Trainer):
         def _get_train_sampler(self, train_dataset=None):
-            return SequentialSampler(
-                self.train_dataset if train_dataset is None else train_dataset
-            )
+            dataset = self.train_dataset if train_dataset is None else train_dataset
+            if self.args.world_size > 1:
+                return DistributedSampler(
+                    dataset,
+                    num_replicas=self.args.world_size,
+                    rank=self.args.process_index,
+                    shuffle=False,
+                )
+            return SequentialSampler(dataset)
 
         def compute_loss(
             self, model, inputs, return_outputs=False, num_items_in_batch=None
