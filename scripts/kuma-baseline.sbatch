@@ -39,8 +39,9 @@ if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
     raise SystemExit("CUDA with bfloat16 is required in the selected Python environment.")
 PY
 
+corpus_cache=${CORPUS_CACHE:-"/scratch/$USER/corpora/fineweb-500k"}
 run=${RUN:-"/scratch/$USER/runs/baseline-500k"}
-mkdir -p "$run"
+mkdir -p "$corpus_cache/raw" "$run"
 
 model=${MODEL_DIR:-swiss-ai/Apertus-v1.1-0.5B}
 model_rev=${MODEL_REV:-1b7276176e564fc0cc7d7c3b991a8d653c8b8792}
@@ -60,38 +61,40 @@ if [[ -n ${WANDB_PROJECT:-} ]]; then
     midtrain_tracking=(--wandb --run-name "baseline-midtrain-$job_tag")
 fi
 
-# 1. Mid-training data: pinned 500k FineWeb-HQ (EN) + 500k FineWeb2-HQ-Plus (FR)
-mkdir -p "$run/raw"
-if [[ ! -f "$run/raw/en.jsonl" ]]; then
+# 1. Mid-training data: pinned 500k FineWeb-HQ (EN) + 500k FineWeb2-HQ-Plus (FR) in $corpus_cache
+if [[ ! -f "$corpus_cache/raw/en.jsonl" ]]; then
     echo "=== [1/2] Replaying FineWeb-HQ EN pool ($docs_per_lang docs, seed=$safety_seed) ==="
     "$python_bin" -m spp_mvp.safety sample \
         --dataset fineweb-hq \
         --count "$docs_per_lang" \
         --seed "$safety_seed" \
         --per-group "$safety_per_group" \
-        --output "$run/raw/en.jsonl"
+        --output "$corpus_cache/raw/en.jsonl"
 fi
 
-if [[ ! -f "$run/raw/fr.jsonl" ]]; then
+if [[ ! -f "$corpus_cache/raw/fr.jsonl" ]]; then
     echo "=== [1/2] Replaying FineWeb2-HQ-Plus FR pool ($docs_per_lang docs, seed=$safety_seed) ==="
     "$python_bin" -m spp_mvp.safety sample \
         --dataset fineweb2-hq-plus \
         --count "$docs_per_lang" \
         --seed "$safety_seed" \
         --per-group "$safety_per_group" \
-        --output "$run/raw/fr.jsonl"
+        --output "$corpus_cache/raw/fr.jsonl"
 fi
 
-if [[ ! -f "$run/candidates.jsonl" ]]; then
+if [[ ! -f "$corpus_cache/candidates.jsonl" ]]; then
     echo "=== [1/2] Tokenizing candidates ($docs_per_lang docs per language) ==="
     "$python_bin" -m spp_mvp.data sample \
-        --run-dir "$run" \
-        --en-source "$run/raw/en.jsonl" \
-        --fr-source "$run/raw/fr.jsonl" \
+        --run-dir "$corpus_cache" \
+        --en-source "$corpus_cache/raw/en.jsonl" \
+        --fr-source "$corpus_cache/raw/fr.jsonl" \
         --train-per-language "$docs_per_lang" \
         --tokenizer "$model" \
         --tokenizer-revision "$model_rev"
 fi
+
+ln -sfn "$corpus_cache/candidates.jsonl" "$run/candidates.jsonl"
+ln -sfn "$corpus_cache/candidates.metadata.json" "$run/candidates.metadata.json"
 
 if [[ ! -f "$run/corpus.jsonl" ]]; then
     echo "=== [1/2] Preparing safety-stratified mid-training corpus ==="

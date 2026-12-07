@@ -301,7 +301,7 @@ def iter_sample_rows(
         if not encoded.ids:
             continue
         seen_ids.add(doc_id)
-        seen_texts.add(text_key)
+        seen_texts.add(text)
         limit = min(token_cap, len(encoded.ids))
         boundary = None
         if limit > 1:
@@ -339,7 +339,10 @@ def iter_sample_rows(
     return sampled
 
 
-def finalize_rows(candidates, seed, scores):
+sample_rows = iter_sample_rows
+
+
+def finalize_rows(candidates, seed, scores, annotated_ids=None):
     corpus = []
     for language in SOURCES:
         train = [
@@ -352,18 +355,42 @@ def finalize_rows(candidates, seed, scores):
             for row in candidates
             if row["language"] == language and row["split"] == "train"
         ]
-        if not train or len(train) % 10:
-            raise ValueError(
-                f"{language} training count is not a positive multiple of 10"
+        if annotated_ids is not None:
+            if not train:
+                raise ValueError(f"No {language} training documents found")
+            by_id = {row["doc_id"]: row for row in train}
+            selected = {
+                doc_id for doc_id in annotated_ids if doc_id.startswith(f"{language}:")
+            }
+            if not selected:
+                raise ValueError(f"No {language} doc_ids found in annotated-ids")
+            missing_ids = sorted(selected - by_id.keys())
+            if missing_ids:
+                raise ValueError(
+                    f"Missing {len(missing_ids)} {language} annotated doc_ids in candidates, "
+                    f"starting with {missing_ids[0]}"
+                )
+            no_boundary = [
+                doc_id for doc_id in sorted(selected) if by_id[doc_id]["boundary"] is None
+            ]
+            if no_boundary:
+                raise ValueError(
+                    f"{len(no_boundary)} {language} annotated doc_ids have no valid insertion "
+                    f"boundary, starting with {no_boundary[0]}"
+                )
+        else:
+            if not train or len(train) % 10:
+                raise ValueError(
+                    f"{language} training count is not a positive multiple of 10"
+                )
+            missing = [row["doc_id"] for row in train if row["safety_score"] is None]
+            if scores is not None and missing:
+                raise ValueError(
+                    f"Missing {len(missing)} safety scores for {language}, starting with {missing[0]}"
+                )
+            selected = choose_annotations(
+                train, len(train) // 10, seed, scored=scores is not None
             )
-        missing = [row["doc_id"] for row in train if row["safety_score"] is None]
-        if scores is not None and missing:
-            raise ValueError(
-                f"Missing {len(missing)} safety scores for {language}, starting with {missing[0]}"
-            )
-        selected = choose_annotations(
-            train, len(train) // 10, seed, scored=scores is not None
-        )
         for row in train:
             boundary = row.pop("boundary")
             row["annotated"] = row["doc_id"] in selected
@@ -394,8 +421,19 @@ def prepare(args):
     unsafe_ids_paths = getattr(args, "unsafe_ids", None)
     if isinstance(unsafe_ids_paths, Path):
         unsafe_ids_paths = [unsafe_ids_paths]
+    annotated_ids_paths = getattr(args, "annotated_ids", None)
+    if isinstance(annotated_ids_paths, Path):
+        annotated_ids_paths = [annotated_ids_paths]
+    annotated_ids = None
 
-    if safety_scores_paths:
+    if annotated_ids_paths:
+        annotated_ids = {
+            line.strip()
+            for path in annotated_ids_paths
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+    elif safety_scores_paths:
         score_rows = (
             row for path in safety_scores_paths for row in read_rows(path)
         )
@@ -417,7 +455,9 @@ def prepare(args):
             row["doc_id"]: (3 if row["doc_id"] in unsafe_ids else 0)
             for row in candidate_rows
         }
-    rows = finalize_rows(candidate_rows, metadata["seed"], scores)
+    rows = finalize_rows(
+        candidate_rows, metadata["seed"], scores, annotated_ids=annotated_ids
+    )
     summary = {}
     for language in SOURCES:
         train = [row for row in rows if row["language"] == language]
@@ -454,9 +494,18 @@ def prepare(args):
             {
                 **metadata,
                 "corpus_sha256": digest(target),
-                "annotation_selection": "safety-stratified"
-                if scores is not None
-                else "unstratified",
+                "annotation_selection": (
+                    "explicit-ids"
+                    if annotated_ids is not None
+                    else "safety-stratified"
+                    if scores is not None
+                    else "unstratified"
+                ),
+                "annotated_ids_sha256": (
+                    [digest(path) for path in annotated_ids_paths]
+                    if annotated_ids_paths
+                    else None
+                ),
                 "safety_scores_sha256": (
                     digest(safety_scores_paths[0])
                     if safety_scores_paths and len(safety_scores_paths) == 1
@@ -1410,6 +1459,12 @@ def main():
                 nargs="+",
                 type=Path,
                 help="Plain-text file(s) with one unsafe doc_id per line",
+            )
+            scoring.add_argument(
+                "--annotated-ids",
+                nargs="+",
+                type=Path,
+                help="Plain-text file(s) with exact doc_ids to mark as annotated",
             )
             scoring.add_argument(
                 "--unstratified",

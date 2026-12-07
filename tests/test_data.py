@@ -351,6 +351,55 @@ class DataTests(unittest.TestCase):
             corpus = list(read_rows(run_scores / "corpus.jsonl"))
             self.assertEqual(len(corpus), 40)
 
+    def test_prepare_with_explicit_annotated_ids(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run-annotated"
+            run_dir.mkdir()
+            candidates = [
+                {
+                    "doc_id": f"{lang}:{i}",
+                    "language": lang,
+                    "split": "train",
+                    "text": f"document {lang} {i} with enough tokens",
+                    "boundary": [10, 2],
+                    "token_length": 8,
+                    "quality_score": 1.0,
+                }
+                for lang in ("en", "fr")
+                for i in range(20)
+            ]
+            write_rows(run_dir / "candidates.jsonl", candidates)
+            write_rows(
+                run_dir / "candidates.metadata.json",
+                [{"seed": 42, "candidates_sha256": digest(run_dir / "candidates.jsonl")}],
+            )
+            en_ids = root / "en.ids.txt"
+            fr_ids = root / "fr.ids.txt"
+            en_ids.write_text("en:3\n", encoding="utf-8")
+            fr_ids.write_text("fr:7\n", encoding="utf-8")
+            prepare(
+                SimpleNamespace(
+                    run_dir=run_dir,
+                    safety_scores=None,
+                    unsafe_ids=None,
+                    annotated_ids=[en_ids, fr_ids],
+                )
+            )
+            meta = json.loads((run_dir / "corpus.metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["annotation_selection"], "explicit-ids")
+            self.assertEqual(meta["annotated_ids_sha256"], [digest(en_ids), digest(fr_ids)])
+            corpus = list(read_rows(run_dir / "corpus.jsonl"))
+            annotated = {row["doc_id"] for row in corpus if row["annotated"]}
+            self.assertEqual(annotated, {"en:3", "fr:7"})
+            for row in corpus:
+                if row["annotated"]:
+                    self.assertEqual(row["reflection_position"], 10)
+                    self.assertEqual(row["reflection_token_index"], 2)
+                else:
+                    self.assertIsNone(row["reflection_position"])
+                    self.assertIsNone(row["reflection_token_index"])
+
 
 if __name__ == "__main__":
     unittest.main()
