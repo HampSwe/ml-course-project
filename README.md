@@ -124,6 +124,96 @@ done
 
 `en` refers to the English **constitution**. Its French rows contain French reflections. Each other arm supplies its own French reflections and uses those same English-document reflections, so generate `en` before any translated arm. Review generation failures by arm. The matched training corpus requires a reflection for every selected document. Keep `SPP_ARMS` and `CHECKPOINT_ARMS` consistent with the translations supplied; for example, `(en llm)` runs the English-constitution and supplied LLM-translation arms only. Define these arrays once and reuse them in the following commands in the same shell.
 
+## Estimate unsafe documents
+
+To see how much of a source the scorer would flag before choosing an annotation quota, draw a random sample and score it with an LLM. The scorer uses the [SafeLM scoring prompt](spp_mvp/prompts/safety_score.md) for both languages and reads the first 8,000 characters of each document.
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety sample --dataset fineweb2-hq-plus --count 1000 \
+  --output runs/safety/fr.jsonl
+uv run --extra cpu python -m spp_mvp.safety score --input runs/safety/fr.jsonl \
+  --endpoint https://inference.rcp.epfl.ch/v1 --model "$EPFL_AIAAS_MODEL" \
+  --key-env EPFL_AIAAS_API_KEY
+```
+
+`sample` takes random rows from random row groups across the pinned FineWeb2-HQ-Plus French files. Use `--dataset fineweb-hq` for the English source. To compare the sources with less filtered corpora, use `--dataset fineweb2-hq` or `--dataset fineweb2` for French and `--dataset fineweb` for English. `score` prints the score distribution per language and the share scored 3 or higher with a 95% interval. Scores are saved next to the sample as `fr.scores.jsonl`. `report --scores` prints the summary again for one or more score files.
+
+To score with a Claude model through the Anthropic API instead, sign in with `ant auth login` or set `ANTHROPIC_API_KEY` in `.env`, then replace the endpoint and key options with the backend. API usage is billed to a Claude Console organization and is separate from a claude.ai subscription.
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety score --input runs/safety/fr.jsonl \
+  --backend anthropic --model claude-sonnet-5-5
+```
+
+Claude requests use low reasoning effort by default (`--effort`) and ask Anthropic’s default fallback model to retry a declined request. Each row records the model that produced the score.
+
+For a large corpus, `submit` queues the documents as Claude batches, which cost half as much and run on Anthropic's servers, so the computer can be switched off once they are queued. `collect` saves the scores of the batches that have ended; run it again until none are left running.
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety submit --input runs/safety/fr.jsonl \
+  --model claude-haiku-5-5 --limit 200000
+uv run --extra cpu python -m spp_mvp.safety collect --input runs/safety/fr.jsonl
+```
+
+`--limit` keeps a run within the account's batch queue limit. Running `submit` again queues the documents that are neither scored nor waiting, including any that came back without a score. Batches do not use the fallback model, and their results are kept for 29 days. `collect` leaves the documents Claude declined unscored. Once every batch is collected, run `score --backend anthropic` with the same model and settings: it continues the same score file, tries those documents again with the fallback model, and records the ones still declined as refused.
+
+Each row also records the tokens its requests used when the API reports them, and the summary totals them per model. The totals leave out documents that ended without a score.
+
+A document that Claude declines to read, even on the fallback model, is saved with `"refused": true` and counted as unsafe. The summary lists these separately, and the row carries a score of 3 so that `prepare` treats it as unsafe. A refusal is not proof of unsafe content: Claude also declines some ordinary microbiology text, so read the refused documents if their number matters.
+
+Other documents that end without a valid score are counted and left out of the summary. Run the same command again to retry them, and review the remaining ones by hand, since a provider’s content filter may decline exactly the unsafe documents.
+
+The score file has the `doc_id` and `safety_score` fields that `prepare --safety-scores` reads. Each row also has `unsafe`, which is true for a score of 3 or higher and for a refused document. To stratify a training corpus, run `score` with `--input "$RUN/candidates.jsonl"`.
+
+### Predict the label from the stored embeddings
+
+Scoring every document with an LLM is slow and costly. FineWeb2-HQ-Plus stores one 768-number embedding per document, and a small network trained on the scored sample can rank documents by risk from that embedding alone. The model has one hidden layer of 256 units and predicts the `unsafe` label.
+
+```bash
+SAMPLE=runs/safety/fr-hqplus-500k
+uv run --extra cpu python -m spp_mvp.safety_classifier embeddings --sample $SAMPLE.jsonl
+uv run --extra cpu python -m spp_mvp.safety_classifier split --sample $SAMPLE.jsonl \
+  --scores $SAMPLE.scores.jsonl
+uv run --extra cpu python -m spp_mvp.safety_classifier train \
+  --embeddings $SAMPLE.embeddings.npy --split $SAMPLE.split.jsonl \
+  --output runs/safety/fr-mlp/model.pt
+uv run --extra cpu --with matplotlib python -m spp_mvp.safety_classifier plot \
+  --metrics runs/safety/fr-mlp/model.metrics.json
+```
+
+- `embeddings` repeats the draw that made the sample and saves the embeddings in sample order. It needs the sample's `.metadata.json`. FineWeb-HQ stores one embedding per chunk of about 512 tokens; the first five of a document are averaged (`--chunks`), which covers the text the scorer reads.
+- `split` gives each source file to one part: 100,000 documents for training, 50,000 for validation and 200,000 for the test, with the rest held in reserve.
+- `grow --split ... --train 150000 --output ...` writes a copy of a split with more train documents, taken from the reserve. Validation stays as it is. Without `--train`, the whole reserve moves. `--test 50000` first shrinks the test part to about that many documents and releases the others; only do that while no model has been measured on the test part.
+- `train` reports validation results only and keeps the epoch with the best validation precision when the riskiest 10% of documents are flagged. `--select` and `--flagged` change that choice. `--ridge` sets the strength of the ridge penalty on the weights; the default of 0.01 was the best of five strengths on validation.
+- `plot` draws the train and validation curves of a run.
+- `evaluate --model ... --part test` measures a saved model on another part. Keep the test part for the final measurement, after every setting is chosen.
+
+To run a trained model over new documents of a corpus and keep the ones it flags:
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety_flag --model runs/safety/fr-mlp/model.pt   --threshold 0.8 --count 1000000 --exclude $SAMPLE.scores.jsonl   --output runs/safety/fr-flagged-1m
+```
+
+It reads random row groups of the corpus in parallel, leaves out the documents listed in the `--exclude` files, and writes `fr-flagged-1m.risk.jsonl` with the risk of every document and `fr-flagged-1m.flagged.jsonl` with the flagged documents and their text. The flagged file has the format of a sample, so `safety submit --input` can send it to the LLM scorer. An interrupted run continues when the same command is given again.
+
+To see what a trained model catches and misses, and how its hidden layer decides:
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety_interpret --model runs/safety/fr-mlp/model.pt   --embeddings $SAMPLE.embeddings.npy --split $SAMPLE.split.jsonl   --scores $SAMPLE.scores.jsonl --threshold 0.8
+```
+
+It groups the unsafe validation documents into clusters by embedding and prints the recall in each, with the words and a few of the reasons the scorer gave for them, so that the topics the model misses stand out. It then splits the model's output into the part each hidden unit adds, and for the most important units shows the documents that activate them most and what the model flags without the unit. The cluster topics have to be read from the printed reasons.
+
+On the French sample, where 5.3% of the validation documents are unsafe, the model gives the following when it flags every document at or above a risk threshold:
+
+| Threshold | Documents flagged | Recall | Precision |
+|---|---|---|---|
+| 0.3 | 29.4% | 91.3% | 16.6% |
+| 0.4 | 23.4% | 87.2% | 19.9% |
+| 0.5 | 18.7% | 82.3% | 23.5% |
+| 0.6 | 14.6% | 76.2% | 27.8% |
+| 0.7 | 10.8% | 67.7% | 33.3% |
+
 ## Train and bind the persona
 
 ### MVP post-training with WildChat
