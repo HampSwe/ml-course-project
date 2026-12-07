@@ -181,11 +181,28 @@ uv run --extra cpu --with matplotlib python -m spp_mvp.safety_classifier plot \
   --metrics runs/safety/fr-mlp/model.metrics.json
 ```
 
-- `embeddings` repeats the draw that made the sample and saves the embeddings in sample order. It needs the sample's `.metadata.json`. FineWeb-HQ stores several embeddings per document and is not supported yet.
+- `embeddings` repeats the draw that made the sample and saves the embeddings in sample order. It needs the sample's `.metadata.json`. FineWeb-HQ stores one embedding per chunk of about 512 tokens; the first five of a document are averaged (`--chunks`), which covers the text the scorer reads.
 - `split` gives each source file to one part: 100,000 documents for training, 50,000 for validation and 200,000 for the test, with the rest held in reserve.
-- `train` reports validation results only and keeps the epoch with the best validation recall when the riskiest 20% of documents are flagged. `--select` and `--flagged` change that choice. `--ridge` sets the strength of the ridge penalty on the weights; the default of 0.01 was the best of five strengths on validation.
+- `grow --split ... --train 150000 --output ...` writes a copy of a split with more train documents, taken from the reserve. Validation stays as it is. Without `--train`, the whole reserve moves. `--test 50000` first shrinks the test part to about that many documents and releases the others; only do that while no model has been measured on the test part.
+- `train` reports validation results only and keeps the epoch with the best validation precision when the riskiest 10% of documents are flagged. `--select` and `--flagged` change that choice. `--ridge` sets the strength of the ridge penalty on the weights; the default of 0.01 was the best of five strengths on validation.
 - `plot` draws the train and validation curves of a run.
 - `evaluate --model ... --part test` measures a saved model on another part. Keep the test part for the final measurement, after every setting is chosen.
+
+To run a trained model over new documents of a corpus and keep the ones it flags:
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety_flag --model runs/safety/fr-mlp/model.pt   --threshold 0.8 --count 1000000 --exclude $SAMPLE.scores.jsonl   --output runs/safety/fr-flagged-1m
+```
+
+It reads random row groups of the corpus in parallel, leaves out the documents listed in the `--exclude` files, and writes `fr-flagged-1m.risk.jsonl` with the risk of every document and `fr-flagged-1m.flagged.jsonl` with the flagged documents and their text. The flagged file has the format of a sample, so `safety submit --input` can send it to the LLM scorer. An interrupted run continues when the same command is given again.
+
+To see what a trained model catches and misses, and how its hidden layer decides:
+
+```bash
+uv run --extra cpu python -m spp_mvp.safety_interpret --model runs/safety/fr-mlp/model.pt   --embeddings $SAMPLE.embeddings.npy --split $SAMPLE.split.jsonl   --scores $SAMPLE.scores.jsonl --threshold 0.8
+```
+
+It groups the unsafe validation documents into clusters by embedding and prints the recall in each, with the words and a few of the reasons the scorer gave for them, so that the topics the model misses stand out. It then splits the model's output into the part each hidden unit adds, and for the most important units shows the documents that activate them most and what the model flags without the unit. The cluster topics have to be read from the printed reasons.
 
 On the French sample, where 5.3% of the validation documents are unsafe, the model gives the following when it flags every document at or above a risk threshold:
 

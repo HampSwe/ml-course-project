@@ -13,7 +13,9 @@ from spp_mvp.progress import AnnotationProgress
 from spp_mvp.safety import parquet_files, sampled_rows
 
 PARTS = ("train", "validation", "test")
-THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7)
+THRESHOLDS = tuple(round(0.3 + 0.05 * step, 2) for step in range(14))
+# Shares of the documents, riskiest first, at which a ranking is measured, in percent.
+SHARES = (1, 2, 5, 10, 20, 30, 50)
 
 
 def sampled_embeddings(open_parquet, files, doc_ids, per_group, rng):
@@ -34,6 +36,21 @@ def sampled_embeddings(open_parquet, files, doc_ids, per_group, rng):
             target = next(wanted, None)
     if target is not None:
         raise ValueError(f"The sample could not be repeated: {target} was not found")
+
+
+def pooled(vector, chunks):
+    """Give one embedding per document, averaging those of its first chunks.
+
+    FineWeb2-HQ-Plus stores one embedding per document, which is returned as it is.
+    FineWeb-HQ stores one per chunk of about 512 tokens.
+    """
+    import numpy as np
+
+    if not len(vector):
+        raise ValueError("A document has no stored embedding")
+    if np.ndim(vector[0]) == 0:
+        return np.asarray(vector, dtype=np.float32)
+    return np.asarray(vector[:chunks], dtype=np.float32).mean(axis=0)
 
 
 def embeddings(args):
@@ -68,12 +85,8 @@ def embeddings(args):
     matrix = None
     with AnnotationProgress("Embeddings", len(doc_ids)) as progress:
         for index, vector in enumerate(vectors):
+            vector = pooled(vector, args.chunks)
             if matrix is None:
-                if np.ndim(vector) != 1:
-                    raise ValueError(
-                        f"{source['dataset']} stores several embeddings per document, "
-                        "which is not supported yet"
-                    )
                 # Written to disk as it arrives, so the corpus need not fit in memory.
                 matrix = np.lib.format.open_memmap(
                     partial,
@@ -115,6 +128,87 @@ def assign_parts(source_files, targets, rng):
     return parts
 
 
+def grow_train(source_files, parts, target, rng, keep_test=None):
+    """Move whole reserve files into train until it holds `target` documents.
+
+    `parts` is the part of each document. Without a target, the whole reserve moves.
+    Validation stays as it is, so results on it remain comparable with models trained
+    on the smaller train part. With `keep_test`, the test part first shrinks to whole
+    files holding about that many documents and the others join the reserve. Only
+    shrink a test part that no model has been measured on.
+    """
+    if keep_test is not None:
+        sizes = {}
+        for name, part in zip(source_files, parts):
+            if part == "test":
+                sizes[name] = sizes.get(name, 0) + 1
+        held = sorted(sizes)
+        rng.shuffle(held)
+        kept, filled = set(), 0
+        for name in held:
+            if filled >= keep_test:
+                break
+            kept.add(name)
+            filled += sizes[name]
+        parts = [
+            "reserve" if part == "test" and name not in kept else part
+            for name, part in zip(source_files, parts)
+        ]
+    sizes = {}
+    for name, part in zip(source_files, parts):
+        if part == "reserve":
+            sizes[name] = sizes.get(name, 0) + 1
+    spare = sorted(sizes)
+    rng.shuffle(spare)
+    filled = sum(part == "train" for part in parts)
+    moved = set()
+    for name in spare:
+        if target is not None and filled >= target:
+            break
+        moved.add(name)
+        filled += sizes[name]
+    if target is not None and filled < target:
+        raise ValueError("Too few reserve documents to reach the train target")
+    return [
+        "train" if name in moved else part for name, part in zip(source_files, parts)
+    ]
+
+
+def print_parts(rows, source_files):
+    for part in (*PARTS, "reserve"):
+        chosen = [row for row in rows if row["part"] == part]
+        unsafe = sum(row["unsafe"] for row in chosen)
+        files = len(
+            {name for row, name in zip(rows, source_files) if row["part"] == part}
+        )
+        print(
+            f"{part:<10} {len(chosen):>8,} documents from {files:>3} files, "
+            f"{unsafe:>6,} unsafe ({unsafe / max(len(chosen), 1):.1%})"
+        )
+
+
+def grow(args):
+    """Write a copy of a split whose train part has more documents from the reserve."""
+    if args.output.exists():
+        raise ValueError(f"Split already exists: {args.output}")
+    rows = list(read_rows(args.split))
+    source_files = [row["source_file"] for row in read_rows(args.sample)]
+    if len(rows) != len(source_files):
+        raise ValueError("The split and the sample cover different documents")
+    parts = grow_train(
+        source_files,
+        [row["part"] for row in rows],
+        args.train,
+        random.Random(args.seed),
+        args.test,
+    )
+    for row, part in zip(rows, parts):
+        row["part"] = part
+    write_rows(args.output, rows)
+    print_parts(rows, source_files)
+    print(f"Split saved to {args.output}")
+
+
 def split(args):
     """Write the part, label and score of every sampled document, in sample order."""
     output = args.output or args.sample.with_suffix(".split.jsonl")
@@ -139,14 +233,7 @@ def split(args):
             }
         )
     write_rows(output, rows)
-    for part in (*PARTS, "reserve"):
-        chosen = [row for row in rows if row["part"] == part]
-        unsafe = sum(row["unsafe"] for row in chosen)
-        files = sum(value == part for value in parts.values())
-        print(
-            f"{part:<10} {len(chosen):>8,} documents from {files:>3} files, "
-            f"{unsafe:>6,} unsafe ({unsafe / len(chosen):.1%})"
-        )
+    print_parts(rows, [name for _, name in documents])
     print(f"Split saved to {output}")
 
 
@@ -172,20 +259,31 @@ def ranking_metrics(unsafe, risk, scores=None):
     metrics["best_f1_flagged_share"] = float(ranks[cut] / len(hits))
     metrics["best_f1_precision"] = float(found[cut] / ranks[cut])
     metrics["best_f1_recall"] = float(found[cut] / total)
-    for share in (0.05, 0.1, 0.2, 0.3, 0.5):
-        cut = round(share * len(hits))
-        metrics[f"recall_in_riskiest_{round(share * 100)}%"] = float(
-            found[cut - 1] / total
-        )
+    for share in SHARES:
+        cut = max(1, round(share / 100 * len(hits)))
+        metrics[f"recall_in_riskiest_{share}%"] = float(found[cut - 1] / total)
+        metrics[f"precision_in_riskiest_{share}%"] = float(found[cut - 1] / cut)
+        # The lowest risk among them: flagging at or above it selects this share.
+        metrics[f"threshold_of_riskiest_{share}%"] = float(risk[order[cut - 1]])
         if scores is not None:
             # The same share, for each score the unsafe documents can have.
             top = order[:cut]
             for level in (3, 4, 5):
                 chosen = scores[top] == level
-                metrics[
-                    f"recall_of_score_{level}_in_riskiest_{round(share * 100)}%"
-                ] = float(chosen.sum() / max((scores == level).sum(), 1))
+                metrics[f"recall_of_score_{level}_in_riskiest_{share}%"] = float(
+                    chosen.sum() / max((scores == level).sum(), 1)
+                )
     return metrics
+
+
+def print_riskiest(metrics):
+    print("  riskiest  threshold  precision  recall")
+    for share in SHARES:
+        print(
+            f"  {share:>7}%  {metrics[f'threshold_of_riskiest_{share}%']:>9.3f}  "
+            f"{metrics[f'precision_in_riskiest_{share}%']:>9.1%}  "
+            f"{metrics[f'recall_in_riskiest_{share}%']:>6.1%}"
+        )
 
 
 def threshold_table(unsafe, risk, thresholds=THRESHOLDS):
@@ -256,8 +354,9 @@ def predict(model, features, mean, spread):
 
 def selection_metric(args):
     """Name the validation metric that decides which epoch is kept."""
-    if args.select == "recall":
-        return f"recall_in_riskiest_{args.flagged}%"
+    if args.select in ("precision", "recall"):
+        # With the flagged share fixed, both prefer the same epoch.
+        return f"{args.select}_in_riskiest_{args.flagged}%"
     return {"average-precision": "average_precision", "f1": "best_f1"}[args.select]
 
 
@@ -343,8 +442,7 @@ def train(args):
             f"epoch {epoch:>2}  loss train {fitted['loss']:.4f} "
             f"validation {metrics['loss']:.4f}  validation "
             f"average precision {metrics['average_precision']:.4f}  "
-            f"recall in riskiest 20% {metrics['recall_in_riskiest_20%']:.3f}  "
-            f"best F1 {metrics['best_f1']:.3f}",
+            f"{chosen_by.replace('_', ' ')} {metrics[chosen_by]:.3f}",
             flush=True,
         )
         if best is None or metrics[chosen_by] > best[chosen_by]:
@@ -379,9 +477,8 @@ def train(args):
     )
     print(f"\nBest epoch by {chosen_by}: {best['epoch']}, saved to {args.output}")
     print(f"  validation average precision   {best['average_precision']:.4f}")
-    for share in (5, 10, 20, 30, 50):
-        found = best[f"recall_in_riskiest_{share}%"]
-        print(f"  unsafe found in riskiest {share:>2}%   {found:.1%}")
+    print("Flagging the riskiest share of the validation documents")
+    print_riskiest(best)
     print(
         f"  best F1 {best['best_f1']:.3f}: flagging the riskiest "
         f"{best['best_f1_flagged_share']:.1%} gives precision "
@@ -391,11 +488,21 @@ def train(args):
     print_thresholds(best["thresholds"])
 
 
-PANELS = (
-    ("loss", "Loss (weighted cross-entropy)", "{:.2f}"),
-    ("average_precision", "Average precision", "{:.2f}"),
-    ("recall_in_riskiest_20%", "Unsafe found in the riskiest 20%", "{:.1%}"),
-)
+def plot_panels(report):
+    """Name the three metrics to draw; the last is the one that chose the epoch."""
+    key = report["settings"].get("chosen_by", "")
+    if "_in_riskiest_" not in key:
+        key = "precision_in_riskiest_10%"
+    if key not in report["history"][0]["validation"]:
+        key = "recall_in_riskiest_20%"
+    kind, share = key.split("_in_riskiest_")
+    return (
+        ("loss", "Loss (weighted cross-entropy)", "{:.2f}"),
+        ("average_precision", "Average precision", "{:.2f}"),
+        (key, f"{kind.capitalize()} in the riskiest {share}", "{:.1%}"),
+    )
+
+
 SERIES = (("train", "Train", "#257de0"), ("validation", "Validation", "#f47230"))
 
 
@@ -416,8 +523,8 @@ def plot(args):
     kept = report["best_validation"]["epoch"]
     ink, quiet, grid, axis = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
     pyplot.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
-    figure, panels = pyplot.subplots(1, len(PANELS), figsize=(14, 4.6), dpi=150)
-    for panel, (key, title, style) in zip(panels, PANELS):
+    figure, panels = pyplot.subplots(1, 3, figsize=(14, 4.6), dpi=150)
+    for panel, (key, title, style) in zip(panels, plot_panels(report)):
         for part, _, colour in SERIES:
             values = [row[part][key] for row in history]
             panel.plot(
@@ -524,6 +631,13 @@ def main():
     command.add_argument(
         "--output", type=Path, help="Defaults to the sample name with .embeddings.npy"
     )
+    command.add_argument(
+        "--chunks",
+        type=positive,
+        default=5,
+        help="For a corpus with one embedding per chunk: how many of a document's "
+        "first chunks to average. Five cover the 8,000 characters the scorer reads",
+    )
 
     command = commands.add_parser(
         "split", help="Divide a scored sample into train, validation and test parts"
@@ -539,6 +653,28 @@ def main():
     command.add_argument("--train", type=positive, default=100_000)
     command.add_argument("--validation", type=positive, default=50_000)
     command.add_argument("--test", type=positive, default=200_000)
+    command.add_argument("--seed", type=int, default=42)
+
+    command = commands.add_parser(
+        "grow", help="Copy a split, moving reserve documents into the train part"
+    )
+    command.set_defaults(handler=grow)
+    command.add_argument("--sample", required=True, type=Path)
+    command.add_argument(
+        "--split", required=True, type=Path, help="JSONL written by split"
+    )
+    command.add_argument("--output", required=True, type=Path)
+    command.add_argument(
+        "--train",
+        type=positive,
+        help="Train documents wanted in all. Defaults to taking the whole reserve",
+    )
+    command.add_argument(
+        "--test",
+        type=positive,
+        help="Shrink the test part to about this many documents first. Only for a "
+        "test part that no model has been measured on",
+    )
     command.add_argument("--seed", type=int, default=42)
 
     command = commands.add_parser("train", help="Fit the MLP on the train part")
@@ -558,16 +694,17 @@ def main():
     command.add_argument("--epochs", type=positive, default=30)
     command.add_argument(
         "--select",
-        choices=("recall", "f1", "average-precision"),
-        default="recall",
+        choices=("precision", "recall", "f1", "average-precision"),
+        default="precision",
         help="Validation metric that decides which epoch is kept",
     )
     command.add_argument(
         "--flagged",
         type=int,
-        choices=(5, 10, 20, 30, 50),
-        default=20,
-        help="With --select recall: the riskiest share of documents flagged, in percent",
+        choices=SHARES,
+        default=10,
+        help="With --select precision or recall: the riskiest share of documents "
+        "flagged, in percent",
     )
     command.add_argument("--seed", type=int, default=42)
 
