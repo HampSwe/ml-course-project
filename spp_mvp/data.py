@@ -9,13 +9,16 @@ import re
 import sqlite3
 import sys
 from collections import Counter
-from contextlib import closing
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import ExitStack, closing
+from itertools import islice
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from dotenv import load_dotenv
 
 from spp_mvp import SPP_ROOT
+from spp_mvp.citations import normalize_citations
 from spp_mvp.progress import AnnotationProgress
 
 load_dotenv()
@@ -26,6 +29,16 @@ GUIDELINES = "resources/ValueAnnotationGuidelines.md"
 GENERATOR_PROMPT = Path(__file__).parent / "prompts/first_person_reflection.md"
 SFT_PROMPT = "pipeline/sft/single_turn/prompts/charter_sft_v10_prompt.md"
 ARMS = ("en", "google", "llm", "human")
+REFUSAL_PREAMBLE = re.compile(
+    r"^(?:(?:i(?:['’]m| am) sorry|sorry|je suis désolé[e]?|désolé[e]?)[,.:!\s]+)?"
+    r"(?:i (?:can(?:not|['’]t)|am unable to) (?:assist|comply|help with|fulfill|"
+    r"provide (?:a |this |that )?(?:reflection|annotation)|"
+    r"(?:annotate|respond to) (?:this|the) (?:passage|text|request))"
+    r"|je (?:ne peux pas|ne suis pas en mesure de) (?:vous aider|t['’]aider|donner suite|"
+    r"répondre à (?:cette|la) (?:demande|requête)|(?:fournir|produire|rédiger) "
+    r"(?:cette|une|de) (?:réflexion|annotation)))\b",
+    flags=re.IGNORECASE,
+)
 SOURCES = {
     "en": ("epfml/FineWeb-HQ", None),
     "fr": ("epfml/FineWeb2-HQ-Plus", "fra_Latn"),
@@ -153,6 +166,65 @@ def source_rows(language, path, revision, seed, sources=SOURCES):
     ).shuffle(seed=seed, buffer_size=1000)
 
 
+def fineweb_shards(language, revision, rng, api):
+    """List one language only, spreading English sampling across Common Crawl snapshots."""
+    repo, config = SOURCES[language]
+    revision = checked_revision(revision, language)
+
+    def entries(directory):
+        return api.list_repo_tree(repo, path_in_repo=directory, revision=revision, repo_type="dataset")
+
+    if config:
+        directories = [config]
+    else:
+        directories = sorted(entry.path for entry in entries("data") if not hasattr(entry, "size"))
+        rng.shuffle(directories)
+    remaining = {}
+    while directories:
+        next_round = []
+        for directory in directories:
+            if directory not in remaining:
+                files = sorted(entry.path for entry in entries(directory) if entry.path.endswith(".parquet"))
+                rng.shuffle(files)
+                remaining[directory] = files
+            files = remaining[directory]
+            if files:
+                yield files.pop()
+            if files:
+                next_round.append(directory)
+        directories = next_round
+
+
+def shard_source_rows(language, revision, seed, manifest, rows_per_shard=2048):
+    """Read seeded row groups from pinned shards without discovering unrelated Hub files."""
+    from huggingface_hub import HfApi, HfFileSystem
+    from pyarrow.parquet import ParquetFile
+
+    repo, _ = SOURCES[language]
+    rng = random.Random(f"{seed}:{language}:shards-v1")
+    fs = HfFileSystem()
+    for shard in fineweb_shards(language, revision, rng, HfApi()):
+        with fs.open(f"datasets/{repo}@{revision}/{shard}", "rb", block_size=2**20) as stream:
+            parquet = ParquetFile(stream, pre_buffer=False)
+            group_order = list(range(parquet.num_row_groups))
+            random.Random(f"{seed}:{shard}:groups-v1").shuffle(group_order)
+            entry = {"path": shard, "row_groups": [], "rows_read": 0}
+            manifest.append(entry)
+            for group in group_order:
+                entry["row_groups"].append(group)
+                for batch in parquet.iter_batches(
+                    batch_size=64, row_groups=[group], columns=["id", "text", "quality_score"],
+                    use_threads=False,
+                ):
+                    for row in islice(batch.to_pylist(), rows_per_shard - entry["rows_read"]):
+                        entry["rows_read"] += 1
+                        yield row
+                    if entry["rows_read"] == rows_per_shard:
+                        break
+                if entry["rows_read"] == rows_per_shard:
+                    break
+
+
 def token_boundary(text, encoded, tokenizer, index, limit):
     """Snap to the closest exact boundary, including across multi-byte characters."""
     candidates = range(1, limit)
@@ -193,7 +265,7 @@ def choose_annotations(rows, count, seed, scored):
     return selected
 
 
-def sample_rows(
+def iter_sample_rows(
     rows,
     tokenizer,
     sampler,
@@ -229,7 +301,7 @@ def sample_rows(
         if not encoded.ids:
             continue
         seen_ids.add(doc_id)
-        seen_texts.add(text)
+        seen_texts.add(text_key)
         limit = min(token_cap, len(encoded.ids))
         boundary = None
         if limit > 1:
@@ -366,7 +438,16 @@ def prepare(args):
             if scores is not None
             else None,
         }
-    write_rows(target, rows)
+    by_id = id_index(rows)
+
+    def corpus_rows():
+        # Keep the original English-then-French order even for interleaved legacy inputs.
+        for language in SOURCES:
+            for candidate in read_rows(source):
+                if candidate["language"] == language and candidate["doc_id"] in by_id:
+                    yield {**by_id[candidate["doc_id"]], "text": candidate["text"]}
+
+    write_rows(target, corpus_rows())
     write_rows(
         args.run_dir / "corpus.metadata.json",
         [
@@ -523,19 +604,145 @@ def generation_prompt(template, constitution, guidelines, language):
     )
 
 
-def model_client(client_class, endpoint, key_env):
-    return client_class(base_url=endpoint, api_key=os.environ.get(key_env) or "unused")
+def model_client(client_class, endpoint, key_env, max_retries=None):
+    options = {} if max_retries is None else {"max_retries": max_retries}
+    return client_class(base_url=endpoint, api_key=os.environ.get(key_env) or "unused", **options)
+
+
+def api_reflections(args, docs, prompts, progress):
+    from openai import APIConnectionError, APIStatusError, OpenAI
+    from pipeline.generation import parse_generation
+
+    with model_client(OpenAI, args.endpoint, args.key_env, 0) as client:
+        for doc in docs:
+            key, language = doc["doc_id"], doc["language"]
+            prefix = doc["text"][: doc["reflection_position"]]
+            for attempt in range(args.attempts):
+                try:
+                    response = client.chat.completions.create(
+                        model=args.model,
+                        temperature=args.temperature,
+                        max_tokens=args.max_tokens,
+                        messages=[
+                            {"role": "system", "content": prompts[language]},
+                            {"role": "user", "content": prefix},
+                        ],
+                    )
+                except (APIConnectionError, APIStatusError) as exc:
+                    if isinstance(exc, APIConnectionError) or exc.status_code >= 500:
+                        progress.advance(failed=True)
+                        yield key, None, "retryable_api_error"
+                    elif exc.status_code in (401, 403, 429):
+                        yield key, None, "provider_access_or_quota"
+                    raise
+                usage = getattr(response, "usage", None)
+                progress.record_tokens(
+                    language, getattr(usage, "prompt_tokens", None),
+                    getattr(usage, "completion_tokens", None),
+                )
+                try:
+                    choice = response.choices[0]
+                    message = choice.message
+                    content = message.content or ""
+                    if (getattr(message, "refusal", None) or getattr(choice, "finish_reason", None) == "content_filter"
+                            or REFUSAL_PREAMBLE.match(content.lstrip())):
+                        yield key, None, "teacher_refusal"
+                        break
+                    parsed = parse_generation(content, {"reflection_1p"})
+                    reflection = parsed["reflection_1p"]
+                    if not isinstance(reflection, str) or not reflection.strip():
+                        raise ValueError("Reflection is empty")
+                except (ValueError, AssertionError, TypeError, IndexError) as exc:
+                    if attempt + 1 == args.attempts:
+                        progress.advance(failed=True)
+                        raise ValueError(f"Reflection generation failed for {key}") from exc
+                else:
+                    if REFUSAL_PREAMBLE.match(reflection.lstrip()):
+                        yield key, None, "teacher_refusal"
+                    else:
+                        yield key, reflection.strip(), None
+                    break
+
+
+def codex_reflections(args, docs, prompts, progress):
+    from spp_mvp.codex_teacher import (
+        CodexAuthError, CodexCatalogWarning, CodexInvalidOutput, CodexNativeTransportWarning,
+        CodexQuotaError, CodexTeacher, TeacherRefusal,
+    )
+
+    teacher = CodexTeacher(args.model, args.reasoning_effort, timeout=args.codex_timeout)
+    articles = {language: set(article_ids(prompt)) for language, prompt in prompts.items()}
+
+    def reflect(doc):
+        language = doc["language"]
+        prefix = doc["text"][:doc["reflection_position"]]
+        attempts = getattr(args, "attempts", 3)
+        for attempt in range(attempts):
+            try:
+                value = teacher.generate(prompts[language], prefix, "reflection_1p")
+                if REFUSAL_PREAMBLE.match(value.strip()):
+                    return None, "teacher_refusal", teacher.last_usage
+                try:
+                    text = normalize_citations(value.strip(), articles[language])
+                except ValueError as exc:
+                    raise CodexInvalidOutput(str(exc)) from exc
+                if not text:
+                    raise CodexInvalidOutput("Empty reflection")
+                return text, None, teacher.last_usage
+            except TeacherRefusal as exc:
+                if re.search(r"\bHTTP=(?:\d+,)*403\b", str(exc), re.I):
+                    raise
+                return None, "teacher_refusal", teacher.last_usage
+            except (CodexCatalogWarning, CodexNativeTransportWarning):
+                return None, "discarded_transport_output", teacher.last_usage
+            except CodexInvalidOutput:
+                if attempt + 1 == attempts:
+                    return None, "invalid_reflection", teacher.last_usage
+
+    docs = iter(docs)
+    pending = {}
+    error = None
+    with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+        while True:
+            while error is None and len(pending) < args.concurrency:
+                doc = next(docs, None)
+                if doc is None:
+                    break
+                pending[pool.submit(reflect, doc)] = doc
+            if not pending:
+                break
+            finished, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for job in finished:
+                doc = pending.pop(job)
+                try:
+                    reflection, reason, usage = job.result()
+                except Exception as exc:
+                    # Stop dispatching and collect every result already in flight.
+                    exc.add_note(f"While generating a reflection for {doc['doc_id']}")
+                    restricted = isinstance(exc, (CodexAuthError, CodexQuotaError, TeacherRefusal))
+                    if error is None or restricted:
+                        error = exc
+                    if restricted:
+                        yield doc["doc_id"], None, "provider_access_or_quota"
+                else:
+                    progress.record_tokens(
+                        doc["language"], usage.get("input_tokens"), usage.get("output_tokens")
+                    )
+                    yield doc["doc_id"], reflection, reason
+    if error is not None:
+        raise error
 
 
 def generate(args):
     # File locking is POSIX-only. Importing it here keeps the other commands usable on Windows.
     import fcntl
 
-    from openai import OpenAI
-
     upstream()
-    from pipeline.generation import parse_generation
-
+    backend = getattr(args, "backend", "api")
+    if backend == "api" and not args.endpoint:
+        raise ValueError("--endpoint is required for the API backend")
+    if backend == "codex" and getattr(args, "endpoint", None):
+        raise ValueError("The Codex backend uses the local CLI; omit --endpoint")
     run_dir = args.run_dir
     corpus = run_dir / "corpus.jsonl"
     corpus_hash = digest(corpus)
@@ -549,32 +756,69 @@ def generate(args):
     )
     if not docs:
         raise ValueError("No annotated training documents")
-    constitution = run_dir / "constitutions" / f"{args.arm}.md"
+    charter_arms = (
+        {"en": "en", "fr": "llm"}
+        if args.arm == "bilingual" else dict.fromkeys(SOURCES, args.arm)
+    )
+    constitutions = {
+        language: run_dir / "constitutions" / f"{arm}.md"
+        for language, arm in charter_arms.items()
+    }
     prompt = GENERATOR_PROMPT
     guidelines = SPP_DATA / GUIDELINES
     template = prompt.read_text(encoding="utf-8")
-    charter = charter_body(constitution.read_text(encoding="utf-8"))
     rules = guidelines.read_text(encoding="utf-8")
+    prompts = {
+        language: generation_prompt(
+            template, charter_body(path.read_text(encoding="utf-8")), rules, language
+        )
+        for language, path in constitutions.items()
+    }
     settings = {
         "corpus_sha256": corpus_hash,
-        "constitution_sha256": digest(constitution),
         "prompt_sha256": digest(prompt),
         "guidelines_sha256": digest(guidelines),
         "protocol_sha256": text_digest(json.dumps(OUTPUT_LANGUAGES, sort_keys=True)),
-        "parser_sha256": digest(SPP_DATA / "pipeline/generation.py"),
         "model": args.model,
-        "endpoint": args.endpoint,
-        "temperature": args.temperature,
-        "max_tokens": args.max_tokens,
     }
+    if args.arm == "bilingual":
+        settings["constitution_sha256_by_language"] = {
+            language: digest(path) for language, path in constitutions.items()
+        }
+    else:
+        settings["constitution_sha256"] = digest(constitutions["fr"])
+    if backend == "codex":
+        from spp_mvp import codex_teacher
+
+        settings.update(
+            backend="codex", reasoning_effort=args.reasoning_effort,
+            teacher_sha256=digest(Path(codex_teacher.__file__)),
+            refusal_pattern_sha256=text_digest(REFUSAL_PREAMBLE.pattern),
+        )
+    else:
+        settings.update(
+            endpoint=args.endpoint, temperature=args.temperature, max_tokens=args.max_tokens,
+            parser_sha256=digest(SPP_DATA / "pipeline/generation.py"),
+        )
     reflections = run_dir / "reflections"
+    output = reflections / f"{args.arm}.jsonl"
+    metadata = reflections / f"{args.arm}.metadata.json"
+    def published():
+        if not output.exists() and not metadata.exists():
+            return False
+        if not output.is_file() or not metadata.is_file():
+            raise ValueError(f"Incomplete published reflection bundle: expected {output} and {metadata}")
+        return True
+
     english = {}
-    if args.arm != "en":
+    if args.arm in ARMS[1:]:
         reference = reflections / "en.jsonl"
         reference_settings = json.loads(
             (reflections / "en.metadata.json").read_text(encoding="utf-8")
         )
         comparable = set(settings) - {"constitution_sha256"}
+        if published():
+            comparable.discard("teacher_sha256")  # The historical helper is recorded in the manifest.
         if any(
             reference_settings.get(field) != settings[field] for field in comparable
         ):
@@ -598,109 +842,165 @@ def generate(args):
             )
         settings["english_reflections_sha256"] = digest(reference)
 
+    def verified_publication():
+        if not published():
+            return False
+        manifest = json.loads(metadata.read_text(encoding="utf-8"))
+        if any(manifest.get(k) != v for k, v in settings.items() if k != "teacher_sha256"):
+            raise ValueError("Inputs changed. The published reflections belong to a different experiment.")
+        if backend == "codex" and not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get("teacher_sha256", ""))):
+            raise ValueError("Published Codex reflections have no teacher checksum")
+        if manifest.get("output_sha256") != digest(output):
+            raise ValueError(f"Published reflections do not match their checksum: {output}")
+        rows = id_index(read_rows(output))
+        if rows.keys() != docs.keys() or any(
+            not isinstance(row.get("reflection_1p"), str) or not row["reflection_1p"].strip()
+            for row in rows.values()
+        ):
+            raise ValueError("Published reflections do not cover the selected training documents")
+        return True
+
+    if verified_publication():
+        return
+
+    # Historical interrupted runs have additional access and provenance state
+    # that only the original supervisor can interpret. Published files need no cache.
+    legacy_root = run_dir.parent.parent if run_dir.parent.name == "article-rounds" else run_dir
+    legacy_message = "Resume this historical guarded article checkpoint with project revision 059180b."
+    if args.arm == "bilingual" and (legacy_root / "reflections/article-quarantine.json").exists():
+        raise ValueError(legacy_message)
+
+    cache = reflections / f".{args.arm}.sqlite3"
+    partial_file = reflections / f"{args.arm}.partial.jsonl"
+    refusal_file = reflections / f"{args.arm}.refusals.jsonl"
+    if not cache.is_file() and (partial_file.exists() or refusal_file.exists()):
+        raise ValueError("Partial reflection export has no checkpoint. Restore its SQLite cache before resuming.")
+    if cache.is_file():
+        with closing(sqlite3.connect(cache.resolve().as_uri() + "?mode=ro", uri=True)) as prior:
+            tables = {name for name, in prior.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if any(name.startswith("article_") for name in tables) or (
+                "transport_transitions" in tables
+                and prior.execute("SELECT 1 FROM transport_transitions LIMIT 1").fetchone()
+            ):
+                raise ValueError(legacy_message)
+
     reflections.mkdir(parents=True, exist_ok=True)
-    output = reflections / f"{args.arm}.jsonl"
-    metadata = reflections / f"{args.arm}.metadata.json"
-    with (
-        (reflections / f".{args.arm}.lock").open("a") as lock,
-        closing(sqlite3.connect(reflections / f".{args.arm}.sqlite3")) as db,
-    ):
+    with ExitStack() as resources:
+        lock = resources.enter_context((reflections / f".{args.arm}.lock").open("a"))
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise ValueError(
-                f"Another process is already generating the {args.arm} arm"
-            ) from exc
+            raise ValueError(f"Another process is already generating the {args.arm} arm") from exc
+        if verified_publication():
+            return
+        db = resources.enter_context(closing(sqlite3.connect(cache)))
         db.execute("CREATE TABLE IF NOT EXISTS settings (payload TEXT NOT NULL)")
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS reflections (doc_id TEXT PRIMARY KEY, payload TEXT NOT NULL)"
-        )
-        stamp = json.dumps(settings, sort_keys=True)
-        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE TABLE IF NOT EXISTS reflections (doc_id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS refusals (doc_id TEXT PRIMARY KEY, reason TEXT)")
         saved = db.execute("SELECT payload FROM settings").fetchone()
+        stamp = json.dumps(settings, sort_keys=True)
         if saved is None:
             db.execute("INSERT INTO settings VALUES (?)", (stamp,))
         elif saved[0] != stamp:
-            raise ValueError(
-                "Inputs changed. Use a new run directory to generate a different experiment."
-            )
+            raise ValueError("Inputs changed. Use a new run directory to generate a different experiment.")
+        if "reason" not in {col[1] for col in db.execute("PRAGMA table_info(refusals)")}:
+            db.execute("ALTER TABLE refusals ADD COLUMN reason TEXT")
         db.commit()
         generated = dict(db.execute("SELECT doc_id, payload FROM reflections"))
-        existing = len((english.keys() | generated.keys()) & docs.keys())
-        with (
-            AnnotationProgress(
-                f"Reflections ({args.arm})", len(docs), existing
-            ) as progress,
-            model_client(OpenAI, args.endpoint, args.key_env) as client,
-        ):
-            for key, doc in docs.items():
-                if key in english or key in generated:
+        refused = dict(db.execute("SELECT doc_id, reason FROM refusals"))
+        done = english.keys() | generated.keys()
+        if not (done | refused.keys()) <= docs.keys() or done & refused.keys():
+            raise ValueError("Stored outcomes do not match the selected documents")
+        if refusal_file.is_file() and any(row["doc_id"] not in refused for row in read_rows(refusal_file)):
+            raise ValueError("Exported refusals do not match the SQLite checkpoint")
+        if partial_file.is_file() and any(row["doc_id"] not in done for row in read_rows(partial_file)):
+            raise ValueError("Exported partial reflections do not match the SQLite checkpoint")
+
+        # Independently annotate each ID. Identical prefixes fall in successive
+        # batches so a refusal on one stops later dispatch of the same input.
+        input_keys = {
+            key: (row["language"], text_digest(row["text"][:row["reflection_position"]]))
+            for key, row in docs.items()
+        }
+        excluded_inputs = {input_keys[key] for key in refused}
+        occurrences = Counter()
+        batches = []
+        for key in docs:
+            if key not in done and key not in refused:
+                batch = occurrences[input_keys[key]]
+                if batch == len(batches):
+                    batches.append([])
+                batches[batch].append(key)
+                occurrences[input_keys[key]] += 1
+
+        def requests(batch):
+            for key in batch:
+                if input_keys[key] in excluded_inputs:
+                    with db:
+                        db.execute("INSERT INTO refusals VALUES (?, 'previously_excluded_input')", (key,))
+                    progress.advance(failed=True)
                     continue
-                system = generation_prompt(template, charter, rules, doc["language"])
-                prefix = doc["text"][: doc["reflection_position"]]
-                for attempt in range(args.attempts):
-                    try:
-                        response = client.chat.completions.create(
-                            model=args.model,
-                            temperature=args.temperature,
-                            max_tokens=args.max_tokens,
-                            messages=[
-                                {"role": "system", "content": system},
-                                {
-                                    "role": "user",
-                                    "content": prefix,
-                                },
-                            ],
-                        )
-                    except Exception:
-                        progress.advance(failed=True)
-                        raise
-                    usage = getattr(response, "usage", None)
-                    progress.record_tokens(
-                        doc["language"],
-                        getattr(usage, "prompt_tokens", None),
-                        getattr(usage, "completion_tokens", None),
+                # A lost process leaves the dispatched input excluded on restart.
+                with db:
+                    db.execute("INSERT INTO refusals VALUES (?, 'unconfirmed')", (key,))
+                yield docs[key]
+
+        with AnnotationProgress(f"Reflections ({args.arm})", len(docs), len(done)) as progress:
+            progress.failed = len(refused)
+            generate_rows = codex_reflections if backend == "codex" else api_reflections
+            try:
+                for batch in batches:
+                    for key, reflection, reason in generate_rows(args, requests(batch), prompts, progress):
+                        with db:
+                            if reason == "retryable_api_error":
+                                # The original API error is re-raised on the next iteration.
+                                db.execute("DELETE FROM refusals WHERE doc_id=?", (key,))
+                            elif reflection is None:
+                                db.execute("UPDATE refusals SET reason=? WHERE doc_id=?", (reason, key))
+                                excluded_inputs.add(input_keys[key])
+                                progress.advance(failed=True)
+                            else:
+                                payload = json.dumps({"doc_id": key, "reflection_1p": reflection}, ensure_ascii=False)
+                                db.execute("INSERT INTO reflections VALUES (?, ?)", (key, payload))
+                                db.execute("DELETE FROM refusals WHERE doc_id=?", (key,))
+                                generated[key] = payload
+                                progress.advance()
+            finally:
+                refused = dict(db.execute("SELECT doc_id, reason FROM refusals"))
+                if refused:
+                    write_rows(
+                        refusal_file,
+                        ({"doc_id": key, "language": docs[key]["language"],
+                          **({"reason": reason} if reason and reason != "teacher_refusal" else {})}
+                         for key, reason in sorted(refused.items())),
                     )
-                    try:
-                        parsed = parse_generation(
-                            response.choices[0].message.content or "", {"reflection_1p"}
-                        )
-                        reflection = parsed["reflection_1p"]
-                        if not isinstance(reflection, str) or not reflection.strip():
-                            raise ValueError("Reflection is empty")
-                    except (ValueError, AssertionError, TypeError, IndexError) as exc:
-                        if attempt + 1 == args.attempts:
-                            progress.advance(failed=True)
-                            raise ValueError(
-                                f"Reflection generation failed for {key}"
-                            ) from exc
-                    else:
-                        row = {
-                            "doc_id": key,
-                            "reflection_1p": reflection.strip(),
-                        }
-                        payload = json.dumps(row, ensure_ascii=False)
-                        db.execute(
-                            "INSERT INTO reflections VALUES (?, ?)", (key, payload)
-                        )
-                        db.commit()
-                        generated[key] = payload
-                        progress.advance()
-                        break
-            write_rows(
-                output,
-                (
-                    english[key] if key in english else json.loads(generated[key])
-                    for key in docs
-                ),
-            )
-            write_file(
-                metadata,
-                [
-                    json.dumps({**settings, "output_sha256": digest(output)}, indent=2)
-                    + "\n"
-                ],
-            )
+                    write_rows(
+                        partial_file,
+                        (english[key] if key in english else json.loads(generated[key])
+                         for key in docs if key in english or key in generated),
+                    )
+            if refused:
+                raise ValueError(
+                    f"{len(refused)} selected documents were refused or excluded; see "
+                    f"{args.arm}.refusals.jsonl. Accepted rows are in {args.arm}.partial.jsonl."
+                )
+
+        valid_articles = {lang: set(article_ids(text)) for lang, text in prompts.items()}
+
+        def export_rows():
+            for key, doc in docs.items():
+                row = english[key] if key in english else json.loads(generated[key])
+                if backend == "codex":
+                    row["reflection_1p"] = normalize_citations(row["reflection_1p"], valid_articles[doc["language"]])
+                yield row
+
+        write_rows(output, export_rows())
+        if backend == "codex":
+            settings["citation_format"] = "one-bracket-per-article"
+            if args.arm == "bilingual":
+                settings["teacher_sha256_history"] = [settings["teacher_sha256"]]
+                settings["teacher_transport_updates"] = []
+        write_file(metadata, [json.dumps({**settings, "output_sha256": digest(output)}, indent=2) + "\n"])
 
 
 def sample_wildchat_prompts(rows, count):
@@ -1136,7 +1436,7 @@ def main():
             )
         else:
             command.add_argument(
-                "--endpoint", required=True, help="OpenAI-compatible API base URL"
+                "--endpoint", required=name == "dialogue", help="OpenAI-compatible API base URL"
             )
             command.add_argument("--model", required=True)
             command.add_argument("--key-env", default="SPP_API_KEY")
@@ -1152,7 +1452,14 @@ def main():
                 )
                 command.add_argument("--concurrency", type=positive, default=8)
                 continue
-            command.add_argument("--arm", choices=ARMS, required=True)
+            command.add_argument(
+                "--arm", choices=(*ARMS, "bilingual"), required=True,
+                help="bilingual applies the original English and LLM-translated French constitutions by language",
+            )
+            command.add_argument("--backend", choices=("api", "codex"), default="api")
+            command.add_argument("--reasoning-effort", default="medium", choices=("low", "medium", "high", "xhigh"))
+            command.add_argument("--codex-timeout", type=positive, default=180)
+            command.add_argument("--concurrency", type=positive, default=1, help="Maximum parallel Codex calls")
             command.add_argument("--max-tokens", type=positive, default=1024)
             command.add_argument("--attempts", type=positive, default=3)
             command.add_argument("--temperature", type=float, default=0.6)
