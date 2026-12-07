@@ -30,6 +30,7 @@ num_gpus=${NUM_GPUS:-${SLURM_GPUS_ON_NODE:-4}}
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-4}}
 export WANDB_MODE=${WANDB_MODE:-offline}
+export HF_HOME=${HF_HOME:-"/scratch/$USER/hf-cache"}
 
 "$python_bin" - <<'PY'
 import torch
@@ -38,7 +39,7 @@ if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
     raise SystemExit("CUDA with bfloat16 is required in the selected Python environment.")
 PY
 
-run=${RUN:-"$repo/runs/baseline"}
+run=${RUN:-"/scratch/$USER/runs/baseline-500k"}
 mkdir -p "$run"
 
 model=${MODEL_DIR:-swiss-ai/Apertus-v1.1-0.5B}

@@ -26,12 +26,13 @@ fi
 python_bin=${PYTHON_BIN:-"$repo/.venv/bin/python"}
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-4}}
+export HF_HOME=${HF_HOME:-"/scratch/$USER/hf-cache"}
 
 # spp_mvp.evaluation reads SPP_JUDGE_API_KEY; fall back to EPFL_AIAAS_API_KEY from .env
 export SPP_JUDGE_API_KEY=${SPP_JUDGE_API_KEY:-${EPFL_AIAAS_API_KEY:-}}
 : "${SPP_JUDGE_API_KEY:?Set EPFL_AIAAS_API_KEY or SPP_JUDGE_API_KEY in .env}"
 
-run=${RUN:-"$repo/runs/baseline"}
+run=${RUN:-"/scratch/$USER/runs/baseline-500k"}
 arm=${ARM:-baseline}
 checkpoint=${EVAL_CHECKPOINT:-"$run/sft/$arm"}
 output=${EVAL_OUTPUT:-"$run/eval/$arm.json"}
