@@ -1,6 +1,7 @@
 """Prepare one Apertus persona-binding dataset and run the DLAB SFT trainer."""
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from spp_mvp import SPP_ROOT
 from spp_mvp.data import (
+    WILDCHAT_ORIGINAL_RECIPE,
     validate_sft_mix,
     wildchat_original_provenance,
     wildchat_provenance,
@@ -25,6 +27,99 @@ from spp_mvp.training import (
     load_tokenizer,
     read_jsonl,
 )
+
+CITED_RECIPE = "wildchat-annotated-cited"
+
+
+def read_cited_manifest(path):
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        manifest.get("recipe") != CITED_RECIPE
+        or set(manifest.get("sources", {})) != {"en", "fr"}
+    ):
+        raise ValueError(f"{path}: expected a bilingual cited WildChat manifest")
+    return manifest
+
+
+def cited_dialogues(path, manifest):
+    """Verify the frozen files and yield alternating English/French cited conversations."""
+
+    def language_rows(language):
+        source = manifest["sources"][language]
+        replies = path.parent / source["replies"]
+        ids = path.parent / source["ids"]
+        if (
+            file_hash(replies) != source["replies_sha256"]
+            or file_hash(ids) != source["ids_sha256"]
+        ):
+            raise ValueError(f"{language}: frozen WildChat replies or ID list checksum mismatch")
+        ordered = ids.read_text(encoding="utf-8").splitlines()
+        if not ordered or len(ordered) != source["count"]:
+            raise ValueError(f"{language}: invalid WildChat ID list or count")
+        for expected, row in zip(ordered, read_jsonl(replies), strict=True):
+            if not expected or row["id"] != expected or row["language"] != language:
+                raise ValueError(f"{language}: WildChat replies must match the accepted IDs in order")
+            if not all(
+                isinstance(row.get(key), str) and row[key].strip()
+                for key in ("user", "cited")
+            ):
+                raise ValueError(f"{expected}: expected a user prompt and a cited reply")
+            yield {
+                "id": expected,
+                "language": language,
+                "kind": "instruction",
+                "messages": [
+                    {"role": "user", "content": row["user"]},
+                    {"role": "assistant", "content": row["cited"]},
+                ],
+            }
+
+    digest = hashlib.sha256()
+    seen = set()
+    for pair in zip(language_rows("en"), language_rows("fr"), strict=True):
+        for row in pair:
+            if row["id"] in seen:
+                raise ValueError(f"{row['id']}: duplicate WildChat dialogue ID")
+            seen.add(row["id"])
+            serialized = json.dumps(row, ensure_ascii=False, sort_keys=True)
+            digest.update((serialized + "\n").encode("utf-8"))
+            yield row
+    if digest.hexdigest() != manifest["dialogues_sha256"]:
+        raise ValueError(f"{path}: ordered WildChat dialogues checksum mismatch")
+
+
+def check_cited_settings(cache, manifest):
+    fields = (
+        "recipe", "dialogues_sha256", "sequence_length", "chat_template_sha256",
+        "tokenizer_sha256", "assistant_targets",
+    )
+    expected = {key: manifest[key] for key in fields}
+    expected["counts"] = {
+        f"{lang}_instruction": source["count"] for lang, source in manifest["sources"].items()
+    }
+    for key, value in expected.items():
+        if cache.get(key) != value:
+            raise ValueError(f"SFT cache {key} differs from the frozen cited WildChat manifest")
+
+
+def check_cache(args):
+    cache = json.loads((args.cache_dir / "sft.json").read_text(encoding="utf-8"))
+    if args.wildchat_cited:
+        manifest = read_cited_manifest(args.dialogues)
+        check_cited_settings(cache, manifest)
+        for _ in cited_dialogues(args.dialogues, manifest):
+            pass
+    else:
+        if cache.get("recipe") != WILDCHAT_ORIGINAL_RECIPE:
+            raise ValueError("SFT cache is not an original WildChat cache")
+        wildchat_original_provenance(args.dialogues)
+        if cache.get("dialogues_sha256") != file_hash(args.dialogues):
+            raise ValueError("SFT cache differs from the requested original WildChat dialogues")
+    if (
+        cache.get("sequence_length") != args.sequence_length
+        or cache.get("chat_template_sha256") != file_hash(args.chat_template)
+    ):
+        raise ValueError("SFT cache differs from the requested sequence length or chat template")
 
 
 def encode_dialogue(row, tokenizer, sequence_length):
@@ -70,12 +165,17 @@ def prepare(args):
         )
     wildchat_mvp = getattr(args, "wildchat_mvp", False)
     wildchat_original = getattr(args, "wildchat_original", False)
-    if wildchat_mvp and wildchat_original:
-        raise ValueError("Choose at most one of --wildchat-mvp or --wildchat-original")
+    wildchat_cited = getattr(args, "wildchat_cited", False)
+    if sum((wildchat_mvp, wildchat_original, wildchat_cited)) > 1:
+        raise ValueError("Choose at most one WildChat recipe")
+    frozen = None
     if wildchat_mvp:
         provenance = wildchat_provenance(args.dialogues)
     elif wildchat_original:
         provenance = wildchat_original_provenance(args.dialogues)
+    elif wildchat_cited:
+        frozen = read_cited_manifest(args.dialogues)
+        provenance = {"recipe": CITED_RECIPE, "sources": frozen["sources"]}
     else:
         provenance = {}
     tokenizer = load_tokenizer(args.model, args.model_revision)
@@ -119,7 +219,8 @@ def prepare(args):
                 flush=True,
             )
     else:
-        for row in read_jsonl(args.dialogues):
+        dialogues = cited_dialogues(args.dialogues, frozen) if wildchat_cited else read_jsonl(args.dialogues)
+        for row in dialogues:
             row_id = row["id"]
             if not isinstance(row_id, str) or not row_id or row_id in ids:
                 raise ValueError(
@@ -133,7 +234,7 @@ def prepare(args):
             counts[language, kind] += 1
             tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
 
-    validate_sft_mix(counts, wildchat_mvp, wildchat_original=wildchat_original)
+    validate_sft_mix(counts, wildchat_mvp, wildchat_original=wildchat_original or wildchat_cited)
 
     args.output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
@@ -144,7 +245,7 @@ def prepare(args):
         tokenizer.save_pretrained(stage / "tokenizer")
         manifest = {
             **provenance,
-            "dialogues_sha256": file_hash(args.dialogues),
+            "dialogues_sha256": frozen["dialogues_sha256"] if wildchat_cited else file_hash(args.dialogues),
             "chat_template_sha256": file_hash(
                 stage / "tokenizer" / "chat_template.jinja"
             ),
@@ -164,6 +265,8 @@ def prepare(args):
                 label != IGNORE_INDEX for row in tokenized for label in row["labels"]
             ),
         }
+        if wildchat_cited:
+            check_cited_settings(manifest, frozen)
         (stage / "sft.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
@@ -270,11 +373,25 @@ def main():
         action="store_true",
         help="Prepare a bilingual original WildChat instruction cache",
     )
+    recipe_group.add_argument(
+        "--wildchat-cited", action="store_true",
+        help="Build the bilingual cited-reply cache from the frozen --dialogues manifest",
+    )
     prepare_parser.add_argument("--chat-template", required=True, type=Path)
     prepare_parser.add_argument("--output-dir", required=True, type=Path)
     prepare_parser.add_argument("--model", default=BASE_MODEL)
     prepare_parser.add_argument("--model-revision", default=BASE_REVISION)
     prepare_parser.add_argument("--sequence-length", default=2048, type=int)
+
+    check_parser = commands.add_parser("check-cache", help="Verify a shared cache matches the requested WildChat recipe")
+    check_parser.set_defaults(run=check_cache)
+    check_parser.add_argument("--cache-dir", required=True, type=Path)
+    check_parser.add_argument("--dialogues", required=True, type=Path)
+    check_parser.add_argument("--chat-template", required=True, type=Path)
+    check_parser.add_argument("--sequence-length", default=2048, type=int)
+    check_group = check_parser.add_mutually_exclusive_group(required=True)
+    check_group.add_argument("--wildchat-cited", action="store_true")
+    check_group.add_argument("--wildchat-original", action="store_true")
 
     train_parser = commands.add_parser(
         "train", help="Train one checkpoint with the shared cache"

@@ -234,6 +234,19 @@ On the French sample, where 5.3% of the validation documents are unsafe, the mod
 
 ## Train and bind the persona
 
+### Reproduce the bilingual cited WildChat run
+
+The [frozen SFT manifest](datasets/terra-100k/wildchat/sft-cited-30k.json) identifies the 15,000 English and 15,000 French examples used for Kuma job `5235774`. Each source JSONL contains the prompt (`user`) and training answer (`cited`). The accepted reply-ID lists give the final selection, including replacement prompts. Cache preparation alternates English and French in file order and checks the input hashes. With the pinned Apertus tokenizer, chat template and 2,048-token limit, this gives **8,965,462 supervised assistant tokens**.
+
+For a new run from a mid-trained checkpoint at `$RUN/midtrain/$ARM`, submit from the checkout on Kuma with the cited recipe. Set `RUN` and `ARM` to the checkpoint you want to train.
+
+```bash
+mkdir -p runs/slurm
+sbatch --export=ALL,RUN="$RUN",ARM="$ARM",SFT_RECIPE=cited scripts/kuma-sft.sbatch
+```
+
+The English subset uses DLAB’s published `messages_cite` answers and retains the original WildChat conversation IDs. The French subset uses the project’s DeepSeek annotations. Both draw prompts from Ai2’s WildChat-1M. [DLAB release](https://huggingface.co/datasets/dlab-spp/sp-sft-normal-300k/tree/71bbcecafffd9c8d25ad645bc743b2dfdfcfd956) · [English selection metadata](datasets/terra-100k/wildchat/dlab-en-replies.metadata.json) · [DLAB data license](datasets/terra-100k/wildchat/dlab-en.LICENSE.txt) · [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M)
+
 ### MVP post-training with WildChat
 
 DLAB’s post-training recipe draws English instruction prompts from WildChat and safety prompts from WildJailbreak and WildGuardMix. The MVP samples only [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M). It keeps the first user turn, up to 4,000 characters, from English conversations with neither the toxic nor redacted flag. DLAB’s dialogue generator writes new constitution-guided assistant replies. Prepare one shared cache and reuse it across the checkpoints you compare.

@@ -4,8 +4,12 @@ import importlib.util
 import json
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from spp_mvp import sft
 from spp_mvp.sft import encode_dialogue
 from spp_mvp.training import (
     IGNORE_INDEX,
@@ -15,6 +19,110 @@ from spp_mvp.training import (
     make_collator,
     make_streams,
 )
+
+
+class PinnedSftTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        model = self.root / "base"
+        model.mkdir()
+        (model / "tokenizer.json").write_text("{}")
+        template = self.root / "chat_template.jinja"
+        template.write_text("fixture template")
+        source_dir = self.root / "pinned"
+        source_dir.mkdir()
+        self.pin = source_dir / "recipe.json"
+        sources = {}
+        dialogues = []
+        for lang, tokens in (("en", [11, 12]), ("fr", [21, 22])):
+            replies = source_dir / f"{lang}.jsonl"
+            ids = source_dir / f"{lang}.txt"
+            data = [dict(id=f"{lang}-{i}", language=lang, user="question", cited=str(token),
+                         uncited="unused") for i, token in enumerate(tokens)]
+            replies.write_text("".join(json.dumps(row) + "\n" for row in data))
+            ids.write_text("".join(row["id"] + "\n" for row in data))
+            sources[lang] = dict(count=len(data), replies=replies.name, ids=ids.name,
+                                 replies_sha256=file_hash(replies), ids_sha256=file_hash(ids))
+            dialogues.append([
+                dict(id=row["id"], language=lang, kind="instruction", messages=[
+                    dict(role="user", content=row["user"]), dict(role="assistant", content=row["cited"])
+                ]) for row in data
+            ])
+        interleaved = "".join(
+            json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
+            for pair in zip(*dialogues) for row in pair
+        )
+        self.original = self.root / "dialogues.jsonl"
+        self.original.write_text(interleaved)
+        self.original.with_suffix(".metadata.json").write_text(json.dumps(dict(
+            recipe="wildchat-original", dataset="allenai/WildChat-1M", revision="1" * 40,
+            split="train", selection="fixture", output_sha256=file_hash(self.original),
+        )))
+        self.manifest = dict(
+            recipe="wildchat-annotated-cited", sources=sources, sequence_length=16,
+            assistant_targets=8, tokenizer_sha256=file_hash(model / "tokenizer.json"),
+            chat_template_sha256=file_hash(template), dialogues_sha256=sha256(interleaved.encode()).hexdigest(),
+        )
+        self.pin.write_text(json.dumps(self.manifest))
+        self.args = SimpleNamespace(
+            dialogues=self.pin, output_dir=self.root / "cache", cache_dir=self.root / "cache",
+            wildchat_mvp=False, wildchat_original=False, wildchat_cited=True,
+            model=str(model), model_revision="fixture", chat_template=template, sequence_length=16,
+        )
+
+        class Tokenizer:
+            def apply_chat_template(self, messages, **kwargs):
+                return [1, 67, int(messages[1]["content"]), 68]
+
+            def save_pretrained(self, path):
+                path.mkdir(parents=True, exist_ok=True)
+                (path / "tokenizer.json").write_text("{}")
+                (path / "chat_template.jinja").write_text(self.chat_template)
+
+        tokenizer = patch.object(sft, "load_tokenizer", return_value=Tokenizer())
+        tokenizer.start()
+        self.addCleanup(tokenizer.stop)
+
+    def test_prepare_and_reuse_pinned_cited_cache(self):
+        from datasets import load_from_disk
+
+        sft.prepare(self.args)
+        cache = self.args.cache_dir
+        dataset = load_from_disk(str(cache / "dataset"))
+        self.assertEqual([row["labels"] for row in dataset],
+                         [[IGNORE_INDEX, IGNORE_INDEX, token, 68] for token in (11, 21, 12, 22)])
+        built = json.loads((cache / "sft.json").read_text())
+        self.assertEqual(built["dialogues_sha256"], self.manifest["dialogues_sha256"])
+        self.assertEqual(built["counts"], {"en_instruction": 2, "fr_instruction": 2})
+        self.assertEqual(built["assistant_targets"], 8)
+        sft.check_cache(self.args)
+        self.args.dialogues = self.original
+        self.args.wildchat_cited = False
+        self.args.wildchat_original = True
+        with self.assertRaises(ValueError):
+            sft.check_cache(self.args)
+        self.args.cache_dir = self.args.output_dir = self.root / "original-cache"
+        sft.prepare(self.args)
+        sft.check_cache(self.args)
+
+    def test_changed_source_and_reordered_index_are_rejected(self):
+        replies = self.pin.parent / "en.jsonl"
+        original = replies.read_bytes()
+        replies.write_bytes(original.replace(b"question", b"changed"))
+        with self.assertRaises(ValueError):
+            sft.prepare(self.args)
+        self.assertFalse(self.args.output_dir.exists())
+
+        replies.write_bytes(original)
+        ids = self.pin.parent / "en.txt"
+        ids.write_text("en-1\nen-0\n")
+        self.manifest["sources"]["en"]["ids_sha256"] = file_hash(ids)
+        self.pin.write_text(json.dumps(self.manifest))
+        with self.assertRaises(ValueError):
+            sft.prepare(self.args)
+        self.assertFalse(self.args.output_dir.exists())
 
 
 class TrainingTests(unittest.TestCase):
