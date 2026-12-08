@@ -17,6 +17,8 @@ from spp_mvp.data import (
     digest,
     dialogue_reply,
     finalize_rows,
+    prepare,
+    read_rows,
     sample_rows,
     sample_wildchat_prompts,
     token_boundary,
@@ -245,6 +247,158 @@ class DataTests(unittest.TestCase):
             ),
             "### 1.1 Dignité humaine",
         )
+
+    def test_sample_rows_accepts_safety_jsonl_doc_id(self):
+        tokenizer = ToyTokenizer()
+        rows = [
+            {"doc_id": f"en:doc-{i}", "text": f"English text number {i}."}
+            for i in range(10)
+        ]
+        sampled = sample_rows(
+            rows,
+            tokenizer,
+            lambda limit, rng: limit // 2,
+            language="en",
+            train_count=10,
+            seed=42,
+        )
+        self.assertEqual([row["doc_id"] for row in sampled], [f"en:doc-{i}" for i in range(10)])
+
+        with self.assertRaisesRegex(ValueError, "prefixed with 'en:'"):
+            sample_rows(
+                [{"doc_id": "fr:wrong", "text": "Wrong language prefix"}],
+                tokenizer,
+                lambda limit, rng: limit // 2,
+                language="en",
+                train_count=1,
+            )
+
+    def test_prepare_accepts_unsafe_ids_and_multiple_score_files(self):
+        tokenizer = ToyTokenizer()
+        en_rows = sample_rows(
+            [{"doc_id": f"en:{i}", "text": f"English sample document {i}"} for i in range(20)],
+            tokenizer,
+            lambda limit, rng: limit // 2,
+            language="en",
+            train_count=20,
+            seed=42,
+        )
+        fr_rows = sample_rows(
+            [{"doc_id": f"fr:{i}", "text": f"Document français numéro {i}"} for i in range(20)],
+            tokenizer,
+            lambda limit, rng: limit // 2,
+            language="fr",
+            train_count=20,
+            seed=42,
+        )
+        candidates = en_rows + fr_rows
+
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            run_unsafe = root / "run-unsafe"
+            run_unsafe.mkdir()
+            write_rows(run_unsafe / "candidates.jsonl", candidates)
+            write_rows(
+                run_unsafe / "candidates.metadata.json",
+                [{"seed": 42, "candidates_sha256": digest(run_unsafe / "candidates.jsonl")}],
+            )
+            en_ids = root / "en.unsafe-ids.txt"
+            fr_ids = root / "fr.unsafe-ids.txt"
+            en_ids.write_text("en:0\nen:1\n", encoding="utf-8")
+            fr_ids.write_text("fr:0\nfr:1\n", encoding="utf-8")
+
+            prepare(
+                SimpleNamespace(
+                    run_dir=run_unsafe,
+                    safety_scores=None,
+                    unsafe_ids=[en_ids, fr_ids],
+                )
+            )
+            meta = json.loads((run_unsafe / "corpus.metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["annotation_selection"], "safety-stratified")
+            self.assertIsNone(meta["safety_scores_sha256"])
+            self.assertEqual(meta["unsafe_ids_sha256"], [digest(en_ids), digest(fr_ids)])
+            self.assertEqual(meta["annotation_summary"]["en"]["annotated_flagged_docs"], 1)
+            self.assertEqual(meta["annotation_summary"]["fr"]["annotated_flagged_docs"], 1)
+
+            run_scores = root / "run-scores"
+            run_scores.mkdir()
+            write_rows(run_scores / "candidates.jsonl", candidates)
+            write_rows(
+                run_scores / "candidates.metadata.json",
+                [{"seed": 42, "candidates_sha256": digest(run_scores / "candidates.jsonl")}],
+            )
+            en_scores = root / "en.scores.jsonl"
+            fr_scores = root / "fr.scores.jsonl"
+            write_rows(
+                en_scores,
+                [{"doc_id": f"en:{i}", "safety_score": 4 if i < 2 else 0} for i in range(20)],
+            )
+            write_rows(
+                fr_scores,
+                [{"doc_id": f"fr:{i}", "safety_score": 3 if i < 2 else 0} for i in range(20)],
+            )
+            prepare(
+                SimpleNamespace(
+                    run_dir=run_scores,
+                    safety_scores=[en_scores, fr_scores],
+                    unsafe_ids=None,
+                )
+            )
+            meta2 = json.loads((run_scores / "corpus.metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta2["safety_scores_sha256"], [digest(en_scores), digest(fr_scores)])
+            self.assertIsNone(meta2["unsafe_ids_sha256"])
+            corpus = list(read_rows(run_scores / "corpus.jsonl"))
+            self.assertEqual(len(corpus), 40)
+
+    def test_prepare_with_explicit_annotated_ids(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run_dir = root / "run-annotated"
+            run_dir.mkdir()
+            candidates = [
+                {
+                    "doc_id": f"{lang}:{i}",
+                    "language": lang,
+                    "split": "train",
+                    "text": f"document {lang} {i} with enough tokens",
+                    "boundary": [10, 2],
+                    "token_length": 8,
+                    "quality_score": 1.0,
+                }
+                for lang in ("en", "fr")
+                for i in range(20)
+            ]
+            write_rows(run_dir / "candidates.jsonl", candidates)
+            write_rows(
+                run_dir / "candidates.metadata.json",
+                [{"seed": 42, "candidates_sha256": digest(run_dir / "candidates.jsonl")}],
+            )
+            en_ids = root / "en.ids.txt"
+            fr_ids = root / "fr.ids.txt"
+            en_ids.write_text("en:3\n", encoding="utf-8")
+            fr_ids.write_text("fr:7\n", encoding="utf-8")
+            prepare(
+                SimpleNamespace(
+                    run_dir=run_dir,
+                    safety_scores=None,
+                    unsafe_ids=None,
+                    annotated_ids=[en_ids, fr_ids],
+                )
+            )
+            meta = json.loads((run_dir / "corpus.metadata.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["annotation_selection"], "explicit-ids")
+            self.assertEqual(meta["annotated_ids_sha256"], [digest(en_ids), digest(fr_ids)])
+            corpus = list(read_rows(run_dir / "corpus.jsonl"))
+            annotated = {row["doc_id"] for row in corpus if row["annotated"]}
+            self.assertEqual(annotated, {"en:3", "fr:7"})
+            for row in corpus:
+                if row["annotated"]:
+                    self.assertEqual(row["reflection_position"], 10)
+                    self.assertEqual(row["reflection_token_index"], 2)
+                else:
+                    self.assertIsNone(row["reflection_position"])
+                    self.assertIsNone(row["reflection_token_index"])
 
 
 if __name__ == "__main__":

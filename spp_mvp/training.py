@@ -96,7 +96,14 @@ def reflection_records(path, expected_ids):
 
 
 def make_streams(
-    run_dir, arm, tokenizer, sequence_length, reflection_budget, model_path, revision
+    run_dir,
+    arm,
+    tokenizer,
+    sequence_length,
+    reflection_budget,
+    model_path,
+    revision,
+    reflections_path=None,
 ):
     corpus_path = run_dir / "corpus.jsonl"
     corpus_metadata = verified_artifact(corpus_path, "corpus_sha256")
@@ -131,49 +138,55 @@ def make_streams(
     train_counts = Counter(row["language"] for row in train)
     annotated_counts = Counter(row["language"] for row in annotated)
     if set(train_counts) != {"en", "fr"} or any(
-        annotated_counts[language] * 10 != total
+        not 0 < annotated_counts[language] <= total
         for language, total in train_counts.items()
     ):
         raise ValueError(
-            "The reflection manifest must mark exactly 10% of training documents in each language"
+            "The corpus must mark at least one annotated training document in each language"
         )
 
     input_hashes = {"corpus": corpus_metadata["corpus_sha256"]}
     reflections = {}
     if arm != "baseline":
         expected_ids = {row["doc_id"] for row in annotated}
-        english_path = run_dir / "reflections" / "en.jsonl"
-        english_metadata = verified_artifact(english_path, "output_sha256")
-        if english_metadata.get("corpus_sha256") != input_hashes["corpus"]:
-            raise ValueError(
-                "English reflections were generated from a different corpus"
-            )
-        input_hashes["english_reflections"] = english_metadata["output_sha256"]
-        reflections = reflection_records(english_path, expected_ids)
-        if arm != "en":
-            variant_path = run_dir / "reflections" / f"{arm}.jsonl"
-            variant_metadata = verified_artifact(variant_path, "output_sha256")
-            comparable = set(english_metadata) - {
-                "constitution_sha256",
-                "output_sha256",
-            }
-            if variant_metadata.get("english_reflections_sha256") != input_hashes[
-                "english_reflections"
-            ] or any(
-                variant_metadata.get(key) != english_metadata[key] for key in comparable
-            ):
+        if reflections_path is not None:
+            reflections_path = Path(reflections_path)
+            input_hashes["reflections"] = file_hash(reflections_path)
+            reflections = reflection_records(reflections_path, expected_ids)
+        else:
+            english_path = run_dir / "reflections" / "en.jsonl"
+            english_metadata = verified_artifact(english_path, "output_sha256")
+            if english_metadata.get("corpus_sha256") != input_hashes["corpus"]:
                 raise ValueError(
-                    f"{arm} reflections do not share the English-arm corpus and generation settings"
+                    "English reflections were generated from a different corpus"
                 )
-            input_hashes["variant_reflections"] = variant_metadata["output_sha256"]
-            variant = reflection_records(variant_path, expected_ids)
-            reflections.update(
-                {
-                    row["doc_id"]: variant[row["doc_id"]]
-                    for row in annotated
-                    if row["language"] == "fr"
+            input_hashes["english_reflections"] = english_metadata["output_sha256"]
+            reflections = reflection_records(english_path, expected_ids)
+            if arm != "en":
+                variant_path = run_dir / "reflections" / f"{arm}.jsonl"
+                variant_metadata = verified_artifact(variant_path, "output_sha256")
+                comparable = set(english_metadata) - {
+                    "constitution_sha256",
+                    "output_sha256",
                 }
-            )
+                if variant_metadata.get("english_reflections_sha256") != input_hashes[
+                    "english_reflections"
+                ] or any(
+                    variant_metadata.get(key) != english_metadata[key]
+                    for key in comparable
+                ):
+                    raise ValueError(
+                        f"{arm} reflections do not share the English-arm corpus and generation settings"
+                    )
+                input_hashes["variant_reflections"] = variant_metadata["output_sha256"]
+                variant = reflection_records(variant_path, expected_ids)
+                reflections.update(
+                    {
+                        row["doc_id"]: variant[row["doc_id"]]
+                        for row in annotated
+                        if row["language"] == "fr"
+                    }
+                )
 
     marked = []
     compact = []
@@ -292,7 +305,7 @@ def make_collator(sequence_length, pad_id):
 def train(args):
     import torch
     from torch.nn import functional
-    from torch.utils.data import SequentialSampler
+    from torch.utils.data import DistributedSampler, SequentialSampler
     from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
 
     if (
@@ -324,6 +337,7 @@ def train(args):
         args.reflection_budget,
         args.model,
         args.model_revision,
+        reflections_path=getattr(args, "reflections", None),
     )
     use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     training_args = TrainingArguments(
@@ -371,9 +385,15 @@ def train(args):
 
     class SPPTrainer(Trainer):
         def _get_train_sampler(self, train_dataset=None):
-            return SequentialSampler(
-                self.train_dataset if train_dataset is None else train_dataset
-            )
+            dataset = self.train_dataset if train_dataset is None else train_dataset
+            if self.args.world_size > 1:
+                return DistributedSampler(
+                    dataset,
+                    num_replicas=self.args.world_size,
+                    rank=self.args.process_index,
+                    shuffle=False,
+                )
+            return SequentialSampler(dataset)
 
         def compute_loss(
             self, model, inputs, return_outputs=False, num_items_in_batch=None
@@ -431,6 +451,12 @@ def main():
     parser.add_argument("--run-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--arm", required=True, choices=ARMS)
+    parser.add_argument(
+        "--reflections",
+        type=Path,
+        default=None,
+        help="Optional combined reflections JSONL matching the annotated corpus doc_ids",
+    )
     parser.add_argument("--model", default=BASE_MODEL)
     parser.add_argument("--model-revision", default=BASE_REVISION)
     parser.add_argument("--max-steps", required=True, type=int)

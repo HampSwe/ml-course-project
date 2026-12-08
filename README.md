@@ -10,6 +10,24 @@ This experiment runs DLAB-style reflection mid-training on an English/French Fin
 
 The SPP source files used by these stages live in [`vendor/spp`](vendor/spp/UPSTREAM.md), together with the upstream revision pins and license notices. The original Megatron SPP-MT code is included there for comparison.
 
+## Bilingual article augmentation
+
+The [published dataset](datasets/terra-100k/articles/README.md) contains 100,000 English and French FineWeb articles with 5,000 first-person Terra reflections in each language. Each reflection is stored alongside its article ID. The corpus records where to insert it. To verify the release, run `git lfs pull` and then `uv run python -m spp_mvp.verify_augmentation --run-dir datasets/terra-100k/articles --articles-per-language 50000`.
+
+To generate new reflections from the same frozen source articles, use a fresh run directory and a signed-in Codex CLI. The seeded selection uses 10% of the articles in each language. Terra receives the beginning of each selected article and the constitution in that language.
+
+```bash
+article_run=runs/terra-articles
+mkdir -p "$article_run"
+cp datasets/terra-100k/articles/{candidates.jsonl,candidates.metadata.json} "$article_run/"
+uv run python -m spp_mvp.data prepare --run-dir "$article_run" --unstratified
+uv run python -m spp_mvp.data constitutions --run-dir "$article_run" --llm constitutions/llm.fr.md
+uv run python -m spp_mvp.data generate --run-dir "$article_run" --arm bilingual \
+  --backend codex --model gpt-6.1-terra --reasoning-effort medium
+```
+
+If a completed generation pass has exclusions, use `uv run python -m spp_mvp.reconcile_reflections --run-dir "$article_run" --output-dir "${article_run}-reconciled"` and rerun the generation command with that output directory. Reconciliation preserves accepted reflections and selects a same-language replacement for each exclusion.
+
 ## Setup
 
 Use Python 3.12 and an appropriate PyTorch build for your device. Mid-training supports CPU for smoke tests. DLAB’s SFT trainer requires a bfloat16-capable CUDA device.
