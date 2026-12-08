@@ -2,6 +2,8 @@
 
 This experiment runs DLAB-style reflection mid-training on an English/French FineWeb sample. It compares ordinary next-token training with four SPP arms. The SPP arms use the original English constitution and independent Google, LLM, and human French translations. French documents and output instructions are identical across those arms. English reflections are generated once and shared across them.
 
+For what the datasets are, how documents are labelled safe or unsafe, and what has been annotated so far, see [docs/overview.md](docs/overview.md).
+
 ## Course pipeline changes
 
 - The data adapter builds a paired English/French FineWeb manifest, selects 10% of training documents per language for reflection generation, and generates one first-person reflection per selected document.
