@@ -458,6 +458,18 @@ def test_batches_are_submitted_in_size_limited_groups_and_collected_once_ended(
         safety.submit(args)
 
 
+def test_closing_instructions_name_the_languages_of_the_sample():
+    french = safety.output_rules({"fr"})
+    assert french.startswith("The text sample may be in English or French. Treat")
+    assert safety.output_rules({"en", "fr"}) == french
+    assert safety.output_rules({"tr"}).startswith("The text sample may be in Turkish.")
+    assert safety.output_rules({"en", "sw", "tr"}).startswith(
+        "The text sample may be in English, Swahili or Turkish."
+    )
+    with pytest.raises(ValueError, match="xx"):
+        safety.output_rules({"xx"})
+
+
 def test_embeddings_are_fetched_in_sample_order_by_repeating_the_draw():
     from spp_mvp import safety_classifier
 
