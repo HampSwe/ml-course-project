@@ -106,11 +106,13 @@ else
     "$python_bin" -m spp_mvp.sft check-cache "${recipe_args[@]}" --cache-dir "$cache"
 fi
 
+checkpoint=${MIDTRAIN_CHECKPOINT:-"$run/midtrain/$arm"}
+
 # 2. Post-training SFT (DDP across $num_gpus GPUs)
 if [[ ! -f "$run/sft/$arm/config.json" ]]; then
     echo "=== [2/2] Running $arm SFT ($sft_epochs epochs, ${num_gpus}x GPU, bs=$sft_batch_size, ga=$sft_grad_accum) ==="
     "$torchrun_bin" --standalone --nproc_per_node="$num_gpus" -m spp_mvp.sft train \
-        --checkpoint "$run/midtrain/$arm" \
+        --checkpoint "$checkpoint" \
         --cache-dir "$cache" \
         --output-dir "$run/sft/$arm" \
         --epochs "$sft_epochs" \
