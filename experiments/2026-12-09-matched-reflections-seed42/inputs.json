@@ -1,0 +1,16 @@
+{
+  "benchmark_rows": 1536,
+  "benchmark_rows_exactly_matching_any_normalized_sft_prompt": 0,
+  "corpus_counts": {
+    "train_en": 500000,
+    "train_fr": 500000
+  },
+  "corpus_sha256": "fa6f58a8464f3f1a141ba4a76ca2048e936ed1defad182772ab708c491feb996",
+  "dialogues_sha256": "9e64e03f833a518d695bf36099935b5115fc6e10e05d810be023883a0a0da1f2",
+  "distinct_normalized_sft_prompts": 26596,
+  "matching_marked_ids": 50000,
+  "normalization": "NFKC, casefold, collapse whitespace",
+  "reflection_sha256": "8243018fbd2d0725d50e5deb14bfe8e46570bdab5734b7773ab81d28df23be95",
+  "sft_rows": 30000,
+  "unique_corpus_ids": 1000000
+}

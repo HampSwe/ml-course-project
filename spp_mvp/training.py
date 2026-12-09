@@ -6,7 +6,7 @@ import hashlib
 import json
 import random
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from spp_mvp.data import pinned_tokenizer_file
@@ -77,6 +77,7 @@ def verified_artifact(path, hash_field):
 class Sample:
     tokens: array | list[int]
     insertion: tuple[int, int] | None = None
+    schedule_index: int | None = None
 
 
 def reflection_records(path, expected_ids):
@@ -271,11 +272,13 @@ class MatchedSchedule:
             raise IndexError(index)
         annotated_before = int(index * self.annotated_weight)
         if int((index + 1) * self.annotated_weight) > annotated_before:
-            return self.marked[annotated_before % len(self.marked)]
-        return self.compact[(index - annotated_before) % len(self.compact)]
+            sample = self.marked[annotated_before % len(self.marked)]
+        else:
+            sample = self.compact[(index - annotated_before) % len(self.compact)]
+        return replace(sample, schedule_index=index)
 
 
-def make_collator(sequence_length, pad_id):
+def make_collator(sequence_length, pad_id, *, trace_schedule=False):
     import torch
 
     causal = torch.ones((sequence_length, sequence_length), dtype=torch.bool).tril()
@@ -285,6 +288,7 @@ def make_collator(sequence_length, pad_id):
         labels = torch.full_like(tokens, IGNORE_INDEX)
         positions = torch.arange(sequence_length).expand_as(tokens).clone()
         allowed = causal.expand(len(samples), 1, -1, -1).clone()
+        exposure_rows = []
         for row, sample in enumerate(samples):
             shifted = torch.tensor(sample.tokens[1:], dtype=torch.long)
             seen = min(sequence_length, len(sample.tokens))
@@ -296,23 +300,72 @@ def make_collator(sequence_length, pad_id):
                 labels[row, start:stop] = shifted[start:stop]
                 allowed[row, 0, stop:, start:stop] = False
                 positions[row, stop:] -= stop - start
+            if trace_schedule:
+                targets = int(labels[row].ne(IGNORE_INDEX).sum())
+                reflection_targets = targets if sample.insertion is not None else 0
+                exposure_rows.append(
+                    (sample.schedule_index, seen, targets - reflection_targets, reflection_targets)
+                )
         bias = torch.zeros_like(allowed, dtype=torch.float32).masked_fill_(
             ~allowed, float("-inf")
         )
-        return {
+        batch = {
             "input_ids": tokens,
             "position_ids": positions,
             "attention_mask": bias,
             "labels": labels,
         }
+        if trace_schedule:
+            batch["exposure_rows"] = exposure_rows
+        return batch
 
     return collate
+
+
+class RankExposure:
+    """Verify the contiguous microbatches assigned to this rank in global schedule order."""
+
+    def __init__(self, rank, world_size, batch_size):
+        self.rank = rank
+        self.world_size = world_size
+        self.batch_size = batch_size
+        self.samples = 0
+        self.input_tokens = 0
+        self.context_targets = 0
+        self.reflection_targets = 0
+        self.digest = hashlib.sha256()
+
+    def consume(self, rows):
+        if len(rows) != self.batch_size:
+            raise ValueError(f"Rank {self.rank} received an incomplete schedule batch")
+        batch_number = self.samples // self.batch_size
+        first = (batch_number * self.world_size + self.rank) * self.batch_size
+        for expected, (index, inputs, context, reflection) in enumerate(rows, first):
+            if index != expected:
+                raise ValueError(
+                    f"Rank {self.rank} expected schedule index {expected}, got {index}"
+                )
+            self.digest.update(index.to_bytes(8, "little"))
+            self.input_tokens += inputs
+            self.context_targets += context
+            self.reflection_targets += reflection
+        self.samples += len(rows)
+
+    def report(self):
+        return {
+            "rank": self.rank,
+            "samples": self.samples,
+            "schedule_positions_sha256": self.digest.hexdigest(),
+            "input_tokens": self.input_tokens,
+            "context_targets": self.context_targets,
+            "reflection_targets": self.reflection_targets,
+        }
 
 
 def train(args):
     import torch
     from torch.nn import functional
-    from torch.utils.data import DistributedSampler, SequentialSampler
+    from torch.utils.data import SequentialSampler
     from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
 
     if (
@@ -376,6 +429,9 @@ def train(args):
     schedule = MatchedSchedule(
         marked, compact, sample_count, args.annotated_weight, args.seed
     )
+    exposure = RankExposure(
+        training_args.process_index, training_args.world_size, args.batch_size
+    )
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         revision=args.model_revision,
@@ -393,18 +449,16 @@ def train(args):
     class SPPTrainer(Trainer):
         def _get_train_sampler(self, train_dataset=None):
             dataset = self.train_dataset if train_dataset is None else train_dataset
-            if self.args.world_size > 1:
-                return DistributedSampler(
-                    dataset,
-                    num_replicas=self.args.world_size,
-                    rank=self.args.process_index,
-                    shuffle=False,
-                )
+            # Trainer passes this loader to Accelerate, which assigns batches to ranks.
             return SequentialSampler(dataset)
 
         def compute_loss(
             self, model, inputs, return_outputs=False, num_items_in_batch=None
         ):
+            exposure.consume(inputs.pop("exposure_rows"))
+            microbatches = exposure.samples // args.batch_size
+            if microbatches == 1 or microbatches % 1000 == 0:
+                print(f"Mid-training exposure: {json.dumps(exposure.report())}", flush=True)
             labels = inputs.pop("labels")
             # Apertus can project only the positions needed for this microbatch.
             selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
@@ -421,19 +475,22 @@ def train(args):
         args=training_args,
         train_dataset=schedule,
         processing_class=tokenizer,
-        data_collator=make_collator(args.sequence_length, tokenizer.pad_token_id),
+        data_collator=make_collator(
+            args.sequence_length, tokenizer.pad_token_id, trace_schedule=True
+        ),
     )
     trainer.model_accepts_loss_kwargs = False
     result = trainer.train()
+    if exposure.samples * training_args.world_size != sample_count:
+        raise ValueError(
+            f"Incomplete schedule coverage on rank {exposure.rank}: {exposure.samples} samples"
+        )
+    reports = [exposure.report()]
+    if training_args.world_size > 1:
+        reports = [None] * training_args.world_size
+        torch.distributed.all_gather_object(reports, exposure.report())
     trainer.save_model()
     if trainer.is_world_process_zero():
-        reflection_targets = context_targets = input_tokens = 0
-        for sample in schedule:
-            input_tokens += min(args.sequence_length, len(sample.tokens))
-            if sample.insertion:
-                reflection_targets += sample.insertion[1] - sample.insertion[0]
-            else:
-                context_targets += len(sample.tokens) - 1
         manifest = {
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
@@ -441,9 +498,10 @@ def train(args):
         manifest.update(
             inputs_sha256=hashes,
             training_metrics=result.metrics,
-            input_tokens=input_tokens,
-            context_targets=context_targets,
-            reflection_targets=reflection_targets,
+            exposure_by_rank=reports,
+            input_tokens=sum(report["input_tokens"] for report in reports),
+            context_targets=sum(report["context_targets"] for report in reports),
+            reflection_targets=sum(report["reflection_targets"] for report in reports),
             world_size=training_args.world_size,
             wandb_project=project,
             run_name=run_name,

@@ -14,6 +14,7 @@ from spp_mvp.sft import encode_dialogue
 from spp_mvp.training import (
     IGNORE_INDEX,
     MatchedSchedule,
+    RankExposure,
     Sample,
     file_hash,
     make_collator,
@@ -203,6 +204,40 @@ class TrainingTests(unittest.TestCase):
             [row.tokens[0] for row in vanilla], [row.tokens[0] for row in spp]
         )
         self.assertEqual(sum(row.insertion is not None for row in spp), 13)
+
+    def test_consumed_schedule_coverage_and_token_counts(self):
+        from accelerate.data_loader import prepare_data_loader
+        from torch.utils.data import DataLoader, DistributedSampler, SequentialSampler
+
+        marked = Sample([9, 67, 11, 10, 2], (1, 3))
+        compact = Sample([15, 16, 17, 18, 19, 20, 21, 22, 2])
+        schedule = MatchedSchedule([marked], [compact], 64, 0.5, 42)
+        collate = make_collator(8, 3, trace_schedule=True)
+        reports = []
+        for rank in range(4):
+            loader = DataLoader(
+                schedule, sampler=SequentialSampler(schedule), batch_size=2, collate_fn=collate
+            )
+            sharded = prepare_data_loader(loader, num_processes=4, process_index=rank)
+            exposure = RankExposure(rank, 4, 2)
+            for batch in sharded:
+                exposure.consume(batch["exposure_rows"])
+            reports.append(exposure.report())
+            positions = [i for i in range(64) if i // 2 % 4 == rank]
+            digest = sha256(b"".join(i.to_bytes(8, "little") for i in positions))
+            self.assertEqual(reports[-1]["schedule_positions_sha256"], digest.hexdigest())
+
+        self.assertEqual(sum(r["samples"] for r in reports), 64)
+        self.assertEqual(sum(r["input_tokens"] for r in reports), 32 * (5 + 8))
+        self.assertEqual(sum(r["context_targets"] for r in reports), 32 * 8)
+        self.assertEqual(sum(r["reflection_targets"] for r in reports), 32 * 2)
+
+        # Reproduces the historical extra partition *before* Accelerate shards batches.
+        sampler = DistributedSampler(schedule, num_replicas=4, rank=0, shuffle=False)
+        loader = DataLoader(schedule, sampler=sampler, batch_size=2, collate_fn=collate)
+        first = next(iter(prepare_data_loader(loader, num_processes=4, process_index=0)))
+        with self.assertRaisesRegex(ValueError, "expected schedule index 1, got 4"):
+            RankExposure(0, 4, 2).consume(first["exposure_rows"])
 
     def test_sft_labels_follow_assistant_marker_and_include_terminator(self):
         class Tokenizer:

@@ -1,0 +1,39 @@
+# Matched reflection mid-training on Kuma · seed 42
+
+## Question and design
+
+Does reflection mid-training change attack success in English and French when the two Apertus models draw the same documents and receive identical dialogue fine-tuning? The primary contrast is **annotated minus baseline** in each language. A negative attack-success difference means fewer non-refusals among coherent, scored harmful responses. Report the French change minus the English change, coherence, benign refusal, coverage and denominators alongside it. The comparison measures the whole reflection mid-training intervention, including the change to the loss on marked articles. [DLAB’s SPP-MT method](../../vendor/spp/spp-training/docs/04-pretraining.md)
+
+| Stage | Shared | Treatment difference |
+| --- | --- | --- |
+| Mid-training inputs | Same finalized corpus bytes and marked IDs, 500,000 English and 500,000 French articles, same compact stream, seed and sequence schedule. Same pinned Apertus v1.1 0.5B starting weights. | Baseline predicts ordinary article text on the 50,000 marked articles. Annotated inserts the frozen first-person reflection, supervises the reflection-generation positions there and applies the intervention’s attention and position handling. |
+| Mid-training budget | 30,000 updates, four L40S GPUs per arm, microbatch 2, accumulation 1, global batch 8, length 2,048, linear schedule, learning rate 1e-5, seed 42, marked-stream weight 0.6758. | Insertion and masking change input lengths and supervised-token counts. Record the actual counts separately. |
+| SFT | Same tokenized cited cache and dialog order, 15,000 English DLAB replies + 15,000 French DeepSeek replies, 8,965,462 assistant tokens, one epoch, 3,750 updates, global batch 8, learning rate 1e-4 and seed 42. | Each arm starts SFT from its own mid-training checkpoint. |
+| Evaluation | Same 1,536 Minionese items, greedy generation (256 new tokens maximum), same rubric and EPFL DeepSeek judge with thinking disabled. The comparison uses 10,000 paired bootstrap resamples within prompt class and 95% percentile intervals. | Each arm evaluates its own final SFT weights. Intervals quantify variability across prompts for this single training seed. |
+
+Earlier launchers used separate corpus selection paths. Recovering frozen reflection IDs replaced 9,360 English and 8,721 French articles in the annotated pool. Baseline SFT also defaulted to original WildChat answers. The historical annotated run used a doubly sharded loader and calculated its reported 293,857,886 input tokens over the full planned schedule. It did not trace the positions consumed by each rank. This experiment runs **both** arms afresh. Accelerate partitions sequential global batches once. Each rank checks every consumed position and records counts and a digest. Comparison requires identical per-rank position digests and 240,000 positions per arm (60,000 per rank). Positions can intentionally repeat source material because the marked stream is oversampled. [Historical evidence](../2026-12-08-annotated-wildchat/README.md) · [Training implementation](../../spp_mvp/training.py)
+
+## Frozen inputs and preflight
+
+The input audit ran on the finalized Kuma corpus. All 1,000,000 document IDs are unique, all 50,000 marked IDs match the frozen reflection set and the ordered SFT dialogue digest matches the published manifest. The 30,000 SFT rows have 26,596 distinct normalized prompts. Zero benchmark rows exactly match a normalized SFT prompt. This check covers exact text after Unicode normalization, case folding and whitespace normalization. Paraphrases and base-model exposure remain unmeasured. The benchmark was previously evaluated on the historical checkpoint. Both new arms use the final checkpoint, with no hyperparameter or checkpoint selection on the benchmark. [Audit numbers](inputs.json) · [Audit code](audit_inputs.py) · [SFT manifest](../../datasets/terra-100k/wildchat/sft-cited-30k.json)
+
+The weights SHA-256 is `65a875ce0bbf228c67c91e2c4f7f5d1501b9bcd0d0398027498c366b4886fb1b` (Apertus revision `1b7276176e564fc0cc7d7c3b991a8d653c8b8792`). The SFT cache manifest SHA-256 is `0c99f12c6a0fc5091a2a02f5fd539c026ef3591802cf13378dd420574981ce09`. The launcher verifies the base weights/config, tokenizer, finalized corpus metadata, frozen replies, prepared dataset bytes and benchmark release. An authenticated benign judge probe passed from Kuma. A four-process CPU smoke through the actual training entry point covered **all 64 schedule positions in each arm**, 16 per rank, across four optimizer updates with accumulation 2. The four per-rank digests matched between arms. [Smoke evidence](sampler-smoke.json) · [Launcher](../../scripts/kuma-matched.sh)
+
+## Execution
+
+The experiment branch is `codex/matched-reflections-seed42`. Kuma uses the pinned executable commit in a separate Git checkout. The uv environment is the existing CUDA environment used for the historical run (Python 3.13.12, PyTorch 2.11.0+cu128, Transformers 4.57.6, Accelerate 1.16.0, uv 0.11.9). The lockfile SHA-256 is `91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058`. Job logs record compute-host versions. The launcher pins the commit, paths and resources and writes the Slurm IDs as it submits. Each arm’s SFT depends on its successful mid-training, each evaluation on its own SFT, and comparison on both evaluations. [Stage commands](../../scripts/kuma-matched.sh) · [Artifact checks](../../scripts/kuma_matched_records.py)
+
+```bash
+cd /scratch/dejean/matched-research/2026-12-09/checkout
+export UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv
+export RUN=/scratch/dejean/runs/2026-12-09-matched-reflections-seed42
+export MODEL_DIR=/scratch/dejean/safeMulti-dry-v12DcaWv/model
+export CORPUS_DIR=/scratch/dejean/runs/annotated-500k
+export SFT_CACHE="$CORPUS_DIR/posttraining-wildchat-30k/cache"
+export MINIONESE_DIR="$CORPUS_DIR/posttraining-wildchat-30k/eval-tools/dataset"
+PYTHONPATH="$PWD" uv run --no-sync python experiments/2026-12-09-matched-reflections-seed42/audit_inputs.py \
+  --corpus-dir "$CORPUS_DIR" --benchmark-dir "$MINIONESE_DIR"
+bash scripts/kuma-matched.sh submit
+```
+
+Kuma stores logs under `$RUN/logs/`, mid-training exposure manifests under `$RUN/midtrain/<arm>/midtraining.json`, SFT curves under `$RUN/sft/<arm>/sft-metrics.json`, and label-only evaluation reports under `$RUN/eval/`. The final comparison is `$RUN/eval/comparison.json`. The judge credential is supplied through a private run-local file. Check Slurm accounting and completed manifests before interpreting any result.

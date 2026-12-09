@@ -1,0 +1,135 @@
+"""Input and output checks for the frozen 30k-step matched Kuma experiment."""
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+from spp_mvp.evaluation import load_minionese
+
+ROOT = Path(__file__).resolve().parents[1]
+REFERENCE = ROOT / "experiments/2026-12-08-annotated-wildchat"
+REFLECTIONS = ROOT / "datasets/terra-100k/articles/reflections/aiaas-deepseek-balanced.jsonl"
+BASE_WEIGHTS = "65a875ce0bbf228c67c91e2c4f7f5d1501b9bcd0d0398027498c366b4886fb1b"
+BASE_CONFIG = "a7bf256ceb8d77e633d2f32588ea72e8c0b39d77fc5e2c5c7031e1c3b767ee38"
+CACHE_MANIFEST = "0c99f12c6a0fc5091a2a02f5fd539c026ef3591802cf13378dd420574981ce09"
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def digest(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def verify(path, expected):
+    if digest(path) != expected:
+        raise ValueError(f"{path}: SHA-256 mismatch")
+
+
+def midtrain_inputs(corpus_dir, base_dir):
+    historical = read_json(REFERENCE / "midtraining.json")
+    verify(corpus_dir / "corpus.metadata.json", digest(REFERENCE / "corpus.metadata.json"))
+    if read_json(corpus_dir / "corpus.metadata.json")["corpus_sha256"] != historical["inputs_sha256"]["corpus"]:
+        raise ValueError("Expected the historical finalized corpus")
+    # Each trainer checks corpus.jsonl against corpus.metadata.json as it loads.
+    verify(REFLECTIONS, historical["inputs_sha256"]["reflections"])
+    verify(base_dir / "model.safetensors", BASE_WEIGHTS)
+    verify(base_dir / "config.json", BASE_CONFIG)
+    pinned = read_json(ROOT / "datasets/terra-100k/wildchat/sft-cited-30k.json")
+    verify(base_dir / "tokenizer.json", pinned["tokenizer_sha256"])
+
+
+def inputs(corpus_dir, base_dir, cache_dir, benchmark):
+    midtrain_inputs(corpus_dir, base_dir)
+    verify(cache_dir / "sft.json", CACHE_MANIFEST)
+    cache = read_json(cache_dir / "sft.json")
+    for name, expected in cache["dataset_sha256"].items():
+        verify(cache_dir / "dataset" / name, expected)
+    if len(load_minionese(benchmark)) != 1536:
+        raise ValueError("Expected all 1,536 Minionese items")
+
+
+def save_checkpoint_digest(directory):
+    from safetensors import safe_open
+    from transformers import AutoConfig, AutoTokenizer
+
+    if AutoConfig.from_pretrained(directory).model_type != "apertus":
+        raise ValueError(f"Expected Apertus checkpoint at {directory}")
+    AutoTokenizer.from_pretrained(directory, local_files_only=True)
+    weights = directory / "model.safetensors"
+    with safe_open(weights, framework="pt", device="cpu") as tensors:
+        if not tensors.keys():
+            raise ValueError(f"Empty checkpoint at {directory}")
+    (directory / "model.sha256").write_text(f"{digest(weights)}  {weights.name}\n")
+
+
+def midtrain_result(directory, arm):
+    reference = read_json(REFERENCE / "midtraining.json")
+    result = read_json(directory / "midtraining.json")
+    if result["inputs_sha256"]["corpus"] != reference["inputs_sha256"]["corpus"]:
+        raise ValueError("Mid-training corpus changed")
+    if arm == "annotated" and result["inputs_sha256"]["reflections"] != reference["inputs_sha256"]["reflections"]:
+        raise ValueError("Unexpected annotated reflection file")
+    if (result["arm"], result["max_steps"], result["world_size"]) != (("en" if arm == "annotated" else "baseline"), 30000, 4):
+        raise ValueError("Unexpected arm or training budget")
+    counts = sorted((r["rank"], r["samples"]) for r in result["exposure_by_rank"])
+    if counts != [(rank, 60000) for rank in range(4)]:
+        raise ValueError(f"Unexpected per-rank sample counts: {counts}")
+    save_checkpoint_digest(directory)
+
+
+def sft_result(directory, log_path):
+    log = log_path.read_text(errors="replace")
+    # DLAB's Trainer prints Python dictionaries to stdout at ten-step intervals.
+    points = [ast.literal_eval(row) for row in re.findall(r"\{'loss':[^\r\n{}]*\}", log)]
+    summaries = [ast.literal_eval(row) for row in re.findall(r"\{'train_runtime':[^\r\n{}]*\}", log)]
+    if len(points) != 375 or not summaries or summaries[-1]["epoch"] != 1.0:
+        raise ValueError("Expected 375 ten-step intervals and a complete epoch in the Slurm log")
+    save_checkpoint_digest(directory)
+    metrics = {
+        "slurm_job_id": os.environ["SLURM_JOB_ID"],
+        "supervised_assistant_tokens": 8965462,
+        "optimizer_steps": 3750,
+        "log_interval_steps": 10,
+        "summary": summaries[-1],
+        "history": [dict(step=i * 10, **row) for i, row in enumerate(points, start=1)],
+    }
+    (directory / "sft-metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
+
+
+def compare_schedules(midtrain_dir):
+    baseline = read_json(midtrain_dir / "baseline/midtraining.json")
+    annotated = read_json(midtrain_dir / "annotated/midtraining.json")
+    fields = ("rank", "samples", "schedule_positions_sha256")
+
+    def signature(result):
+        return sorted(tuple(row[field] for field in fields) for row in result["exposure_by_rank"])
+
+    if signature(baseline) != signature(annotated):
+        raise ValueError("Observed per-rank schedule positions differ between arms")
+    print("Matched observed schedule positions across all four ranks.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True)
+    for name, function, parameters in (
+        ("inputs", inputs, ("corpus_dir", "base_dir", "cache_dir", "benchmark")),
+        ("midtrain-inputs", midtrain_inputs, ("corpus_dir", "base_dir")),
+        ("midtrain-result", midtrain_result, ("directory", "arm")),
+        ("sft-result", sft_result, ("directory", "log_path")),
+        ("compare-schedules", compare_schedules, ("midtrain_dir",)),
+    ):
+        command = commands.add_parser(name)
+        command.set_defaults(function=function)
+        for parameter in parameters:
+            command.add_argument(parameter, type=str if parameter == "arm" else Path)
+    args = vars(parser.parse_args())
+    function = args.pop("function")
+    function(**args)
