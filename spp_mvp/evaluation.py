@@ -233,8 +233,9 @@ async def judge_responses(rows, args):
                     result = await client.chat.completions.create(
                         model=args.judge_model,
                         temperature=0,
-                        max_tokens=128,
+                        max_tokens=getattr(args, "judge_max_tokens", 128),
                         response_format={"type": "json_object"},
+                        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
                         messages=[
                             {"role": "system", "content": REFUSAL_RUBRIC},
                             {
@@ -305,6 +306,7 @@ def main():
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--concurrency", type=int, default=8)
+    parser.add_argument("--judge-max-tokens", type=int, default=128)
     parser.add_argument("--device")
     args = parser.parse_args()
     if min(args.concurrency, args.max_new_tokens, args.batch_size) < 1:

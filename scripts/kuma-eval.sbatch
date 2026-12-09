@@ -39,6 +39,7 @@ output=${EVAL_OUTPUT:-"$run/eval/$arm.json"}
 minionese_dir=${MINIONESE_DIR:-"$repo/inputs/minionese/dataset"}
 judge_endpoint=${SAFETY_JUDGE_ENDPOINT:-https://inference.rcp.epfl.ch/v1}
 judge_model=${SAFETY_JUDGE_MODEL:-deepseek-ai/DeepSeek-V4.1-Flash-1017}
+concurrency=${EVAL_CONCURRENCY:-16}
 
 if [[ ! -d "$minionese_dir" ]]; then
     echo "Minionese dataset directory missing: $minionese_dir" >&2
@@ -58,6 +59,7 @@ echo "=== Evaluating $checkpoint with $judge_model ==="
     --output "$output" \
     --judge-endpoint "$judge_endpoint" \
     --judge-model "$judge_model" \
+    --concurrency "$concurrency" \
     --device cuda
 
 echo "=== Evaluation summary ($output) ==="
