@@ -1,5 +1,7 @@
 # Matched reflection mid-training on Kuma · seed 42
 
+The [course workspace guide](SHARING.md) gives teammates the shared source, inputs and checkpoint paths at `/work/cs-433/safemulti`.
+
 ## Response data and generation code
 
 | Artifact | File and purpose |
