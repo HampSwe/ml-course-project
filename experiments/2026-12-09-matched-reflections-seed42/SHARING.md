@@ -1,10 +1,10 @@
 # SafeMulti course workspace
 
-The course share is `/work/cs-433/safemulti` on Kuma. Files belong to `dejean:hpc-courses-cs-433`, with course-group read access and directory traversal. Teammates with CS-433 cluster access can read this folder directly.
+The course share entry point is `/work/cs-433/safemulti` on Kuma. The course filesystem hit its quota during publication. Large artifacts are stored at `/scratch/dejean/safemulti` and linked from the course entry point. Files belong to `dejean:hpc-courses-cs-433`, with course-group read access and directory traversal. Teammates with CS-433 cluster access can read this folder directly.
 
 | Path under the share | Contents |
 | --- | --- |
-| `code/` | Snapshot of the GitHub source, docs, accepted IDs, teacher replies and metrics. `SOURCE_COMMIT` identifies its revision. Large Git LFS files in this snapshot are pointers. The effective training corpus is provided under `inputs/`. |
+| `code/` | Snapshot of the GitHub source, docs, accepted IDs, teacher replies and metrics. `SOURCE_COMMIT` identifies its revision. The source snapshot includes its expanded Git LFS data files. The effective training corpus is provided under `inputs/`. |
 | `inputs/finalized-corpus/` | The repaired million-document corpus, metadata and checksums used by both arms. |
 | `inputs/sft-cache/` | The shared tokenized bilingual cited SFT data, tokenizer, template and audit manifest. |
 | `inputs/minionese/` | The frozen benchmark files. |
@@ -18,4 +18,4 @@ The publisher copies completed artifacts and verifies checkpoint hashes before p
 
 Run `cd <checkpoint directory> && sha256sum --check SHA256SUMS` to verify a copied bundle. To load a model, use its absolute path with Transformers in a compatible uv-managed environment. Set your own output directory for subsequent work.
 
-The publisher is [scripts/kuma-share.sh](../../scripts/kuma-share.sh). It can be refreshed by the owner with `bash scripts/kuma-share.sh` on Kuma. A final dependent publication job is recorded in the run README after submission. The shared source snapshot is separate from the pinned checkout executing the training jobs.
+Scratch retention applies to the linked large artifacts. The publisher is [scripts/kuma-share.sh](../../scripts/kuma-share.sh). It can be refreshed by the owner with `bash scripts/kuma-share.sh` on Kuma. A final dependent publication job is recorded in the run README after submission. The shared source snapshot is separate from the pinned checkout executing the training jobs.

@@ -2,7 +2,7 @@
 # Copy completed SafeMulti artifacts into the course workspace.
 set -euo pipefail
 umask 027
-share=${SAFEMULTI_SHARE:-/work/cs-433/safemulti}
+share=${SAFEMULTI_SHARE:-/scratch/dejean/safemulti}
 source_root=${SAFEMULTI_RUNS:-/scratch/dejean/runs}
 historical="$source_root/annotated-500k"
 paired="$source_root/2026-12-09-matched-reflections-seed42"
