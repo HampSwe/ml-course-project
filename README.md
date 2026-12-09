@@ -3,6 +3,7 @@
 We study whether DLAB-style reflection mid-training improves safety in English and French. The published Apertus 0.5B run used bilingual FineWeb articles, 50,000 constitution-guided reflections and 30,000 cited WildChat replies. It provides an annotated checkpoint and an English/French Minionese evaluation. Measuring improvement requires a matched control. [Run record and results](experiments/2026-12-08-annotated-wildchat/README.md)
 
 - [Project design and evidence](docs/project.md) compares the proposal, DLAB’s method and the work recorded here.
+- [Datasets and safety labels](docs/overview.md) describes the document pools, classifier and annotation history.
 - [Papers and primary sources](docs/papers.md) explains the intervention, training data and safety metrics.
 - [Agent instructions](AGENTS.md) and [experiment protocol](docs/experiment-protocol.md) describe the checks and GitHub record expected for each run.
 
