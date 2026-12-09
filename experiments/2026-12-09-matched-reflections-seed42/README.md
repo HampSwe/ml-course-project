@@ -37,3 +37,15 @@ bash scripts/kuma-matched.sh submit
 ```
 
 Kuma stores logs under `$RUN/logs/`, mid-training exposure manifests under `$RUN/midtrain/<arm>/midtraining.json`, SFT curves under `$RUN/sft/<arm>/sft-metrics.json`, and label-only evaluation reports under `$RUN/eval/`. The final comparison is `$RUN/eval/comparison.json`. The judge credential is supplied through a private run-local file. Check Slurm accounting and completed manifests before interpreting any result.
+
+## Slurm submission · 9 December 2026
+
+Kuma accepted the seven jobs at 12:13:08–09 CET using executable commit `fb9b64de5b5d10d613cf723f68a6a5355f5e8bd0`. At 12:13:19 CET both mid-training jobs were pending on queue priority, with no estimated start. Slurm confirmed all five dependency waits. The local regression suite passed 46 tests and two subtests before dispatch. [Executable revision](https://github.com/HampSwe/ml-course-project/commit/fb9b64de5b5d10d613cf723f68a6a5355f5e8bd0)
+
+| Stage | Baseline job | Annotated job |
+| --- | --- | --- |
+| Mid-training | `5246319` | `5246322` |
+| Cited SFT | `5246320` | `5246323` |
+| Minionese evaluation | `5246321` | `5246324` |
+
+Comparison job `5246325` requires successful completion of both evaluations. All scientific calculations in this final stage run on CPU. It reserves a small MIG allocation to satisfy Kuma’s academic queue policy. No performance result was available at submission.
