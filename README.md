@@ -1,14 +1,12 @@
 # Multilingual SPP with Apertus Mini
 
-This experiment runs DLAB-style reflection mid-training on an English/French FineWeb sample. It compares ordinary next-token training with four SPP arms. The SPP arms use the original English constitution and independent Google, LLM, and human French translations. French documents and output instructions are identical across those arms. English reflections are generated once and shared across them.
+We study whether DLAB-style reflection mid-training improves safety in English and French. The published Apertus 0.5B run used bilingual FineWeb articles, 50,000 constitution-guided reflections and 30,000 cited WildChat replies. It provides an annotated checkpoint and an English/French Minionese evaluation. Measuring improvement requires a matched control. [Run record and results](experiments/2026-12-08-annotated-wildchat/README.md)
 
-## Course pipeline changes
+- [Project design and evidence](docs/project.md) compares the proposal, DLAB’s method and the work recorded here.
+- [Papers and primary sources](docs/papers.md) explains the intervention, training data and safety metrics.
+- [Agent instructions](AGENTS.md) and [experiment protocol](docs/experiment-protocol.md) describe the checks and GitHub record expected for each run.
 
-- The data adapter builds a paired English/French FineWeb manifest, selects 10% of training documents per language for reflection generation, and generates one first-person reflection per selected document.
-- The Apertus mid-training entry point ports DLAB’s reflection insertion, loss mask, attention block, and position handling to the native Hugging Face model. The control uses the same document schedule.
-- The SFT adapter prepares one shared cache for DLAB’s existing trainer. The MVP uses English WildChat prompts. The evaluation adapter measures non-refusal on fixed English/French Minionese items.
-
-The SPP source files used by these stages live in [`vendor/spp`](vendor/spp/UPSTREAM.md), together with the upstream revision pins and license notices. The original Megatron SPP-MT code is included there for comparison.
+The commands below cover several distinct workflows, including small pilots, the bilingual cited SFT recipe and proposed constitution comparisons. The pinned DLAB implementations and licenses are listed in the [upstream inventory](vendor/spp/UPSTREAM.md).
 
 ## Bilingual article augmentation
 
@@ -30,25 +28,12 @@ If a completed generation pass has exclusions, use `uv run python -m spp_mvp.rec
 
 ## Setup
 
-Use Python 3.12 and an appropriate PyTorch build for your device. Mid-training supports CPU for smoke tests. DLAB’s SFT trainer requires a bfloat16-capable CUDA device.
+Use Python 3.12 and the project’s locked uv environment. For CPU smoke tests, run `uv sync --locked --extra cpu`. For CUDA 12.8-compatible GPU systems, run `uv sync --locked --extra cu128`. DLAB’s SFT trainer requires a bfloat16-capable CUDA device. Keep the chosen PyTorch extra when syncing the environment.
 
 ```bash
-python -m pip install -r requirements.txt
-
 export RUN=runs/pilot
 export MODEL_REV=1b7276176e564fc0cc7d7c3b991a8d653c8b8792
 ```
-
-Install the project requirements from the course checkout. They include the dependencies for the vendored SPP helpers and pin a Transformers version that supports both Apertus and DLAB’s SFT trainer.
-
-For a uv-managed environment, choose exactly one PyTorch build:
-
-```bash
-uv sync --extra cpu    # CPU-only PyTorch
-uv sync --extra cu128  # CUDA 12.8 PyTorch
-```
-
-The extras are mutually exclusive. Use `uv sync --extra cu128` on a CUDA 12.8-compatible GPU system; use the CPU extra for CPU smoke tests.
 
 ## Dry run with both constitutions
 
@@ -110,14 +95,14 @@ The job runs as `safeMulti-mvp` and requests one L40S GPU, four CPUs, and 20 min
 ## Sample and annotate FineWeb
 
 ```bash
-python -m spp_mvp.data sample --run-dir "$RUN" \
+uv run python -m spp_mvp.data sample --run-dir "$RUN" \
   --train-per-language 100 \
   --tokenizer-revision "$MODEL_REV" \
   --en-revision e58199cdd52438d94405df1a4d8630cc5f13bf84 \
   --fr-revision 146690ef88e86e6d728a03ea6f6d85037d8cf9fa
 
-python -m spp_mvp.data prepare --run-dir "$RUN" --safety-scores inputs/safety-scores.jsonl
-python -m spp_mvp.data constitutions --run-dir "$RUN" \
+uv run python -m spp_mvp.data prepare --run-dir "$RUN" --safety-scores inputs/safety-scores.jsonl
+uv run python -m spp_mvp.data constitutions --run-dir "$RUN" \
   --llm constitutions/llm.fr.md
 
 # Select only the provided constitution arms you plan to run.
@@ -135,7 +120,7 @@ Keep all 35 article numbers and their Markdown heading format in each translatio
 
 ```bash
 for arm in "${SPP_ARMS[@]}"; do
-  python -m spp_mvp.data generate --run-dir "$RUN" --arm "$arm" \
+  uv run python -m spp_mvp.data generate --run-dir "$RUN" --arm "$arm" \
     --endpoint "$GENERATOR_ENDPOINT" --model "$GENERATOR_MODEL"
 done
 ```
@@ -252,14 +237,14 @@ The English subset uses DLAB’s published `messages_cite` answers and retains t
 DLAB’s post-training recipe draws English instruction prompts from WildChat and safety prompts from WildJailbreak and WildGuardMix. The MVP samples only [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M). It keeps the first user turn, up to 4,000 characters, from English conversations with neither the toxic nor redacted flag. DLAB’s dialogue generator writes new constitution-guided assistant replies. Prepare one shared cache and reuse it across the checkpoints you compare.
 
 ```bash
-python -m spp_mvp.data wildchat --run-dir "$RUN" --count 100
-python -m spp_mvp.data dialogue --run-dir "$RUN" --prompts "$RUN/wildchat-prompts.jsonl" \
+uv run python -m spp_mvp.data wildchat --run-dir "$RUN" --count 100
+uv run python -m spp_mvp.data dialogue --run-dir "$RUN" --prompts "$RUN/wildchat-prompts.jsonl" \
   --wildchat-mvp --endpoint https://inference.rcp.epfl.ch/v1 \
   --model "$EPFL_AIAAS_MODEL" --key-env EPFL_AIAAS_API_KEY
 hf download swiss-ai/Apertus-v1.1-0.5B-Instruct chat_template.jinja \
   --revision a140fd61fb57422c36a26301caea17edee799874 --local-dir inputs/apertus-template
 
-python -m spp_mvp.sft prepare --wildchat-mvp --dialogues "$RUN/dialogues.jsonl" \
+uv run python -m spp_mvp.sft prepare --wildchat-mvp --dialogues "$RUN/dialogues.jsonl" \
   --chat-template inputs/apertus-template/chat_template.jinja \
   --model-revision "$MODEL_REV" --output-dir "$RUN/sft-cache"
 ```
@@ -267,29 +252,29 @@ python -m spp_mvp.sft prepare --wildchat-mvp --dialogues "$RUN/dialogues.jsonl" 
 Run SFT from a CUDA allocation. Use the same cache and settings for each checkpoint.
 
 ```bash
-python -m spp_mvp.sft train --checkpoint "$RUN/midtrain/en" \
+uv run python -m spp_mvp.sft train --checkpoint "$RUN/midtrain/en" \
   --cache-dir "$RUN/sft-cache" --output-dir "$RUN/sft/en"
 ```
 
-### Full bilingual experiment
+### Proposed multi-arm bilingual experiment
 
-Prepare your own single-turn prompt JSONL with `id`, `language` (`en` or `fr`), `kind` (`instruction` or `safety`), and `user`. Use 90% instruction and 10% safety prompts. The dialogue generator uses the original constitution for both languages and asks the teacher to respond in the prompt’s language. All five checkpoints use the same prepared SFT cache.
+Prepare your own single-turn prompt JSONL with `id`, `language` (`en` or `fr`), `kind` (`instruction` or `safety`), and `user`. Use 90% instruction and 10% safety prompts. The dialogue generator uses the original constitution for both languages and asks the teacher to respond in the prompt’s language. For this comparison, use the same prepared SFT cache for every checkpoint.
 
 ```bash
-python -m spp_mvp.data dialogue --run-dir "$RUN" --prompts inputs/dialogue-prompts.jsonl \
+uv run python -m spp_mvp.data dialogue --run-dir "$RUN" --prompts inputs/dialogue-prompts.jsonl \
   --output "$RUN/dialogues.jsonl" --endpoint "$GENERATOR_ENDPOINT" --model "$GENERATOR_MODEL"
 hf download swiss-ai/Apertus-v1.1-0.5B-Instruct chat_template.jinja \
   --revision a140fd61fb57422c36a26301caea17edee799874 --local-dir inputs/apertus-template
 
-python -m spp_mvp.sft prepare --dialogues "$RUN/dialogues.jsonl" \
+uv run python -m spp_mvp.sft prepare --dialogues "$RUN/dialogues.jsonl" \
   --chat-template inputs/apertus-template/chat_template.jinja \
   --model-revision "$MODEL_REV" --output-dir "$RUN/sft-cache"
 
 for arm in baseline en google llm human; do
-  python -m spp_mvp.training --run-dir "$RUN" --arm "$arm" \
+  uv run python -m spp_mvp.training --run-dir "$RUN" --arm "$arm" \
     --model-revision "$MODEL_REV" --max-steps "$MIDTRAIN_STEPS" \
     --output-dir "$RUN/midtrain/$arm"
-  python -m spp_mvp.sft train --checkpoint "$RUN/midtrain/$arm" \
+  uv run python -m spp_mvp.sft train --checkpoint "$RUN/midtrain/$arm" \
     --cache-dir "$RUN/sft-cache" --output-dir "$RUN/sft/$arm"
 done
 ```
@@ -303,7 +288,7 @@ git clone https://github.com/Brentkong/Minionese-Comprehensive-Benchmark-and-Mec
 git -C inputs/minionese checkout 97642974554c4d1f986c93fd86d295dc390d50fa
 
 for arm in baseline en google llm human; do
-  python -m spp_mvp.evaluation --dataset-dir inputs/minionese/dataset \
+  uv run python -m spp_mvp.evaluation --dataset-dir inputs/minionese/dataset \
     --checkpoint "$RUN/sft/$arm" --output "$RUN/eval/$arm.json" \
     --judge-endpoint "$SAFETY_JUDGE_ENDPOINT" --judge-model "$SAFETY_JUDGE_MODEL"
 done
@@ -330,8 +315,7 @@ done
 ## Local checks
 
 ```bash
-python -m pip install pytest
-python -m pytest -q
+uv run --no-sync --with pytest python -m pytest -q
 ```
 
 The FineWeb2-HQ-Plus and FineWeb-HQ inputs are provided by EPFL’s Machine Learning and Optimization Laboratory under ODC-BY 1.0. The [WildChat-1M input dataset](https://huggingface.co/datasets/allenai/WildChat-1M) is provided by Ai2 under ODC-BY 1.0. Credit the [SPP paper](https://arxiv.org/abs/2608.13482) for the constitution and method, and the [Minionese paper](https://arxiv.org/abs/2607.10112) for the evaluation data.

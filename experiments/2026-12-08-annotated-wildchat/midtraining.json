@@ -1,0 +1,35 @@
+{
+  "run_dir": "/scratch/dejean/runs/annotated-500k",
+  "output_dir": "/scratch/dejean/runs/annotated-500k/midtrain/en",
+  "arm": "en",
+  "reflections": "/scratch/dejean/ml-course-project-5c48aa9-642kLT/datasets/terra-100k/articles/reflections/aiaas-deepseek-balanced.jsonl",
+  "model": "/scratch/dejean/safeMulti-dry-v12DcaWv/model",
+  "model_revision": "1b7276176e564fc0cc7d7c3b991a8d653c8b8792",
+  "max_steps": 30000,
+  "sequence_length": 2048,
+  "reflection_budget": 128,
+  "annotated_weight": 0.6758,
+  "batch_size": 2,
+  "gradient_accumulation_steps": 1,
+  "learning_rate": 1e-05,
+  "seed": 42,
+  "wandb": false,
+  "run_name": "en",
+  "inputs_sha256": {
+    "corpus": "fa6f58a8464f3f1a141ba4a76ca2048e936ed1defad182772ab708c491feb996",
+    "reflections": "8243018fbd2d0725d50e5deb14bfe8e46570bdab5734b7773ab81d28df23be95"
+  },
+  "training_metrics": {
+    "train_runtime": 29851.4516,
+    "train_samples_per_second": 8.04,
+    "train_steps_per_second": 1.005,
+    "total_flos": 8.969206628352e+17,
+    "train_loss": 2.6638265260100367,
+    "epoch": 4.0
+  },
+  "input_tokens": 293857886,
+  "context_targets": 159350784,
+  "reflection_targets": 13082894,
+  "world_size": 4,
+  "wandb_project": null
+}
