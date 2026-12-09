@@ -110,12 +110,12 @@ Nothing has been trained in a third language. The training, post-training and ev
 | | Swahili | Turkish |
 |---|---|---|
 | Documents in FineWeb2-HQ-Plus | 124,878 | 8,149,819 |
-| Unsafe rate (Haiku) | 7.2% of 1,000 | 8.0% of 300 |
+| Unsafe rate (Haiku) | 7.2% of 1,000 | 5.5% of 250,000 |
 | Base Apertus 0.5B writes it coherently | no | yes |
 | Conversations in WildChat | about 370 | about 5,600 |
 | In Minionese | yes | yes |
 
-Swahili was dropped for these reasons. For Turkish, 250,000 random documents were being drawn on 8 December to be scored by Haiku.
+Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-Plus documents were scored by Haiku on 8 December. 13,828 are unsafe, and their IDs are in `runs/safety/tr-hqplus-250k.unsafe-ids.txt`. None has a reflection yet. The scores are in git. The document texts are not, but `spp_mvp.safety sample --dataset fineweb2-hq-plus-tr --count 250000 --per-group 100` draws the same documents again.
 
 ## 8. Open points
 
@@ -132,6 +132,7 @@ Swahili was dropped for these reasons. For Turkish, 250,000 random documents wer
 | Unsafe IDs of the two pools | `runs/safety/{en-hq,fr-hqplus}-500k.unsafe-ids.txt` | yes |
 | Scores of the 20,000 earlier annotated documents | `runs/safety/terra-annotated.all-scores.jsonl` | yes |
 | Their unsafe IDs | `runs/safety/terra-annotated.unsafe-ids.txt`, `terra-annotated-en.unsafe-ids.txt` | yes |
+| Scores and unsafe IDs of the 250,000 Turkish documents | `runs/safety/tr-hqplus-250k.scores.jsonl`, `tr-hqplus-250k.unsafe-ids.txt` | yes (scores in Git LFS) |
 | Flagged French documents and their scores | `runs/safety/fr-flagged-0.8.jsonl`, `fr-flagged-0.8.scores.jsonl` | no |
 | The classifier | `runs/safety/custom-fw-unsafe-flagger/` | no |
 | Terra corpus, reflections and ID lists | `datasets/terra-100k/articles/` | yes (large files in Git LFS) |
