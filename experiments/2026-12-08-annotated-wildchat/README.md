@@ -2,6 +2,8 @@
 
 Kuma completed the annotated English/French arm on 8 December 2026. This retrospective record connects the scheduler, the actual training inputs, the two checkpoints and the published evaluation. It covers a single training seed and one SFT epoch. The [project guide](../../docs/project.md) explains the proposed control and the differences from DLAB.
 
+The [archived selection, SFT preparation and evaluation scripts](source/README.md) are verified copies of the programs kept on Kuma.
+
 ## Execution
 
 All times are local to Kuma (CET, UTC+1) on 8 December. Slurm reported `COMPLETED` and exit `0:0` for all three jobs.

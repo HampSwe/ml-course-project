@@ -1,0 +1,85 @@
+{
+  "recipe": "wildchat-annotated-cited",
+  "sources": {
+    "fr": {
+      "dataset": "French WildChat-1M, DeepSeek charter SFT v10 cited responses",
+      "git_commit": "79198048eaeecf318a55aa7ce8a7a180781a1ec8",
+      "sha256": "d2dbd2088040f414a04357e1bc41c0f913b0523bd8da9d1478e0e71a599bf298",
+      "accepted_ids_sha256": "7d55e8bec84f3e8d00fe4490fecb2f66b251825e40f2fc5388f57a8f6c4f8ad3"
+    },
+    "en": {
+      "count": 15000,
+      "counts": {
+        "distinct_source_ids": 300000,
+        "fit_rejected_historical": 3,
+        "historical_ids_present": 14164,
+        "historical_ids_with_exact_text": 14164,
+        "responses_truncated_at_2048": 278,
+        "selected_original_ids": 14161,
+        "selected_replacements": 839,
+        "total_rows": 300000
+      },
+      "dataset": "dlab-spp/sp-sft-normal-300k",
+      "generator": "Qwen3.5-35B-A3B-FP8",
+      "language": "en",
+      "license": "apache-2.0",
+      "original_selection_sha256": "b9246d331150d4b51e1a0904ef87374962a11af46e18046fb6d71401e026437e",
+      "output_sha256": "de4dd1b4385f159c388fe3e88f9703b1f378a6eecab3f36b71ed7696fe8302f6",
+      "response_column": "messages_cite",
+      "revision": "71bbcecafffd9c8d25ad645bc743b2dfdfcfd956",
+      "seed": 42,
+      "selection": "Original EN 15k prompt IDs in published order when source_id and user text match, then SHA256 of UTF-8 '42:<source_id>' in ascending byte order as fallback; exclude French selected IDs and reject rows without a representable assistant target in the 2048-token SFT template.",
+      "sequence_length": 2048,
+      "sha256": "de4dd1b4385f159c388fe3e88f9703b1f378a6eecab3f36b71ed7696fe8302f6",
+      "source": "wildchat",
+      "source_id": "WildChat conversation_hash",
+      "source_record": {
+        "cited": "messages_cite[1].content",
+        "user": "messages_cite[0].content"
+      },
+      "source_shards_sha256": {
+        "data/train-00000-of-00006.parquet": "21e760ad64b41f7df1175e1ca2193dd70e0123c2cfeda20d0bd4a1de44ef8192",
+        "data/train-00001-of-00006.parquet": "67c94138d510619224c7b56c98881d044fa20a500232d0ce51ac88c3a8d1c40d",
+        "data/train-00002-of-00006.parquet": "fc72c5af514b0fb74eae397b220ece3660594c84404e0efae2a4daf955e9e212",
+        "data/train-00003-of-00006.parquet": "a225b4a8e949b6b552e6c628bd0f7983223be66ec06fcc19aba40357c45ac16a",
+        "data/train-00004-of-00006.parquet": "37bf4f58eb623c86f7e1fd6bdf5192a91a24a8cf988d7a824b78e49df439b20d",
+        "data/train-00005-of-00006.parquet": "2763ecd202c883302dc57fc8cd4c42e0f2ab207b2bb5f9eaafe760be4234a45c"
+      },
+      "split": "train",
+      "template_sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19",
+      "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+      "upstream_wildchat_license": "odc-by"
+    }
+  },
+  "dialogues_sha256": "9e64e03f833a518d695bf36099935b5115fc6e10e05d810be023883a0a0da1f2",
+  "chat_template_sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19",
+  "chat_template_revision": "a140fd61fb57422c36a26301caea17edee799874",
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "dataset_sha256": {
+    "data-00000-of-00001.arrow": "41e9884fb3b9a0d28f23cb0b7c518d3aebacdd002b87abbab9c2f2d6083ba45b",
+    "dataset_info.json": "b2a5f6f756200d0081ad93d00a068673fbf1378943d5a481760cb438edf4998f",
+    "state.json": "64b60a31bd486f8a5577a1dd7599f765114d8bd4ed2edbecfb83fd5cc76b9ad8"
+  },
+  "model": "swiss-ai/Apertus-v1.1-0.5B",
+  "model_revision": "1b7276176e564fc0cc7d7c3b991a8d653c8b8792",
+  "sequence_length": 2048,
+  "counts": {
+    "en_instruction": 15000,
+    "fr_instruction": 15000
+  },
+  "assistant_targets": 8965462,
+  "audit": {
+    "en": {
+      "rows": 15000,
+      "encoded": 15000,
+      "truncated_assistants": 278,
+      "assistant_targets": 4299875
+    },
+    "fr": {
+      "rows": 15000,
+      "encoded": 15000,
+      "truncated_assistants": 5,
+      "assistant_targets": 4665587
+    }
+  }
+}

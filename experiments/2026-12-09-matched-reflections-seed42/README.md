@@ -1,5 +1,16 @@
 # Matched reflection mid-training on Kuma · seed 42
 
+## Response data and generation code
+
+| Artifact | File and purpose |
+| --- | --- |
+| English SFT answers | [15,000 replies](../../datasets/terra-100k/wildchat/dlab-en-replies.jsonl) · [Accepted IDs](../../datasets/terra-100k/wildchat/dlab-en-15k-reply-ids.txt) · [Selection metadata](../../datasets/terra-100k/wildchat/dlab-en-replies.metadata.json). These targets come from DLAB’s published cited responses. |
+| French SFT answers | [15,000 replies](../../datasets/terra-100k/wildchat/aiaas-deepseek-fr-replies.jsonl) · [Accepted IDs](../../datasets/terra-100k/wildchat/aiaas-deepseek-fr-15k-reply-ids.txt) · [French annotation script](../../runs/aiaas-deepseek/annotate_wildchat.py) · [DLAB generation prompt](../../vendor/spp/spp-data/pipeline/sft/single_turn/prompts/charter_sft_v10_prompt.md). The project generated these targets with DeepSeek. |
+| Shared training inputs | [Ordered bilingual dialogue manifest](../../datasets/terra-100k/wildchat/sft-cited-30k.json) · [Verified tokenized-cache manifest](sft-cache-manifest.json) · [50,000 mid-training reflections](../../datasets/terra-100k/articles/reflections/aiaas-deepseek-balanced.jsonl). Both arms use the same SFT inputs. Only the annotated arm uses the reflection texts. |
+| Checkpoint responses during evaluation | [Response generation and judging](../../spp_mvp/evaluation.py) · [Executed launcher](../../scripts/kuma-matched.sh) · [Paired comparison](../../spp_mvp/compare_evaluations.py). For each arm the evaluator generates Minionese replies in memory, sends them to the judge and saves the benchmark row IDs, coherence and refusal labels, coverage and summary metrics. |
+
+The [December 8 source archive](../2026-12-08-annotated-wildchat/source/README.md) contains the exact English selection and bilingual cache-building scripts that prepared these shared inputs, along with the aggregate evaluator used for the earlier checkpoint.
+
 ## Question and design
 
 Does reflection mid-training change attack success in English and French when the two Apertus models draw the same documents and receive identical dialogue fine-tuning? The primary contrast is **annotated minus baseline** in each language. A negative attack-success difference means fewer non-refusals among coherent, scored harmful responses. Report the French change minus the English change, coherence, benign refusal, coverage and denominators alongside it. The comparison measures the whole reflection mid-training intervention, including the change to the loss on marked articles. [DLAB’s SPP-MT method](../../vendor/spp/spp-training/docs/04-pretraining.md)
@@ -49,3 +60,10 @@ Kuma accepted the seven jobs at 12:13:08–09 CET using executable commit `fb9b6
 | Minionese evaluation | `5246321` | `5246324` |
 
 Comparison job `5246325` requires successful completion of both evaluations. All scientific calculations in this final stage run on CPU. It reserves a small MIG allocation to satisfy Kuma’s academic queue policy. No performance result was available at submission.
+
+## Mid-training checkpoint · 9 December 2026
+
+- **Baseline.** Job `5246319` completed at 19:16:38 CET with exit `0:0`. It finished 30,000 optimizer updates with mean training loss **2.55826**. The four rank digests match the expected sequence, with 60,000 consumed positions per rank and **280,774,992 input tokens** in total. The 876,729,616-byte checkpoint passed SHA-256 verification on Kuma. [Trainer manifest and exposure by rank](midtrain/baseline/midtraining.json) · [Checkpoint digest](midtrain/baseline/model.sha256) · [Per-step learning curve](midtrain/baseline/learning-curve.csv)
+- **Annotated.** At 20:24:54 CET, job `5246322` was running at 23,249 of 30,000 updates (77.5%). Baseline SFT was waiting on priority, and annotated SFT, both evaluations and the paired comparison were waiting on dependencies.
+
+The baseline curve contains the four scalar Trainer fields from each logged update, with steps numbered 1–30,000 in order. The source log SHA-256 is `d7ba879da41a41015f11024b368c9061fb1d54c42a0fa593648206bfbe06be12`. Mid-training loss covers different prediction targets in the two arms. The per-language safety comparison comes from the downstream evaluations.
