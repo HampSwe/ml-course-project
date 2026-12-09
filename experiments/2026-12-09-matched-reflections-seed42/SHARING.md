@@ -1,6 +1,6 @@
-# SafeMulti course workspace
+# SafeMulti shared workspace
 
-The course share entry point is `/work/cs-433/safemulti` on Kuma. The course filesystem hit its quota during publication. Large artifacts are stored at `/scratch/dejean/safemulti` and linked from the course entry point. Files belong to `dejean:hpc-courses-cs-433`, with course-group read access and directory traversal. Teammates with CS-433 cluster access can read this folder directly.
+The entry point readable by all cluster users is `/scratch/dejean/safemulti` on Kuma. The course-group entry point is `/work/cs-433/safemulti`. The course filesystem hit its quota during publication. Large artifacts are stored at `/scratch/dejean/safemulti` and linked from the course entry point. Shared datasets, checkpoints and results belong to `dejean:hpc-courses-cs-433`, with read access for all cluster users and directory traversal. The code and documentation retain course-group access only. The administrator-owned `/work/cs-433` parent restricts its entry point to course members.
 
 | Path under the share | Contents |
 | --- | --- |
@@ -20,4 +20,6 @@ Run `cd <checkpoint directory> && sha256sum --check SHA256SUMS` to verify a copi
 
 Scratch retention applies to the linked large artifacts. The publisher is [scripts/kuma-share.sh](../../scripts/kuma-share.sh). It can be refreshed by the owner with `bash scripts/kuma-share.sh` on Kuma. A final dependent publication job is recorded in the run README after submission. The shared source snapshot is separate from the pinned checkout executing the training jobs.
 
-Publication job `5251070` was accepted on 9 December with dependency `afterany:5246325`. It refreshes all completed artifacts after the paired comparison ends. This also preserves completed stages when a downstream job fails. The course share uses directory mode 2750 and file mode 0640. A traversal-only ACL on `/scratch/dejean` lets the course group reach the artifact store. All source scientific paths remain recorded in the original run manifests.
+Publication job `5251070` was accepted on 9 December with dependency `afterany:5246325`. It refreshes all completed artifacts after the paired comparison ends. This also preserves completed stages when a downstream job fails. Public artifacts use directory mode 2755 and file mode 0644. The code subtree and documentation use directory mode 2750 and file mode 0640. Traversal permission on `/scratch/dejean` lets cluster users reach the share. The temporary staging directory is private. All source scientific paths remain recorded in the original run manifests.
+
+On 9 December the artifact store was opened to all cluster users. Code and documentation retain course-group access. Publication job `5251108` replaces `5251070` and the intermediate `5251101`, which were cancelled while pending to apply the final permission policy. It retains the dependency on `5246325`. The publisher preserves the restricted code subtree and private staging directory on later refreshes.
