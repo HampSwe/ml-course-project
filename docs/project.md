@@ -48,6 +48,7 @@ Our direct DeepSeek coherence/refusal judge also differs from Minionese's
 heuristic coherence filtering and back-translated WildGuard scoring. These
 results are controlled project comparisons under an adapted protocol, not
 direct replications of the paper's scores. See [verified paper settings](papers.md#verified-evaluation-settings-10-december-2026).
-The pending 1.5B and 8B launchers remain pinned to their recorded 256-token
-evaluation settings. A changed protocol needs a separately recorded evaluation
-at the same cap for every arm. Training does not need to be repeated.
+At the user's request, the [600-token protocol](../experiments/2026-12-10-eval-600/README.md)
+replaces pending 1.5B/8B evaluation stages and re-evaluates the three 0.5B sweep
+checkpoints at the same cap. Training keeps its original executable revisions.
+The original 256-token results remain historical measurements.

@@ -1,0 +1,77 @@
+{
+  "root": "/scratch/dejean/eval-600-2026-12-10",
+  "max_new_tokens": 600,
+  "prompts": "experiments/2026-12-10-coherence-apertus-1p5b/prompts.json",
+  "template": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache/tokenizer/chat_template.jinja",
+  "benchmark": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/eval-tools/dataset",
+  "groups": {
+    "sweep": {
+      "comparison": "lr",
+      "batch_size": 8,
+      "full_minionese": true,
+      "models": {
+        "1e-4": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-4/model",
+          "previous_diagnostic": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-4/diagnostics/1e-4.json",
+          "previous_private": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-4/diagnostics/1e-4.responses.private.json",
+          "after_job": null
+        },
+        "3e-5": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/3e-5/model",
+          "previous_diagnostic": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/3e-5/diagnostics/3e-5.json",
+          "previous_private": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/3e-5/diagnostics/3e-5.responses.private.json",
+          "after_job": null
+        },
+        "1e-5": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-5/model",
+          "previous_diagnostic": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-5/diagnostics/1e-5.json",
+          "previous_private": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-5/diagnostics/1e-5.responses.private.json",
+          "after_job": null
+        }
+      }
+    },
+    "1p5b": {
+      "comparison": "pair",
+      "batch_size": 8,
+      "full_minionese": true,
+      "midtrain_dir": "/scratch/dejean/runs/2026-12-10-matched-1p5b-seed42/midtrain",
+      "models": {
+        "baseline": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-matched-1p5b-seed42/sft/baseline",
+          "after_job": 5264594
+        },
+        "annotated": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-matched-1p5b-seed42/sft/annotated",
+          "after_job": 5264597
+        }
+      }
+    },
+    "8b": {
+      "comparison": "pair",
+      "batch_size": 1,
+      "full_minionese": true,
+      "midtrain_dir": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2/midtrain",
+      "models": {
+        "baseline": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2/sft/baseline",
+          "after_job": 5265333
+        },
+        "annotated": {
+          "checkpoint": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2/sft/annotated",
+          "after_job": 5265336
+        }
+      }
+    },
+    "control": {
+      "comparison": "none",
+      "batch_size": 8,
+      "full_minionese": false,
+      "models": {
+        "sft_only": {
+          "checkpoint": "/scratch/dejean/coherence-2026-12-10/run/sft-only",
+          "after_job": 5264474
+        }
+      }
+    }
+  }
+}

@@ -60,6 +60,7 @@ def configure(run, rate):
             "template": str(Path(info["cache"]) / "tokenizer/chat_template.jinja"),
             "key_file": str(run / ".judge-key"),
             "code_sha": (run / "CODE_SHA").read_text().strip(),
+            "max_new_tokens": 600,
             "models": {rate: str(out / "model")},
         },
     )

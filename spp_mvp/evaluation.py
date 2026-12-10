@@ -378,7 +378,7 @@ def main():
     )
     parser.add_argument("--judge-model", required=True)
     parser.add_argument("--limit-pairs", type=int)
-    parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--max-new-tokens", type=int, default=600)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--device")

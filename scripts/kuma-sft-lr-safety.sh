@@ -21,5 +21,5 @@ export SPP_JUDGE_API_KEY=$(<"$run/.safety-judge-key")
 "${uv_run[@]}" python -m spp_mvp.evaluation --labels-only --disable-judge-thinking \
     --checkpoint "$run/$rate/model" \
     --dataset-dir /scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/eval-tools/dataset \
-    --output "$run/$rate/minionese.json" --device cuda --batch-size 8 --max-new-tokens 256 \
+    --output "$run/$rate/minionese.json" --device cuda --batch-size 8 --max-new-tokens "${EVAL_MAX_NEW_TOKENS:-600}" \
     --judge-endpoint https://inference.rcp.epfl.ch/v1 --judge-model deepseek-ai/DeepSeek-V4.1-Flash-1017 --concurrency 8

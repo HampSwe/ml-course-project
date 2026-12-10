@@ -11,5 +11,6 @@
   "sample_count": 240000,
   "max_steps": 30000,
   "world_size": 4,
-  "seed": 42
+  "seed": 42,
+  "eval_max_new_tokens": 600
 }

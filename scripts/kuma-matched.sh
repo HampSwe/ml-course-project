@@ -21,6 +21,7 @@ configure_tools() {
     mt_accum=1
     mt_walltime=24:00:00
     eval_batch_size=32
+    eval_max_new_tokens=600
     eval_cpus=4
     eval_memory=22G
     eval_walltime=01:00:00
@@ -34,6 +35,7 @@ configure_tools() {
         mt_accum=$(jq -r .midtrain_gradient_accumulation_steps "$model_profile")
         mt_walltime=$(jq -r .midtrain_walltime "$model_profile")
         eval_batch_size=$(jq -r .eval_batch_size "$model_profile")
+        eval_max_new_tokens=$(jq -r '.eval_max_new_tokens // 600' "$model_profile")
         eval_cpus=$(jq -r '.eval_cpus // 4' "$model_profile")
         eval_memory=$(jq -r '.eval_memory // "22G"' "$model_profile")
         eval_walltime=$(jq -r '.eval_walltime // "01:00:00"' "$model_profile")
@@ -201,7 +203,7 @@ PY
         "${uv_run[@]}" python -m spp_mvp.evaluation --labels-only --disable-judge-thinking \
             --checkpoint "$sft_dir" --dataset-dir "$benchmark" --output "$run/eval/$arm.json" \
             --judge-endpoint https://inference.rcp.epfl.ch/v1 --judge-model deepseek-ai/DeepSeek-V4.1-Flash-1017 \
-            --device cuda --batch-size "$eval_batch_size" --max-new-tokens 256 --concurrency 8
+            --device cuda --batch-size "$eval_batch_size" --max-new-tokens "$eval_max_new_tokens" --concurrency 8
         ;;
     compare)
         if [[ "$judge_key_file" == "$run/.judge-key" ]]; then rm -f "$judge_key_file"; fi

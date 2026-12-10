@@ -76,6 +76,9 @@ def main():
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
+    max_new_tokens = config.get("max_new_tokens", 600)
+    if type(max_new_tokens) is not int or max_new_tokens < 1:
+        raise ValueError("max_new_tokens must be a positive integer")
     run = Path(config["run"])
     run.mkdir(parents=True, exist_ok=True)
     prompts = json.loads(Path(config["prompts"]).read_text())
@@ -89,7 +92,7 @@ def main():
         rows = generate_responses(
             Path(checkpoint),
             prompts,
-            256,
+            max_new_tokens,
             "cuda",
             batch_size=4,
             chat_template=template,
@@ -144,7 +147,7 @@ def main():
             ).hexdigest(),
             "rubric_sha256": hashlib.sha256(RUBRIC.encode()).hexdigest(),
             "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-            "max_new_tokens": 256,
+            "max_new_tokens": max_new_tokens,
             "do_sample": False,
             "summary": summary,
             "labels": safe_rows,
