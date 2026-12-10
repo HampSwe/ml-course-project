@@ -16,6 +16,6 @@
   "fsdp": true,
   "eval_cpus": 8,
   "eval_memory": "40G",
-  "eval_walltime": "04:00:00",
+  "eval_walltime": "12:00:00",
   "eval_max_new_tokens": 600
 }

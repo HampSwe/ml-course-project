@@ -41,8 +41,8 @@ eval/compare IDs: 5265334, 5265337, 5265338.
 Execution uses the existing locked CUDA uv environment, Slurm `cs-433` /
 `academic`, one GPU per evaluator and a private judge key per comparison group.
 Sweep evaluation uses H100 MIG 24 GB, four CPUs, 20 GB RAM and a two-hour limit.
-Large-model evaluation uses one L40S, eight CPUs, 40 GB RAM and an eight-hour
-limit. Comparison jobs use MIG 12 GB, two CPUs, 4 GB RAM, ten minutes. Raw benign
+Large-model evaluation uses one L40S, eight CPUs, 40 GB RAM and a four-hour
+limit for 1.5B or twelve hours for 8B. Comparison jobs use MIG 12 GB, two CPUs, 4 GB RAM, ten minutes. Raw benign
 diagnostics remain private; benchmark generations are retained in memory only.
 Publish safe labels, both paired learning-rate comparisons, prefix/recovery
 audits, model/report hashes and final scheduler state. Record failed attempts.
@@ -64,3 +64,7 @@ evaluations also validate the saved models by running inference on each.
 Pre-dispatch validation: eight focused CPU checks passed for evaluation
 reporting and budget-audit identity/prefix handling. Changed Python passed
 Ruff; shell launchers passed `bash -n`. GPU execution is verified after launch.
+
+Submission is versioned in `scripts/submit_eval_budget.sh`. It records each
+accepted job ID atomically and refuses ambiguous submissions after interruption.
+Launch from the clean immutable checkout with `bash scripts/submit_eval_budget.sh`.

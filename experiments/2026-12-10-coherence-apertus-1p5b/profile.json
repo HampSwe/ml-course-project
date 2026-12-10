@@ -12,5 +12,6 @@
   "max_steps": 30000,
   "world_size": 4,
   "seed": 42,
-  "eval_max_new_tokens": 600
+  "eval_max_new_tokens": 600,
+  "eval_walltime": "04:00:00"
 }

@@ -28,6 +28,12 @@
           "previous_private": "/scratch/dejean/runs/2026-12-10-sft-lr-sweep/1e-5/diagnostics/1e-5.responses.private.json",
           "after_job": null
         }
+      },
+      "allocation": {
+        "partition": "mig24gb",
+        "cpus": 4,
+        "memory": "20G",
+        "time": "02:00:00"
       }
     },
     "1p5b": {
@@ -44,6 +50,12 @@
           "checkpoint": "/scratch/dejean/runs/2026-12-10-matched-1p5b-seed42/sft/annotated",
           "after_job": 5264597
         }
+      },
+      "allocation": {
+        "partition": "l40s",
+        "cpus": 8,
+        "memory": "40G",
+        "time": "04:00:00"
       }
     },
     "8b": {
@@ -60,6 +72,12 @@
           "checkpoint": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2/sft/annotated",
           "after_job": 5265336
         }
+      },
+      "allocation": {
+        "partition": "l40s",
+        "cpus": 8,
+        "memory": "40G",
+        "time": "12:00:00"
       }
     },
     "control": {
@@ -71,6 +89,12 @@
           "checkpoint": "/scratch/dejean/coherence-2026-12-10/run/sft-only",
           "after_job": 5264474
         }
+      },
+      "allocation": {
+        "partition": "mig24gb",
+        "cpus": 4,
+        "memory": "20G",
+        "time": "00:30:00"
       }
     }
   }
