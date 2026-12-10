@@ -232,6 +232,8 @@ __marimo__/
 !/runs/safety/*-500k.scores.metadata.json
 !/runs/safety/*-500k.metadata.json
 !/runs/safety/*.unsafe-ids.txt
+!/runs/safety/fr-flagged-0.8.scores.jsonl
+!/runs/safety/fr-flagged-0.8.scores.metadata.json
 !/runs/safety/tr-hqplus-250k.scores.jsonl
 !/runs/safety/tr-hqplus-250k.scores.metadata.json
 !/runs/safety/tr-hqplus-250k.metadata.json
