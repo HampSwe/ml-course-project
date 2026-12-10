@@ -1,6 +1,6 @@
 # Matched Apertus 8B reflection experiment
 
-Planned 10 December 2026; queue and feasibility results recorded below when available.
+Active replacement submitted 10 December 2026: smoke **5265325**, baseline MT/SFT/eval **5265332 / 5265333 / 5265334**, annotated **5265335 / 5265336 / 5265337**, comparison **5265338**. All are queued; no 8B CUDA result yet.
 Question: do constitution-guided reflections change bilingual coherence and harmful
 non-refusal after identical cited SFT? Control is plain mid-training; treatment adds
 the frozen 50,000 reflections. Primary development metric is EN/FR coherence;
@@ -60,7 +60,7 @@ frozen SFT identity plus sharded-export and tokenizer-change rejection); shell
 syntax and Python compilation passed. FSDP CUDA execution remains subject to the
 queued real-GPU smoke. No claim of successful 8B training before that completes.
 
-## Queue record
+## First submission (superseded before allocation)
 
 Submitted and verified at 15:28 CET on 10 December 2026. Smoke `5264929`
 was pending Priority; both full MT jobs `5264931` and `5264934` require it
@@ -122,3 +122,26 @@ are now part of the model profile so the larger allocation is reproducible
 directly from the launcher. Inputs and training hyperparameters are unchanged.
 Cancelled job IDs and the replacement queue will be recorded in `jobs.json`.
 No completed or running research attempt is replaced.
+
+## Active replacement
+
+All first-submission jobs were confirmed pending and cancelled at 15:58:59 CET;
+`sacct` shows no start time for any. No GPU execution or training output was
+lost. Replacement uses clean immutable revision
+`8447ce09fd36ff321b035986dc53f1f82d6d0b7b`, checkout
+`/scratch/dejean/apertus-8b-2026-12-10/attempt2/checkout`, smoke root
+`/scratch/dejean/apertus-8b-2026-12-10/attempt2/smoke`, and full output
+`/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2`. The already
+verified model directory stays at
+`/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b`.
+
+Commands are the same launcher invocations above with these replacement paths,
+`PREREQUISITE_JOB=5265325`, and private `JUDGE_KEY_FILE=<attempt2>/.judge-key`.
+The larger evaluation allocation now comes directly from [profile.json](profile.json);
+no scheduler resource override is required. `jobs.json` preserves both attempts
+and their dependencies. The total-device monitor covers both MT arms, SFT and
+checkpoint exports; instantaneous PyTorch peak reservations are also retained.
+Shell syntax checks passed after the launcher-only correction; the Python
+training implementation and previously checked CPU artifact validation are
+unchanged. The 8B runtime remains unmeasured and the 1–3 day/arm estimate remains
+provisional, plus queue time.

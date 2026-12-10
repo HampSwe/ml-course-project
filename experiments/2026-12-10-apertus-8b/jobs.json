@@ -1,31 +1,31 @@
 {
-  "code_sha": "7fcbb233a74ce0e739cbdcc829b4c1d10f70f722",
+  "code_sha": "8447ce09fd36ff321b035986dc53f1f82d6d0b7b",
   "branch": "codex/apertus-8b-matched",
-  "verified_queued_at": "2026-12-10T15:28:00+01:00",
+  "verified_queued_at": "2026-12-10T16:00:00+01:00",
   "account": "cs-433",
   "qos": "academic",
   "ssh_user": "dejean",
-  "checkout": "/scratch/dejean/apertus-8b-2026-12-10/checkout",
-  "root": "/scratch/dejean/apertus-8b-2026-12-10",
-  "run": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42",
+  "checkout": "/scratch/dejean/apertus-8b-2026-12-10/attempt2/checkout",
+  "root": "/scratch/dejean/apertus-8b-2026-12-10/attempt2",
+  "run": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2",
   "jobs": {
-    "smoke": 5264929,
-    "midtrain-baseline": 5264931,
-    "sft-baseline": 5264932,
-    "eval-baseline": 5264933,
-    "midtrain-annotated": 5264934,
-    "sft-annotated": 5264935,
-    "eval-annotated": 5264936,
-    "compare-pair": 5264938
+    "smoke": 5265325,
+    "midtrain-baseline": 5265332,
+    "sft-baseline": 5265333,
+    "eval-baseline": 5265334,
+    "midtrain-annotated": 5265335,
+    "sft-annotated": 5265336,
+    "eval-annotated": 5265337,
+    "compare-pair": 5265338
   },
   "dependencies": {
-    "5264931": "afterok:5264929",
-    "5264932": "afterok:5264931",
-    "5264933": "afterok:5264932",
-    "5264934": "afterok:5264929",
-    "5264935": "afterok:5264934",
-    "5264936": "afterok:5264935",
-    "5264938": "afterok:5264933:5264936"
+    "5265332": "afterok:5265325",
+    "5265333": "afterok:5265332",
+    "5265334": "afterok:5265333",
+    "5265335": "afterok:5265325",
+    "5265336": "afterok:5265335",
+    "5265337": "afterok:5265336",
+    "5265338": "afterok:5265334:5265337"
   },
   "resources": {
     "smoke": {
@@ -64,16 +64,88 @@
       "time": "00:10:00"
     }
   },
-  "status": "Smoke pending Priority; full stages pending dependencies. No 8B CUDA execution yet.",
-  "pending_resource_overrides": {
-    "applied_at": "2026-12-10T15:35:17+01:00",
-    "jobs": [
-      5264933,
-      5264936
-    ],
-    "command": "scontrol update JobId=<job> TimeLimit=04:00:00 NumCPUs=8 MinMemoryNode=40960",
-    "reason": "Allow 8B single-GPU greedy generation more runtime and host memory than the smaller-model launcher defaults.",
-    "verified_req_tres": "cpu=8,mem=40G,node=1,gres/gpu=1",
-    "observed_pending_numcpus_field": 7
-  }
+  "status": "Replacement smoke pending; full stages require successful smoke. No 8B CUDA execution yet.",
+  "model_dir": "/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b",
+  "previous_attempts": [
+    {
+      "code_sha": "7fcbb233a74ce0e739cbdcc829b4c1d10f70f722",
+      "branch": "codex/apertus-8b-matched",
+      "verified_queued_at": "2026-12-10T15:28:00+01:00",
+      "account": "cs-433",
+      "qos": "academic",
+      "ssh_user": "dejean",
+      "checkout": "/scratch/dejean/apertus-8b-2026-12-10/checkout",
+      "root": "/scratch/dejean/apertus-8b-2026-12-10",
+      "run": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42",
+      "jobs": {
+        "smoke": 5264929,
+        "midtrain-baseline": 5264931,
+        "sft-baseline": 5264932,
+        "eval-baseline": 5264933,
+        "midtrain-annotated": 5264934,
+        "sft-annotated": 5264935,
+        "eval-annotated": 5264936,
+        "compare-pair": 5264938
+      },
+      "dependencies": {
+        "5264931": "afterok:5264929",
+        "5264932": "afterok:5264931",
+        "5264933": "afterok:5264932",
+        "5264934": "afterok:5264929",
+        "5264935": "afterok:5264934",
+        "5264936": "afterok:5264935",
+        "5264938": "afterok:5264933:5264936"
+      },
+      "resources": {
+        "smoke": {
+          "partition": "l40s",
+          "gpus": 4,
+          "cpus": 24,
+          "memory": "128G",
+          "time": "01:00:00"
+        },
+        "midtrain": {
+          "partition": "l40s",
+          "gpus": 4,
+          "cpus": 24,
+          "memory": "128G",
+          "time": "3-00:00:00"
+        },
+        "sft": {
+          "partition": "l40s",
+          "gpus": 4,
+          "cpus": 24,
+          "memory": "128G",
+          "time": "06:00:00"
+        },
+        "eval": {
+          "partition": "l40s",
+          "gpus": 1,
+          "cpus": 8,
+          "memory": "40G",
+          "time": "04:00:00"
+        },
+        "compare": {
+          "partition": "mig12gb",
+          "gpus": 1,
+          "cpus": 2,
+          "memory": "4G",
+          "time": "00:10:00"
+        }
+      },
+      "status": "All eight jobs cancelled before allocation at 2026-12-10T15:58:59+01:00; sacct Start=None for all.",
+      "pending_resource_overrides": {
+        "applied_at": "2026-12-10T15:35:17+01:00",
+        "jobs": [
+          5264933,
+          5264936
+        ],
+        "command": "scontrol update JobId=<job> TimeLimit=04:00:00 NumCPUs=8 MinMemoryNode=40960",
+        "reason": "Allow 8B single-GPU greedy generation more runtime and host memory than the smaller-model launcher defaults.",
+        "verified_req_tres": "cpu=8,mem=40G,node=1,gres/gpu=1",
+        "observed_pending_numcpus_field": 7
+      },
+      "superseded_reason": "Extend total-device memory sampling over MT, SFT and exports; encode larger eval allocation in the profile."
+    }
+  ]
 }
