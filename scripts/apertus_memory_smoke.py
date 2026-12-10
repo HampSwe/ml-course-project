@@ -8,9 +8,10 @@ from pathlib import Path
 from spp_mvp.training import load_tokenizer
 
 
-def prepare(root, model):
+def prepare(root, model, revision="dbe8919b2f0389888bada6b3a19e81e0ef4286c1"):
+
     root.mkdir(parents=True, exist_ok=True)
-    tokenizer = load_tokenizer(str(model), "dbe8919b2f0389888bada6b3a19e81e0ef4286c1")
+    tokenizer = load_tokenizer(str(model), revision)
     rows = []
     reflections = []
     for lang, text in [
@@ -98,6 +99,7 @@ if __name__ == "__main__":
     p.add_argument("stage", choices=["prepare", "validate"])
     p.add_argument("--root", required=True, type=Path)
     p.add_argument("--model", type=Path)
+    p.add_argument("--revision", default="dbe8919b2f0389888bada6b3a19e81e0ef4286c1")
     p.add_argument("--memory-csv", type=Path)
     a = p.parse_args()
-    prepare(a.root, a.model) if a.stage == "prepare" else validate(a.root, a.memory_csv)
+    prepare(a.root, a.model, a.revision) if a.stage == "prepare" else validate(a.root, a.memory_csv)

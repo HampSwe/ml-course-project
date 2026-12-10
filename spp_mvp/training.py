@@ -1,10 +1,10 @@
 """Run a matched next-token or Apertus SPP-MT training arm."""
 
 import argparse
-from array import array
 import hashlib
 import json
 import random
+from array import array
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -402,8 +402,13 @@ def train(args):
         args.model_revision,
         reflections_path=getattr(args, "reflections", None),
     )
+    from spp_mvp.fsdp import fsdp_options
+
+    if getattr(args, "fsdp", False) and getattr(args, "gradient_checkpointing", False):
+        raise ValueError("Use FSDP activation checkpointing without --gradient-checkpointing")
     use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     training_args = TrainingArguments(
+        **(fsdp_options() if getattr(args, "fsdp", False) else {}),
         output_dir=str(args.output_dir),
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
@@ -546,6 +551,7 @@ def main():
     parser.add_argument("--learning-rate", default=1e-5, type=float)
     parser.add_argument("--seed", default=42, type=int)
     parser.add_argument("--gradient-checkpointing", action="store_true")
+    parser.add_argument("--fsdp", action="store_true", help="Full-shard four-GPU training with activation checkpointing")
     parser.add_argument("--wandb", action="store_true", help="Log to WANDB_PROJECT")
     parser.add_argument(
         "--run-name", help="Run name, defaults to the output directory name"
