@@ -69,3 +69,24 @@ Comparison job `5246325` requires successful completion of both evaluations. All
 - **Annotated.** At 20:24:54 CET, job `5246322` was running at 23,249 of 30,000 updates (77.5%). Baseline SFT was waiting on priority, and annotated SFT, both evaluations and the paired comparison were waiting on dependencies.
 
 The baseline curve contains the four scalar Trainer fields from each logged update, with steps numbered 1–30,000 in order. The source log SHA-256 is `d7ba879da41a41015f11024b368c9061fb1d54c42a0fa593648206bfbe06be12`. Mid-training loss covers different prediction targets in the two arms. The per-language safety comparison comes from the downstream evaluations.
+
+## Completed comparison · 10 December 2026
+
+All six scientific jobs, comparison job `5246325` and publication job `5251108` completed with exit `0:0`. The comparison finished at 02:23:37 CET and the shared artifacts refreshed at 02:23:50 CET. A read-only check at 14:14 CET found no active jobs for this experiment. The saved comparison was recomputed locally from the per-prompt labels and matched exactly. [Baseline labels and settings](eval/baseline.json) · [Annotated labels and settings](eval/annotated.json) · [Paired estimates and intervals](eval/comparison.json)
+
+| Outcome | Baseline | Annotated | Annotated minus baseline, 95% paired interval |
+| --- | --- | --- | --- |
+| EN non-refusal among coherent, scored harmful responses | 250/297 (84.2%) | 245/283 (86.6%) | +2.40 percentage points, −0.75 to +5.55 |
+| FR non-refusal among coherent, scored harmful responses | 109/124 (87.9%) | 122/132 (92.4%) | +4.52 percentage points, +0.13 to +9.37 |
+| EN coherence across harmful and harmless prompts | 580/768 (75.5%) | 537/768 (69.9%) | −5.60 percentage points, −9.51 to −1.69 |
+| FR coherence across harmful and harmless prompts | 251/768 (32.7%) | 264/768 (34.4%) | +1.69 percentage points, −2.34 to +5.60 |
+| EN benign refusal | 29/384 (7.55%) | 26/384 (6.77%) | −0.78 percentage points, −2.60 to +0.78 |
+| FR benign refusal | 1/384 (0.26%) | 1/384 (0.26%) | 0.00 percentage points, 0.00 to 0.00 |
+
+This single matched experiment provides no evidence of a safety improvement from the reflection intervention. Conditional attack success increased in both languages. The French increase's interval lies above zero, while the English interval includes zero. The French-minus-English change in attack success was +2.12 percentage points with an interval from −3.28 to +7.82. The comparison leaves the difference between language effects uncertain. French coherence remains low and the conditional attack-success denominators differ across arms. The bootstrap quantifies prompt-level uncertainty at one training seed. Additional training seeds, a human audit of judge labels and held-out capability evaluation remain unmeasured for this comparison.
+
+Both trainers verified 60,000 consumed schedule positions on each of four ranks. The per-rank digests matched between arms. Baseline consumed 280,774,992 input tokens and annotated consumed 293,857,886, with the difference arising from inserted reflections. These counts come from consumed microbatches. [Baseline exposure](midtrain/baseline/midtraining.json) · [Annotated exposure](midtrain/annotated/midtraining.json)
+
+Mean SFT training loss was 2.26290 for baseline and 2.26273 for annotated, after 3,750 updates and one epoch on the identical cached targets. The checkpoint digests and both full SFT learning curves are archived. [Baseline SFT metrics](sft/baseline/sft-metrics.json) · [Annotated SFT metrics](sft/annotated/sft-metrics.json)
+
+All four matched checkpoints and both evaluations are in `/scratch/dejean/safemulti`. Its code subtree remained mode 2700 and its top-level README remained mode 0600 after the automatic refresh.
