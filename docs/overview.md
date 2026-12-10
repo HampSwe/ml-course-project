@@ -121,7 +121,7 @@ Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-P
 
 1. **Annotated documents outside the pool.** 9,360 English and 8,721 French documents of the balanced set are not in the 500,000 pool (see the table in section 3). `spp_mvp.data prepare --annotated-ids` stops with "Missing ... annotated doc_ids in candidates" when an ID is not among the candidates, so `kuma-annotated.sbatch` as written should fail on these lists. Either the pool must include those documents or the safe half must be replaced with safe documents from the pool. This was found by comparing ID lists; nobody has confirmed it on Kuma.
 2. **Which replies post-training should use.** The current script uses WildChat's original replies. The DeepSeek replies are being generated but have no place in the scripts yet.
-3. **Unused unsafe documents.** 67,110 French and 21,574 English unsafe documents have a label but no reflection. The 26,931 French and 33,623 English ones from the pool can be used directly. The 52,291 found by the classifier are outside the pool, and are a skewed mix. Their scores and IDs are in git, but their texts exist only on Hampus's computer.
+3. **Unused unsafe documents.** 67,110 French and 21,574 English unsafe documents have a label but no reflection. The 26,931 French and 33,623 English ones from the pool can be used directly. The 52,291 found by the classifier are outside the pool, and are a skewed mix. Their scores, IDs and texts are in git (`runs/safety/fr-flagged-0.8.unsafe.jsonl` holds the texts).
 4. **The remaining flagged French documents.** 122,507 flagged documents have not been scored. Scoring them costs about $14 and should add about 50,000 unsafe documents.
 
 ## Where things are
@@ -134,7 +134,8 @@ Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-P
 | Their unsafe IDs | `runs/safety/terra-annotated.unsafe-ids.txt`, `terra-annotated-en.unsafe-ids.txt` | yes |
 | Scores and unsafe IDs of the 250,000 Turkish documents | `runs/safety/tr-hqplus-250k.scores.jsonl`, `tr-hqplus-250k.unsafe-ids.txt` | yes (scores in Git LFS) |
 | Scores and unsafe IDs of the French documents chosen by the classifier | `runs/safety/fr-flagged-0.8.scores.jsonl`, `fr-flagged-0.8.unsafe-ids.txt` | yes (scores in Git LFS) |
-| Texts of the French documents chosen by the classifier | `runs/safety/fr-flagged-0.8.jsonl` | no |
+| Texts of the 52,291 unsafe French documents chosen by the classifier, with the classifier's `risk` | `runs/safety/fr-flagged-0.8.unsafe.jsonl` | yes (Git LFS) |
+| Texts of all 248,499 French documents the classifier flagged | `runs/safety/fr-flagged-0.8.jsonl` | no |
 | The classifier | `runs/safety/custom-fw-unsafe-flagger/` | no |
 | Terra corpus, reflections and ID lists | `datasets/terra-100k/articles/` | yes (large files in Git LFS) |
 | WildChat prompt IDs and DeepSeek replies | `datasets/terra-100k/wildchat/` | yes |

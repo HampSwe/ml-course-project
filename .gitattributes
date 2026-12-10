@@ -1,1 +1,2 @@
 runs/safety/*.scores.jsonl filter=lfs diff=lfs merge=lfs -text
+runs/safety/fr-flagged-0.8.unsafe.jsonl filter=lfs diff=lfs merge=lfs -text
