@@ -1,6 +1,6 @@
 # Matched Apertus 8B reflection experiment
 
-Active replacement submitted 10 December 2026: smoke **5265325**, baseline MT/SFT/eval **5265332 / 5265333 / 5265334**, annotated **5265335 / 5265336 / 5265337**, comparison **5265338**. All are queued; no 8B CUDA result yet.
+Active replacement submitted 10 December 2026: smoke **5265325**, baseline MT/SFT **5265332 / 5265333**, annotated MT/SFT **5265335 / 5265336**; active 600-token evaluations **5265648 / 5265649**, comparison **5265650**. All are queued; no 8B CUDA result yet.
 Question: do constitution-guided reflections change bilingual coherence and harmful
 non-refusal after identical cited SFT? Control is plain mid-training; treatment adds
 the frozen 50,000 reflections. Primary development metric is EN/FR coherence;
@@ -145,3 +145,15 @@ Shell syntax checks passed after the launcher-only correction; the Python
 training implementation and previously checked CPU artifact validation are
 unchanged. The 8B runtime remains unmeasured and the 1–3 day/arm estimate remains
 provisional, plus queue time.
+
+## Evaluation changed to 600 tokens
+
+Pending evaluations `5265334`, `5265337` and comparison `5265338` were cancelled
+before allocation at 16:46:30 CET. Replacements are `5265648`, `5265649` and
+`5265650`; they depend on the same original SFT jobs. Each 8B evaluation now has
+one L40S, eight CPUs, 40 GiB RAM and twelve hours, with generation batch 1.
+The separate evaluation checkout is at revision
+`e984e9363a04781c4b7375881a63b97c482031ca`. Training/smoke source remains
+`8447ce09fd36ff321b035986dc53f1f82d6d0b7b`. See the
+[600-token protocol](../2026-12-10-eval-600/README.md); this cap is a deliberate
+project choice and does not match Minionese's published 512-token setting.

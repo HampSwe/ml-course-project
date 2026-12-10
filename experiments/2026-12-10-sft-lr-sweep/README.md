@@ -158,3 +158,8 @@ performed in this audit, and it does not recover truncation counts for the
 The evidence supports actual looping in the small diagnostic; it does not
 establish that longer generation leaves the ranking unchanged. Existing
 weights and completed results are preserved.
+
+At the user's subsequent request, the same three finished checkpoints are
+being [re-evaluated at 600 tokens](../2026-12-10-eval-600/README.md), jobs
+5265641–5265643 with comparison 5265644. The figures in this record remain
+the completed 256-token protocol; new measurements use a separate record.

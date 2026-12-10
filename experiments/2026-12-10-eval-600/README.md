@@ -68,3 +68,26 @@ Ruff; shell launchers passed `bash -n`. GPU execution is verified after launch.
 Submission is versioned in `scripts/submit_eval_budget.sh`. It records each
 accepted job ID atomically and refuses ambiguous submissions after interruption.
 Launch from the clean immutable checkout with `bash scripts/submit_eval_budget.sh`.
+
+## Active jobs
+
+Clean execution checkout: `/scratch/dejean/eval-600-2026-12-10/checkout`, revision
+`e984e9363a04781c4b7375881a63b97c482031ca`. Config is pinned in that revision;
+its SHA-256, dependencies and all IDs are recorded in [jobs.json](jobs.json).
+Outputs are under `/scratch/dejean/eval-600-2026-12-10/<group>/<model>/`; private
+logs are in the root's `logs/` directory. All three sweep evaluation jobs were
+running by 16:47 CET on H100 MIG 24 GB allocations.
+
+| Group | Model jobs | Comparison | Dependencies |
+| --- | --- | --- | --- |
+| 0.5B LR sweep | 5265641 (1e-4), 5265642 (3e-5), 5265643 (1e-5) | 5265644 | Existing completed checkpoints |
+| Matched 1.5B | 5265645 baseline, 5265646 annotated | 5265647 | SFT 5264594 / 5264597 |
+| Matched 8B | 5265648 baseline, 5265649 annotated | 5265650 | SFT 5265333 / 5265336 |
+| 0.5B SFT-only | 5265651 diagnostic | 5265652 | SFT 5264474 |
+
+All six superseded model-size evaluation/comparison jobs were confirmed pending
+and cancelled at 16:46:30 CET, with no start time. The original training, memory
+smokes and 256-token prerequisite control diagnostic remain queued as recorded.
+New 600-token evaluation jobs use their own group-local judge-key copies and
+remove each copy after the group's comparison succeeds. No result exists yet
+at submission; old 256-token figures remain in their original records.

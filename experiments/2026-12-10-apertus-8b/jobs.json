@@ -12,20 +12,20 @@
     "smoke": 5265325,
     "midtrain-baseline": 5265332,
     "sft-baseline": 5265333,
-    "eval-baseline": 5265334,
+    "eval-baseline": 5265648,
     "midtrain-annotated": 5265335,
     "sft-annotated": 5265336,
-    "eval-annotated": 5265337,
-    "compare-pair": 5265338
+    "eval-annotated": 5265649,
+    "compare-pair": 5265650
   },
   "dependencies": {
     "5265332": "afterok:5265325",
     "5265333": "afterok:5265332",
-    "5265334": "afterok:5265333",
     "5265335": "afterok:5265325",
     "5265336": "afterok:5265335",
-    "5265337": "afterok:5265336",
-    "5265338": "afterok:5265334:5265337"
+    "5265648": "afterok:5265333",
+    "5265649": "afterok:5265336",
+    "5265650": "afterok:5265648:5265649"
   },
   "resources": {
     "smoke": {
@@ -54,7 +54,7 @@
       "gpus": 1,
       "cpus": 8,
       "memory": "40G",
-      "time": "04:00:00"
+      "time": "12:00:00"
     },
     "compare": {
       "partition": "mig12gb",
@@ -64,7 +64,7 @@
       "time": "00:10:00"
     }
   },
-  "status": "Replacement smoke pending; full stages require successful smoke. No 8B CUDA execution yet.",
+  "status": "Training/smoke remain queued; replacement 600-token evaluations depend on the original SFT jobs.",
   "model_dir": "/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b",
   "previous_attempts": [
     {
@@ -147,5 +147,18 @@
       },
       "superseded_reason": "Extend total-device memory sampling over MT, SFT and exports; encode larger eval allocation in the profile."
     }
-  ]
+  ],
+  "previous_evaluation_submission": {
+    "jobs": {
+      "eval-baseline": 5265334,
+      "eval-annotated": 5265337,
+      "compare-pair": 5265338
+    },
+    "code_sha": "8447ce09fd36ff321b035986dc53f1f82d6d0b7b",
+    "status": "Cancelled pending at 2026-12-10T16:46:30+01:00 to change generation cap from 256 to 600."
+  },
+  "evaluation_code_sha": "e984e9363a04781c4b7375881a63b97c482031ca",
+  "evaluation_checkout": "/scratch/dejean/eval-600-2026-12-10/checkout",
+  "evaluation_output": "/scratch/dejean/eval-600-2026-12-10/8b",
+  "evaluation_max_new_tokens": 600
 }

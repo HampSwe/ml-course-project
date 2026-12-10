@@ -1,0 +1,70 @@
+{
+  "code_sha": "e984e9363a04781c4b7375881a63b97c482031ca",
+  "branch": "codex/eval-600",
+  "checkout": "/scratch/dejean/eval-600-2026-12-10/checkout",
+  "root": "/scratch/dejean/eval-600-2026-12-10",
+  "max_new_tokens": 600,
+  "config_sha256": "98f5d6235c6a4f17db96fcd86e079ee2ad4c89204cd1dc689456620b490428f5",
+  "account": "cs-433",
+  "qos": "academic",
+  "ssh_user": "dejean",
+  "timezone": "Europe/Zurich",
+  "jobs": {
+    "sweep": {
+      "1e-4": 5265641,
+      "3e-5": 5265642,
+      "1e-5": 5265643,
+      "compare": 5265644
+    },
+    "1p5b": {
+      "baseline": 5265645,
+      "annotated": 5265646,
+      "compare": 5265647
+    },
+    "8b": {
+      "baseline": 5265648,
+      "annotated": 5265649,
+      "compare": 5265650
+    },
+    "control": {
+      "sft_only": 5265651,
+      "compare": 5265652
+    }
+  },
+  "dependencies": {
+    "5265641": null,
+    "5265642": null,
+    "5265643": null,
+    "5265644": "afterok:5265641:5265642:5265643",
+    "5265645": "afterok:5264594",
+    "5265646": "afterok:5264597",
+    "5265647": "afterok:5265645:5265646",
+    "5265648": "afterok:5265333",
+    "5265649": "afterok:5265336",
+    "5265650": "afterok:5265648:5265649",
+    "5265651": "afterok:5264474",
+    "5265652": "afterok:5265651"
+  },
+  "status_at_2026_12_10_1647_CET": "All three sweep models running; queued model-size/control evaluations await the original SFT jobs.",
+  "superseded": {
+    "cancelled_at": "2026-12-10T16:46:30+01:00",
+    "1p5b": [
+      5264595,
+      5264598,
+      5264599
+    ],
+    "8b": [
+      5265334,
+      5265337,
+      5265338
+    ],
+    "observed_state": "CANCELLED; Start=None for all six jobs."
+  },
+  "comparison_allocation": {
+    "partition": "mig12gb",
+    "gpus": 1,
+    "cpus": 2,
+    "memory": "4G",
+    "time": "00:10:00"
+  }
+}

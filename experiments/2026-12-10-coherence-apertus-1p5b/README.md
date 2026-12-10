@@ -45,3 +45,15 @@ Existing-model job `5264584` completed successfully in 4 minutes 19 seconds. The
 | Reflection mid-training + cited SFT | 20 / 9 | 17 / 7 | 5 / 1 |
 
 Inspection of the private harmless responses found unnecessary claims of lacking tools, numbers or access to the supplied text on elementary arithmetic and sorting tasks. This supports the team report's proposed misapplied capability/epistemic-refusal pattern. Coherence alone misses much of this correctness problem. The official instruct model used a different post-training recipe, so its higher scores do not isolate any single training ingredient. Pre-SFT chat probing also cannot establish a loss of general language capability. The new SFT-only control remains queued and will help distinguish continued-pretraining effects within our own recipe.
+
+## Evaluation budget replacement
+
+At the user's request, the still-pending 256-token evaluations `5264595`,
+`5264598` and comparison `5264599` were cancelled before allocation at 16:46:30
+CET. The 600-token replacements are baseline `5265645`, annotated `5265646`
+and comparison `5265647`, following the original SFT jobs. Their separate
+execution source is `e984e9363a04781c4b7375881a63b97c482031ca`; training and
+smoke source revisions are unchanged. A 600-token SFT-only control diagnostic
+is `5265651`, after SFT `5264474`. The original 256-token control diagnostic
+`5264585` remains a recorded prerequisite for training.
+See [600-token protocol and queue](../2026-12-10-eval-600/README.md).
