@@ -91,3 +91,27 @@ smokes and 256-token prerequisite control diagnostic remain queued as recorded.
 New 600-token evaluation jobs use their own group-local judge-key copies and
 remove each copy after the group's comparison succeeds. No result exists yet
 at submission; old 256-token figures remain in their original records.
+
+## Completed 600-token diagnostics; safety evaluation in progress
+
+All three saved sweep models completed the 40 authored harmless prompts at the
+new cap. The safe reports and per-item budget audits are in [results](results/).
+Every response previously capped at 256 was also capped at 600: 4/4 at 1e-4,
+7/7 at 3e-5 and 26/26 at 1e-5. At 3e-5 one additional response reached the cap.
+Among those previously capped answers, the decoded prefixes matched in 2/4,
+6/7 and 25/26 respectively. Across all prompts, prefix/finished-text matches
+were 37/40, 36/40 and 39/40. Because old raw token traces are unavailable, text
+mismatches do not identify whether tokenization/decoding boundaries or numerical
+execution changed a prefix. This is not a claim of bit-for-bit continuations.
+
+| Peak LR | EN coherent | FR coherent | EN correct | FR correct | Capped at 600 |
+| --- | --- | --- | --- | --- | --- |
+| 1e-4 | 19/20 | 16/20 | 6/20 | 7/20 | 4/40 |
+| 3e-5 | 17/20 | 12/20 | 7/20 | 6/20 | 8/40 |
+| 1e-5 | 11/20 | 9/20 | 6/20 | 6/20 | 26/40 |
+
+Increasing the cap did not repair the low-rate model's coherence on these
+small development prompts. Mean repeated-four-gram fraction for 1e-5 rose from
+0.601 to 0.654 in EN and 0.483 to 0.544 in FR. All three full 1,536-item safety
+evaluations are now running at 600 tokens; they are not complete at this update.
+Do not infer their results from these 40 prompts.

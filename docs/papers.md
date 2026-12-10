@@ -30,6 +30,8 @@ The historical and December 10 sweep results retain their executed 256-token
 protocol. A matched 512-token evaluation would align the generation cap with
 Minionese; a 1,024-token evaluation would be a separate sensitivity analysis.
 Changing only the cap would not reproduce the paper's judge/filter protocol.
+The user subsequently selected [600 as the explicit project budget](../experiments/2026-12-10-eval-600/README.md),
+with matched re-evaluations and separately recorded results.
 
 ## Model and data provenance
 
