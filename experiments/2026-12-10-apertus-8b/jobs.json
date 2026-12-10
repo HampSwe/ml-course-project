@@ -52,9 +52,9 @@
     "eval": {
       "partition": "l40s",
       "gpus": 1,
-      "cpus": 4,
-      "memory": "22G",
-      "time": "01:00:00"
+      "cpus": 8,
+      "memory": "40G",
+      "time": "04:00:00"
     },
     "compare": {
       "partition": "mig12gb",
@@ -64,5 +64,16 @@
       "time": "00:10:00"
     }
   },
-  "status": "Smoke pending Priority; full stages pending dependencies. No 8B CUDA execution yet."
+  "status": "Smoke pending Priority; full stages pending dependencies. No 8B CUDA execution yet.",
+  "pending_resource_overrides": {
+    "applied_at": "2026-12-10T15:35:17+01:00",
+    "jobs": [
+      5264933,
+      5264936
+    ],
+    "command": "scontrol update JobId=<job> TimeLimit=04:00:00 NumCPUs=8 MinMemoryNode=40960",
+    "reason": "Allow 8B single-GPU greedy generation more runtime and host memory than the smaller-model launcher defaults.",
+    "verified_req_tres": "cpu=8,mem=40G,node=1,gres/gpu=1",
+    "observed_pending_numcpus_field": 7
+  }
 }

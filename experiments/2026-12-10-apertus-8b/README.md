@@ -101,3 +101,12 @@ Provisional planning estimate, before GPU measurements: 1–3 days per arm,
 2–6 days for the matched pair including SFT/eval, plus queue time. This is not
 a measured throughput estimate. The smoke runtime gate decides whether the
 72-hour full-job budget is credible; no measured 8B speed is available yet.
+
+At 15:35 CET both still-pending 8B evaluation jobs received a scheduler-only
+resource override: `scontrol update JobId=<job> TimeLimit=04:00:00 NumCPUs=8
+MinMemoryNode=40960`. This gives large-model batch-1 generation four hours and
+40 GiB host RAM, instead of the launcher's smaller-model one-hour / 22 GiB
+default. Verified ReqTRES is `cpu=8,mem=40G,node=1,gres/gpu=1`; the pending
+NumCPUs field displayed 7 after Slurm's memory adjustment. Executable code,
+inputs and dependencies are unchanged. Use this override when reproducing
+these allocations; confirm actual CPUs after allocation.
