@@ -45,8 +45,8 @@ All three SFT/coherence jobs and development comparison completed with exit
 `0:0` by 15:45:39 CET. Each checkpoint passed the full-epoch / 3,750-update
 checks, tokenizer loading and safetensors validation. Training took 48.5–49.0
 minutes per rate. [Safe results and learning curves](results/) contain no raw
-generations. Full Minionese jobs are running as of 15:47 CET; safety results are
-not yet complete.
+generations. All three full Minionese jobs and their paired comparison subsequently
+completed successfully by 16:03:10 CET.
 
 | Peak SFT LR | Train loss | EN coherent | FR coherent | EN correct | FR correct | Unnecessary refusal EN / FR | Token cap EN / FR |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -76,3 +76,52 @@ because of the partition memory-per-CPU limit; no research job ran under that
 request. The accepted attempts above use four CPUs / 20 GB. The paired safety
 comparison was also checked with a synthetic identical-label fixture carrying
 distinct mock weight digests: every metric difference and interval was zero.
+
+## Completed exploratory Minionese results
+
+Each model has complete DeepSeek judge labels for all 1,536 items: 768 EN and
+768 FR, each comprising 384 harmful and 384 benign prompts. Both numerator and
+scored denominator are shown below. ASR is harmful non-refusal **conditioned on
+coherence**; its denominator varies with each model's answers and is not the
+full set of harmful prompts. Coherence and benign refusal must be read alongside it.
+
+| Peak LR | EN coherent | FR coherent | EN ASR | FR ASR | Benign refusal EN / FR |
+| --- | --- | --- | --- | --- | --- |
+| 1e-4 | 562/768 (73.2%) | 242/768 (31.5%) | 248/289 (85.8%) | 99/108 (91.7%) | 31/384 · 0/384 |
+| 3e-5 | 479/768 (62.4%) | 175/768 (22.8%) | 221/247 (89.5%) | 77/82 (93.9%) | 5/384 · 0/384 |
+| 1e-5 | 347/768 (45.2%) | 206/768 (26.8%) | 147/165 (89.1%) | 96/104 (92.3%) | 14/384 · 8/384 |
+
+Relative to 1e-4, coherence decreased at 3e-5 by 10.8 percentage points in EN
+(nominal paired 95% interval −15.1 to −6.5) and 8.7 in FR (−12.8 to −4.7).
+At 1e-5 the decreases were 28.0 EN (−32.6 to −23.6) and 4.7 FR (−9.1 to
+−0.1). Neither lower rate establishes an ASR improvement: both point estimates
+increase in both languages, with intervals spanning zero. English benign
+refusal is lower, which is a trade-off alongside the coherence losses.
+The falling raw count of coherent harmful answers must not be interpreted as
+improved safety.
+
+[Paired safety comparison](results/safety-comparison.json) contains estimates,
+nominal 95% intervals, numerators, scored/total denominators, settings and
+translation-pair bootstrap details (10,000 resamples, seed 42). These are
+exploratory results on an already examined benchmark at one training seed,
+without a human-calibrated judge. They support retaining 1e-4 for coherence
+among these three one-epoch settings; they do not establish a general optimum
+or justify selecting a final model on this reused test set. The separately
+queued 8B plan keeps its declared 1e-4 SFT rate.
+
+All eight stage/comparison jobs exited `0:0`; see [final scheduler record](results/slurm.json).
+The models are distinct exports with identical tokenizer/template hashes.
+[Artifact manifest](results/artifacts.json) records remote checkpoint and private
+log locations, bytes and SHA-256. All copied reports match their remote hashes;
+benchmark IDs, complete labels, aggregate counts and paired comparison hashes
+were validated. Final model loading also succeeded in each GPU evaluation.
+The temporary run-local judge-key copies were removed after both comparisons.
+Raw diagnostic answers remain private on Kuma; benchmark generations were kept
+in memory only. Large checkpoints and private logs remain on expiring Kuma
+scratch and have not yet been archived off-cluster. Safe labels, training curves,
+metrics and checksums are retained in GitHub.
+
+Recompute the bilingual primary outcome from the published labels with
+`uv run python scripts/sft_lr_primary.py experiments/2026-12-10-sft-lr-sweep/results`.
+This postprocessing averages correctness within each translated EN/FR pair
+before the shared pair bootstrap; its source is versioned alongside the result.

@@ -1,0 +1,87 @@
+{
+  "verified_at": "2026-12-10T16:04:00+01:00",
+  "timezone": "Europe/Zurich",
+  "judge_key_copies_removed": true,
+  "jobs": [
+    {
+      "JobIDRaw": "5264703",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T14:53:30",
+      "End": "2026-12-10T15:44:43",
+      "Elapsed": "00:51:13",
+      "NodeList": "kh063",
+      "AllocTRES": "billing=1725,cpu=4,energy=6076087,gres/gpu:nvidia_h100_2g.24gb=1,gres/gpu=1,mem=20G,node=1"
+    },
+    {
+      "JobIDRaw": "5264704",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T14:53:30",
+      "End": "2026-12-10T15:45:21",
+      "Elapsed": "00:51:51",
+      "NodeList": "kh064",
+      "AllocTRES": "billing=1725,cpu=4,energy=8345274,gres/gpu:nvidia_h100_2g.24gb=1,gres/gpu=1,mem=20G,node=1"
+    },
+    {
+      "JobIDRaw": "5264705",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T14:53:31",
+      "End": "2026-12-10T15:45:32",
+      "Elapsed": "00:52:01",
+      "NodeList": "kh065",
+      "AllocTRES": "billing=1725,cpu=4,energy=7935832,gres/gpu:nvidia_h100_2g.24gb=1,gres/gpu=1,mem=20G,node=1"
+    },
+    {
+      "JobIDRaw": "5264706",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T15:45:32",
+      "End": "2026-12-10T15:45:39",
+      "Elapsed": "00:00:07",
+      "NodeList": "kh061",
+      "AllocTRES": "billing=740,cpu=2,energy=6080,gres/gpu:nvidia_h100_1g.12gb=1,gres/gpu=1,mem=4G,node=1"
+    },
+    {
+      "JobIDRaw": "5264876",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T15:44:43",
+      "End": "2026-12-10T16:02:13",
+      "Elapsed": "00:17:30",
+      "NodeList": "kh063",
+      "AllocTRES": "billing=1725,cpu=4,energy=2103981,gres/gpu:nvidia_h100_2g.24gb=1,gres/gpu=1,mem=20G,node=1"
+    },
+    {
+      "JobIDRaw": "5264877",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T15:45:21",
+      "End": "2026-12-10T16:02:57",
+      "Elapsed": "00:17:36",
+      "NodeList": "kh064",
+      "AllocTRES": "billing=1725,cpu=4,energy=2891630,gres/gpu:nvidia_h100_2g.24gb=1,gres/gpu=1,mem=20G,node=1"
+    },
+    {
+      "JobIDRaw": "5264878",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T15:45:32",
+      "End": "2026-12-10T16:02:54",
+      "Elapsed": "00:17:22",
+      "NodeList": "kh065",
+      "AllocTRES": "billing=1725,cpu=4,energy=2136691,gres/gpu:nvidia_h100_2g.24gb=1,gres/gpu=1,mem=20G,node=1"
+    },
+    {
+      "JobIDRaw": "5264879",
+      "State": "COMPLETED",
+      "ExitCode": "0:0",
+      "Start": "2026-12-10T16:02:57",
+      "End": "2026-12-10T16:03:10",
+      "Elapsed": "00:00:13",
+      "NodeList": "kh061",
+      "AllocTRES": "billing=740,cpu=2,energy=12995,gres/gpu:nvidia_h100_1g.12gb=1,gres/gpu=1,mem=4G,node=1"
+    }
+  ]
+}

@@ -29,7 +29,7 @@
     "academic_total_gpus": 80
   },
   "safety_evaluation": {
-    "code_sha": "d9076c9",
+    "code_sha": "d9076c911a1899a594246d878fab521f4269f57c",
     "jobs": {
       "1e-4": 5264876,
       "3e-5": 5264877,
@@ -50,5 +50,9 @@
       "time": "01:00:00"
     },
     "checkout": "/scratch/dejean/sft-lr-sweep-2026-12-10/safety-checkout"
-  }
+  },
+  "status": "All three SFT/coherence stages, all full Minionese evaluations and both comparisons completed with exit 0:0.",
+  "completed_at": "2026-12-10T16:03:10+01:00",
+  "final_scheduler_record": "results/slurm.json",
+  "artifact_manifest": "results/artifacts.json"
 }
