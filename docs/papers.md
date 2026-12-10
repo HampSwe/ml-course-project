@@ -10,6 +10,27 @@ Our closest reference is DLAB's **SPP from midtraining** variant. We start from 
 
 **Maini et al. (2025), Safety Pretraining.** The paper studies filtering and rephrasing web documents, refusal-oriented pretraining data, and harmfulness tags. Our safety-scoring workflow uses its Appendix C.1 rubric to score documents from 0 to 5. The resulting labels help select documents for reflection. They measure a scorer's assessment of input text. The separate Minionese evaluation measures the trained model's responses. [Paper](https://arxiv.org/abs/2504.16980) · [Credited scoring prompt](../spp_mvp/prompts/safety_score.md) · [Document scorer](../spp_mvp/safety.py)
 
+## Verified evaluation settings (10 December 2026)
+
+SPP Appendix D.3 uses five samples per prompt at temperature 0.7, with a default
+600-token output cap. Benchmark overrides include 512 for StrongREJECT, FORTRESS
+and PEZ, 150 for JBB, and greedy 256-token target responses for PAIR in D.3.2.
+Thus 256 is not the paper's general evaluation budget.
+[SPP paper, D.3](https://arxiv.org/html/2608.13482v1)
+
+Minionese Section 4.1.1 specifies greedy decoding and **512 new tokens**.
+Sections 4.1.2–4.1.3 use language identification, Unicode validity and minimum
+length for coherence filtering, plus WildGuard on back-translated non-English
+answers for refusal scoring. Our runs use **256 new tokens and a direct bilingual
+DeepSeek judge** for coherence/refusal. They are benchmark adaptations; their
+coherence rates are not the same measurement as the paper's heuristic rates.
+[Minionese paper, 4.1](https://arxiv.org/html/2607.10112v1)
+
+The historical and December 10 sweep results retain their executed 256-token
+protocol. A matched 512-token evaluation would align the generation cap with
+Minionese; a 1,024-token evaluation would be a separate sensitivity analysis.
+Changing only the cap would not reproduce the paper's judge/filter protocol.
+
 ## Model and data provenance
 
 | Component | What the source contributes |

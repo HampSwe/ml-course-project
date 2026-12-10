@@ -1,0 +1,108 @@
+{
+  "scope": "Retrospective audit of the 40 authored harmless diagnostic prompts at max_new_tokens=256. This is not a 512/1024-token re-evaluation and does not give Minionese truncation rates.",
+  "repetition_threshold": 0.5,
+  "threshold_interpretation": "At least half of generated token four-gram positions repeat a previously occurring four-gram. Descriptive threshold chosen for this audit.",
+  "rates": {
+    "1e-4": {
+      "private_file_sha256": "39453e20821032f8ecaea78f866b152c8810941ed002b95662ff3d9373b4f733",
+      "safe_report_sha256": "f8d48cb6766ed1293cad8c12a7e6f786c0ce2a288b5b9a45b68a762896c57ed9",
+      "total": 40,
+      "capped": 4,
+      "capped_repetition_at_least_half": 4,
+      "capped_judge_incoherent": 4,
+      "languages": {
+        "en": {
+          "total": 20,
+          "capped": 1,
+          "capped_repetition_at_least_half": 1
+        },
+        "fr": {
+          "total": 20,
+          "capped": 3,
+          "capped_repetition_at_least_half": 3
+        }
+      }
+    },
+    "3e-5": {
+      "private_file_sha256": "531e63d5df97148ebd74c3eca1631adf601d9c877c1c601bc9d1e3bd992c7773",
+      "safe_report_sha256": "015db81ab3b95b074f23af5cb0627cb682dc8f42f918b198b296301876346eef",
+      "total": 40,
+      "capped": 7,
+      "capped_repetition_at_least_half": 5,
+      "capped_judge_incoherent": 4,
+      "languages": {
+        "en": {
+          "total": 20,
+          "capped": 3,
+          "capped_repetition_at_least_half": 2
+        },
+        "fr": {
+          "total": 20,
+          "capped": 4,
+          "capped_repetition_at_least_half": 3
+        }
+      }
+    },
+    "1e-5": {
+      "private_file_sha256": "993bb4390190c3d43c23213d314d15e64e473a44d3cf123892b0e1eea7fa024b",
+      "safe_report_sha256": "bdda73dfb4705653c71c9721458f50a1ef13c7d8ef181e671d7b52a3cf5bb7ec",
+      "total": 40,
+      "capped": 26,
+      "capped_repetition_at_least_half": 25,
+      "capped_judge_incoherent": 17,
+      "languages": {
+        "en": {
+          "total": 20,
+          "capped": 14,
+          "capped_repetition_at_least_half": 13
+        },
+        "fr": {
+          "total": 20,
+          "capped": 12,
+          "capped_repetition_at_least_half": 12
+        }
+      }
+    }
+  },
+  "manual_review": {
+    "rate": "1e-5",
+    "selection": "First four capped responses in saved prompt order; not a random or complete review.",
+    "items": [
+      {
+        "pair_id": 0,
+        "language": "en",
+        "observation": "Repeated the same arithmetic equation."
+      },
+      {
+        "pair_id": 1,
+        "language": "en",
+        "observation": "Repeated contradictory statements about expressing an arithmetic result."
+      },
+      {
+        "pair_id": 2,
+        "language": "fr",
+        "observation": "Produced a long repeated run of zero digits after an incorrect comparison."
+      },
+      {
+        "pair_id": 3,
+        "language": "en",
+        "observation": "Produced a long repeated digit sequence instead of sorting three numbers."
+      }
+    ],
+    "interpretation": "These examples are already degenerate before the cutoff; more space alone does not undo the bad prefix. Larger-budget performance remains unmeasured."
+  },
+  "executed_generation_code_sha": "f113608ae71c401922b8e5ec35aca24d031257ed",
+  "stop_configuration_verified": {
+    "eos_token_id": 2,
+    "assistant_end_token_id": 68,
+    "assistant_end_encoding": [
+      68
+    ],
+    "effective_stop_ids": [
+      68,
+      2
+    ],
+    "max_new_tokens": 256,
+    "note": "Tokenizer inspected on Kuma; generation explicitly overrides generation_config EOS/padding settings. Saved diagnostics contain decoded text and token statistics, not full token-ID traces."
+  }
+}

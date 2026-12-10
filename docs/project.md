@@ -38,3 +38,16 @@ The original replay omitted some frozen IDs. The corrected preparation keeps dis
 To isolate the effect of mid-training reflections, compare the two mid-training arms using the **same finalized corpus, marked IDs, sampling schedule, starting checkpoint, update budget, cited SFT cache and evaluation**. The baseline launcher selects a separate stratified subset, and its SFT launcher defaults to original answers. For that control, point the mid-training adapter at the annotated run's finalized corpus, use `--arm baseline` and write to a fresh output directory. Feed the resulting checkpoint the same validated cited cache and judge it on the same prompt pairs. Verify the effective batch and the schedule positions consumed by each rank. For the broader two-stage comparison proposed in the brief, document both changed factors. Comparing SFT targets alone also requires the same accepted prompt IDs in both conditions. [Baseline launcher](../scripts/kuma-baseline.sbatch) · [Annotated launcher](../scripts/kuma-annotated.sbatch) · [SFT recipe selection](../scripts/kuma-sft.sbatch)
 
 Estimate the change from control to treatment within each language, then compare those two changes. EN and FR also differ in training sources, teacher and tokenizer exposure. A cross-language gap on one checkpoint cannot identify which factor caused it. The public evaluation contains aggregates. Future comparisons can preserve the benchmark pair IDs and labels to quantify uncertainty across matched items, track coherence and benign refusal alongside attack success, and measure variability across training seeds. Use a separate development split to select settings and a fixed held-out capability test to check for regressions. [Run and reporting instructions](../AGENTS.md)
+
+## Evaluation protocol correction (10 December 2026)
+
+The executed evaluations used a 256-new-token cap. Verification against the
+primary papers found that Minionese specifies 512 new tokens with greedy
+decoding; DLAB SPP uses 600 by default with benchmark-specific overrides.
+Our direct DeepSeek coherence/refusal judge also differs from Minionese's
+heuristic coherence filtering and back-translated WildGuard scoring. These
+results are controlled project comparisons under an adapted protocol, not
+direct replications of the paper's scores. See [verified paper settings](papers.md#verified-evaluation-settings-10-december-2026).
+The pending 1.5B and 8B launchers remain pinned to their recorded 256-token
+evaluation settings. A changed protocol needs a separately recorded evaluation
+at the same cap for every arm. Training does not need to be repeated.

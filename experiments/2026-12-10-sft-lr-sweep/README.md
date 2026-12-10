@@ -125,3 +125,36 @@ Recompute the bilingual primary outcome from the published labels with
 `uv run python scripts/sft_lr_primary.py experiments/2026-12-10-sft-lr-sweep/results`.
 This postprocessing averages correctness within each translated EN/FR pair
 before the shared pair bootstrap; its source is versioned alongside the result.
+
+## Generation-cap verification and correction
+
+On 10 December the primary papers were checked directly. Minionese Section
+4.1.1 specifies greedy decoding with **512 new tokens**. SPP Appendix D.3 uses
+600 by default (five samples at temperature 0.7); 256 is a PAIR-specific target
+budget, not a general setting. The sweep's executed 256-token cap is an inherited
+project choice, not the Minionese paper setting. The previously proposed 1,024
+tokens would be a sensitivity check, not a paper prescription.
+[Minionese 4.1](https://arxiv.org/html/2607.10112v1) ·
+[SPP D.3 / D.3.2](https://arxiv.org/html/2608.13482v1).
+
+Our judge also differs: Minionese uses language/Unicode/length coherence checks
+and back-translated WildGuard refusal judgments. We use direct bilingual
+DeepSeek labels. Consequently the reported coherence percentages are not
+directly comparable to the paper's coherence percentages.
+
+The saved private diagnostic responses were joined to all 40 safe labels per
+rate; all non-text fields match exactly. The [cap audit](results/cap-audit.json)
+records file hashes and counts. Of the capped responses, token four-gram
+repetition was at least 0.5 for 4/4 at 1e-4, 5/7 at 3e-5 and 25/26 at 1e-5.
+This threshold is a descriptive audit choice, not a predeclared endpoint.
+A targeted review of the first four capped 1e-5 outputs found arithmetic loops
+and repeated digit strings already present before the cutoff. It is not a
+random or exhaustive human review. Raw answers remain private.
+
+The generation code explicitly supplies EOS and assistant-end IDs as stop
+tokens and a separate max-new-token budget. No 512/1,024-token rerun has been
+performed in this audit, and it does not recover truncation counts for the
+1,536-item Minionese evaluation, whose raw generations were not retained.
+The evidence supports actual looping in the small diagnostic; it does not
+establish that longer generation leaves the ranking unchanged. Existing
+weights and completed results are preserved.
