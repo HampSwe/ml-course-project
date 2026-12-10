@@ -1,0 +1,15 @@
+{
+  "model": "swiss-ai/Apertus-v1.1-1.5B",
+  "model_revision": "dbe8919b2f0389888bada6b3a19e81e0ef4286c1",
+  "base_weights_sha256": "f093ee1688f8e0a5163fa9dd96a9da70e983d5285b6dd457062b914dffd1001f",
+  "base_config_sha256": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+  "midtrain_batch_size": 1,
+  "midtrain_gradient_accumulation_steps": 2,
+  "gradient_checkpointing": true,
+  "midtrain_walltime": "48:00:00",
+  "eval_batch_size": 8,
+  "sample_count": 240000,
+  "max_steps": 30000,
+  "world_size": 4,
+  "seed": 42
+}

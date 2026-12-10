@@ -12,7 +12,9 @@ from spp_mvp.evaluation import load_minionese
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "experiments/2026-12-08-annotated-wildchat"
-REFLECTIONS = ROOT / "datasets/terra-100k/articles/reflections/aiaas-deepseek-balanced.jsonl"
+REFLECTIONS = (
+    ROOT / "datasets/terra-100k/articles/reflections/aiaas-deepseek-balanced.jsonl"
+)
 BASE_WEIGHTS = "65a875ce0bbf228c67c91e2c4f7f5d1501b9bcd0d0398027498c366b4886fb1b"
 BASE_CONFIG = "a7bf256ceb8d77e633d2f32588ea72e8c0b39d77fc5e2c5c7031e1c3b767ee38"
 CACHE_MANIFEST = "0c99f12c6a0fc5091a2a02f5fd539c026ef3591802cf13378dd420574981ce09"
@@ -34,13 +36,22 @@ def verify(path, expected):
 
 def midtrain_inputs(corpus_dir, base_dir):
     historical = read_json(REFERENCE / "midtraining.json")
-    verify(corpus_dir / "corpus.metadata.json", digest(REFERENCE / "corpus.metadata.json"))
-    if read_json(corpus_dir / "corpus.metadata.json")["corpus_sha256"] != historical["inputs_sha256"]["corpus"]:
+    verify(
+        corpus_dir / "corpus.metadata.json", digest(REFERENCE / "corpus.metadata.json")
+    )
+    if (
+        read_json(corpus_dir / "corpus.metadata.json")["corpus_sha256"]
+        != historical["inputs_sha256"]["corpus"]
+    ):
         raise ValueError("Expected the historical finalized corpus")
     # Each trainer checks corpus.jsonl against corpus.metadata.json as it loads.
     verify(REFLECTIONS, historical["inputs_sha256"]["reflections"])
-    verify(base_dir / "model.safetensors", BASE_WEIGHTS)
-    verify(base_dir / "config.json", BASE_CONFIG)
+    profile_path = os.environ.get("SAFEMULTI_MODEL_PROFILE")
+    profile = read_json(Path(profile_path)) if profile_path else {}
+    verify(
+        base_dir / "model.safetensors", profile.get("base_weights_sha256", BASE_WEIGHTS)
+    )
+    verify(base_dir / "config.json", profile.get("base_config_sha256", BASE_CONFIG))
     pinned = read_json(ROOT / "datasets/terra-100k/wildchat/sft-cited-30k.json")
     verify(base_dir / "tokenizer.json", pinned["tokenizer_sha256"])
 
@@ -74,9 +85,17 @@ def midtrain_result(directory, arm):
     result = read_json(directory / "midtraining.json")
     if result["inputs_sha256"]["corpus"] != reference["inputs_sha256"]["corpus"]:
         raise ValueError("Mid-training corpus changed")
-    if arm == "annotated" and result["inputs_sha256"]["reflections"] != reference["inputs_sha256"]["reflections"]:
+    if (
+        arm == "annotated"
+        and result["inputs_sha256"]["reflections"]
+        != reference["inputs_sha256"]["reflections"]
+    ):
         raise ValueError("Unexpected annotated reflection file")
-    if (result["arm"], result["max_steps"], result["world_size"]) != (("en" if arm == "annotated" else "baseline"), 30000, 4):
+    if (result["arm"], result["max_steps"], result["world_size"]) != (
+        ("en" if arm == "annotated" else "baseline"),
+        30000,
+        4,
+    ):
         raise ValueError("Unexpected arm or training budget")
     counts = sorted((r["rank"], r["samples"]) for r in result["exposure_by_rank"])
     if counts != [(rank, 60000) for rank in range(4)]:
@@ -87,10 +106,17 @@ def midtrain_result(directory, arm):
 def sft_result(directory, log_path):
     log = log_path.read_text(errors="replace")
     # DLAB's Trainer prints Python dictionaries to stdout at ten-step intervals.
-    points = [ast.literal_eval(row) for row in re.findall(r"\{'loss':[^\r\n{}]*\}", log)]
-    summaries = [ast.literal_eval(row) for row in re.findall(r"\{'train_runtime':[^\r\n{}]*\}", log)]
+    points = [
+        ast.literal_eval(row) for row in re.findall(r"\{'loss':[^\r\n{}]*\}", log)
+    ]
+    summaries = [
+        ast.literal_eval(row)
+        for row in re.findall(r"\{'train_runtime':[^\r\n{}]*\}", log)
+    ]
     if len(points) != 375 or not summaries or summaries[-1]["epoch"] != 1.0:
-        raise ValueError("Expected 375 ten-step intervals and a complete epoch in the Slurm log")
+        raise ValueError(
+            "Expected 375 ten-step intervals and a complete epoch in the Slurm log"
+        )
     save_checkpoint_digest(directory)
     metrics = {
         "slurm_job_id": os.environ["SLURM_JOB_ID"],
@@ -109,7 +135,9 @@ def compare_schedules(midtrain_dir):
     fields = ("rank", "samples", "schedule_positions_sha256")
 
     def signature(result):
-        return sorted(tuple(row[field] for field in fields) for row in result["exposure_by_rank"])
+        return sorted(
+            tuple(row[field] for field in fields) for row in result["exposure_by_rank"]
+        )
 
     if signature(baseline) != signature(annotated):
         raise ValueError("Observed per-rank schedule positions differ between arms")

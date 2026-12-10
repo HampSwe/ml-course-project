@@ -1,0 +1,10 @@
+{
+  "run": "/scratch/dejean/coherence-2026-12-10/run/diagnostics-control",
+  "prompts": "/scratch/dejean/coherence-2026-12-10/checkout/experiments/2026-12-10-coherence-apertus-1p5b/prompts.json",
+  "template": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache/tokenizer/chat_template.jinja",
+  "key_file": "/scratch/dejean/coherence-2026-12-10/run/.judge-key",
+  "code_sha": "de1cd78beb3f4f2cd14f25f5f9ee3894924e2e1b",
+  "models": {
+    "sft_only": "/scratch/dejean/coherence-2026-12-10/run/sft-only"
+  }
+}

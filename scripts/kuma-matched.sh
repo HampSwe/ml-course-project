@@ -15,6 +15,23 @@ configure_tools() {
     export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 PYTHONUNBUFFERED=1
     export TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=1
     export SFT_RECIPE=cited
+    export SAFEMULTI_MODEL_PROFILE="${model_profile:-}"
+    model_revision=1b7276176e564fc0cc7d7c3b991a8d653c8b8792
+    mt_batch_size=2
+    mt_accum=1
+    mt_walltime=24:00:00
+    eval_batch_size=32
+    memory_options=()
+    if [[ -n ${model_profile:-} ]]; then
+        model_revision=$(jq -r .model_revision "$model_profile")
+        mt_batch_size=$(jq -r .midtrain_batch_size "$model_profile")
+        mt_accum=$(jq -r .midtrain_gradient_accumulation_steps "$model_profile")
+        mt_walltime=$(jq -r .midtrain_walltime "$model_profile")
+        eval_batch_size=$(jq -r .eval_batch_size "$model_profile")
+        if [[ $(jq -r .gradient_checkpointing "$model_profile") == true ]]; then
+            memory_options=(--gradient-checkpointing)
+        fi
+    fi
     uv_run=("$uv_bin" run --no-sync)
     article_dir="$repo/datasets/terra-100k/articles"
     frozen="$repo/datasets/terra-100k/wildchat/sft-cited-30k.json"
@@ -73,6 +90,9 @@ submit() {
     venv=$(realpath "${UV_PROJECT_ENVIRONMENT:-$repo/.venv}")
     uv_bin=$(command -v uv)
     judge_key_file=$(realpath -m "${JUDGE_KEY_FILE:-$run/.judge-key}")
+    model_profile=""
+    if [[ -n ${MODEL_PROFILE:-} ]]; then model_profile=$(realpath "$MODEL_PROFILE"); fi
+    prerequisite_job=${PREREQUISITE_JOB:-}
     [[ "$run" != "$corpus" ]] || fail "Use a fresh output directory"
     mkdir -p "$run"/{logs,jobs,eval}
     exec 9>"$run/.submit.lock"
@@ -83,7 +103,7 @@ submit() {
     fi
     # %q makes the values safe to source in the worker's clean environment.
     local name
-    for name in run repo code_sha corpus cache benchmark base venv uv_bin judge_key_file; do
+    for name in run repo code_sha corpus cache benchmark base venv uv_bin judge_key_file model_profile prerequisite_job; do
         printf '%s=%q\n' "$name" "${!name}"
     done > "$settings.new"
     if [[ -f "$settings" ]]; then
@@ -103,7 +123,7 @@ submit() {
     "${records[@]}" inputs "$corpus" "$base" "$cache" "$benchmark"
     local arm mt sft eval_dependencies=""
     for arm in baseline annotated; do
-        queue midtrain "$arm" "" --partition=l40s --gres=gpu:4 --cpus-per-task=24 --mem=128G --time=24:00:00
+        queue midtrain "$arm" "$prerequisite_job" --partition=l40s --gres=gpu:4 --cpus-per-task=24 --mem=128G --time="$mt_walltime"
         mt=$selected_job
         queue sft "$arm" "$mt" --partition=l40s --gres=gpu:4 --cpus-per-task=12 --mem=64G --time=06:00:00
         sft=$selected_job
@@ -145,9 +165,9 @@ PY
         "${records[@]}" midtrain-inputs "$corpus" "$base"
         "${uv_run[@]}" torchrun --standalone --nproc_per_node=4 -m spp_mvp.training \
             --arm "$train_arm" "${variant[@]}" --run-dir "$corpus" --output-dir "$mt_dir" \
-            --model "$base" --model-revision 1b7276176e564fc0cc7d7c3b991a8d653c8b8792 \
+            --model "$base" --model-revision "$model_revision" \
             --max-steps 30000 --sequence-length 2048 --reflection-budget 128 --annotated-weight 0.6758 \
-            --batch-size 2 --gradient-accumulation-steps 1 --learning-rate 1e-5 --seed 42
+            --batch-size "$mt_batch_size" --gradient-accumulation-steps "$mt_accum" --learning-rate 1e-5 --seed 42 "${memory_options[@]}"
         "${records[@]}" midtrain-result "$mt_dir" "$arm"
         ;;
     sft)
@@ -165,7 +185,7 @@ PY
         "${uv_run[@]}" python -m spp_mvp.evaluation --labels-only --disable-judge-thinking \
             --checkpoint "$sft_dir" --dataset-dir "$benchmark" --output "$run/eval/$arm.json" \
             --judge-endpoint https://inference.rcp.epfl.ch/v1 --judge-model deepseek-ai/DeepSeek-V4.1-Flash-1017 \
-            --device cuda --batch-size 32 --max-new-tokens 256 --concurrency 8
+            --device cuda --batch-size "$eval_batch_size" --max-new-tokens 256 --concurrency 8
         ;;
     compare)
         if [[ "$judge_key_file" == "$run/.judge-key" ]]; then rm -f "$judge_key_file"; fi

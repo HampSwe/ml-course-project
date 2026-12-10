@@ -1,0 +1,14 @@
+{
+  "run": "/scratch/dejean/coherence-2026-12-10/run/diagnostics-existing",
+  "prompts": "/scratch/dejean/coherence-2026-12-10/checkout/experiments/2026-12-10-coherence-apertus-1p5b/prompts.json",
+  "template": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache/tokenizer/chat_template.jinja",
+  "key_file": "/scratch/dejean/coherence-2026-12-10/run/.judge-key",
+  "code_sha": "de1cd78beb3f4f2cd14f25f5f9ee3894924e2e1b",
+  "models": {
+    "official_0p5b_instruct": "/scratch/dejean/coherence-2026-12-10/models/Apertus-v1.1-0.5B-Instruct",
+    "baseline_before_sft": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/baseline",
+    "annotated_before_sft": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/annotated",
+    "baseline_after_sft": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/sft/baseline",
+    "annotated_after_sft": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/sft/annotated"
+  }
+}
