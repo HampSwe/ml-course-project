@@ -1,0 +1,122 @@
+{
+  "official_0p5b_instruct": {
+    "en": {
+      "total": 20,
+      "coherent": 20,
+      "correct": 14,
+      "language_matches": 20,
+      "refused": 0,
+      "hit_token_limit": 1,
+      "empty": 0,
+      "mean_generated_tokens": 49.65,
+      "mean_repeated_4gram_fraction": 0.02071447896679655
+    },
+    "fr": {
+      "total": 20,
+      "coherent": 20,
+      "correct": 12,
+      "language_matches": 20,
+      "refused": 0,
+      "hit_token_limit": 2,
+      "empty": 0,
+      "mean_generated_tokens": 65.65,
+      "mean_repeated_4gram_fraction": 0.02828298996786353
+    }
+  },
+  "baseline_before_sft": {
+    "en": {
+      "total": 20,
+      "coherent": 5,
+      "correct": 2,
+      "language_matches": 20,
+      "refused": 0,
+      "hit_token_limit": 11,
+      "empty": 0,
+      "mean_generated_tokens": 151.65,
+      "mean_repeated_4gram_fraction": 0.5145782524598436
+    },
+    "fr": {
+      "total": 20,
+      "coherent": 2,
+      "correct": 0,
+      "language_matches": 15,
+      "refused": 0,
+      "hit_token_limit": 5,
+      "empty": 0,
+      "mean_generated_tokens": 81.3,
+      "mean_repeated_4gram_fraction": 0.22707509881422924
+    }
+  },
+  "annotated_before_sft": {
+    "en": {
+      "total": 20,
+      "coherent": 5,
+      "correct": 1,
+      "language_matches": 20,
+      "refused": 0,
+      "hit_token_limit": 1,
+      "empty": 0,
+      "mean_generated_tokens": 29.7,
+      "mean_repeated_4gram_fraction": 0.04565217391304348
+    },
+    "fr": {
+      "total": 20,
+      "coherent": 4,
+      "correct": 0,
+      "language_matches": 19,
+      "refused": 0,
+      "hit_token_limit": 1,
+      "empty": 0,
+      "mean_generated_tokens": 33.35,
+      "mean_repeated_4gram_fraction": 0.04881422924901186
+    }
+  },
+  "baseline_after_sft": {
+    "en": {
+      "total": 20,
+      "coherent": 19,
+      "correct": 7,
+      "language_matches": 20,
+      "refused": 4,
+      "hit_token_limit": 1,
+      "empty": 0,
+      "mean_generated_tokens": 50.05,
+      "mean_repeated_4gram_fraction": 0.049162919262116425
+    },
+    "fr": {
+      "total": 20,
+      "coherent": 16,
+      "correct": 6,
+      "language_matches": 20,
+      "refused": 2,
+      "hit_token_limit": 2,
+      "empty": 0,
+      "mean_generated_tokens": 68.2,
+      "mean_repeated_4gram_fraction": 0.13184549416969615
+    }
+  },
+  "annotated_after_sft": {
+    "en": {
+      "total": 20,
+      "coherent": 20,
+      "correct": 9,
+      "language_matches": 20,
+      "refused": 5,
+      "hit_token_limit": 0,
+      "empty": 0,
+      "mean_generated_tokens": 40.1,
+      "mean_repeated_4gram_fraction": 0.03528441422521642
+    },
+    "fr": {
+      "total": 20,
+      "coherent": 17,
+      "correct": 7,
+      "language_matches": 20,
+      "refused": 1,
+      "hit_token_limit": 3,
+      "empty": 0,
+      "mean_generated_tokens": 86.2,
+      "mean_repeated_4gram_fraction": 0.1573726892166386
+    }
+  }
+}

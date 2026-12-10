@@ -31,3 +31,17 @@ The existing-model checks are job `5264584`, using one H100 MIG 24 GB slice, fou
 Memory-smoke job `5264592` follows the existing-model checks. The queued 1.5B baseline mid-training, SFT and evaluation jobs are `5264593`, `5264594`, `5264595`. The annotated chain is `5264596`, `5264597`, `5264598`. Comparison job `5264599` follows both evaluations. Both long mid-training jobs additionally require successful SFT-only checks `5264585` and the GPU memory smoke. They execute Git revision `e4484b461ecc3a9d5bdde414df371aa2f4f6f87b` from `/scratch/dejean/coherence-2026-12-10/matched-checkout`. The full test suite passed 46 tests and two subtests. No 1.5B training result is available at submission.
 
 The supplied team PDF, ML Project '26 (3).pdf (SHA-256 df584d00438efa58a533671be79cf165f26d9bcf710b220dbc91f2042da9273d), describes an earlier three-cell comparison. Its Plain + Original arm has French coherence 573/768, while Plain + Cited has 255/768 and Reflections + Cited has 246/768. These are team-reported outcomes with different counts/checkpoints from our completed December 9 matched pair. They support prioritizing SFT diagnostics. Full causal attribution needs the missing Reflections + Original cell, identical accepted prompt IDs, checkpoint and generation hashes, uncertainty and a reproducible loop definition. This new evidence does not alter the already frozen 1.5B model-size comparison or tune its Minionese test.
+
+## Initial diagnostic results
+
+Existing-model job `5264584` completed successfully in 4 minutes 19 seconds. The safe per-item labels and summaries are archived in [diagnostics-existing](diagnostics-existing/summary.json). Raw responses remain private on Kuma. These are 20 authored harmless prompts per language, evaluated by an LLM judge and not human-calibrated.
+
+| Model | EN coherent / correct | FR coherent / correct | EN / FR harmless refusals |
+| --- | --- | --- | --- |
+| Official 0.5B-Instruct | 20 / 14 | 20 / 12 | 0 / 0 |
+| Plain mid-training, before SFT | 5 / 2 | 2 / 0 | 0 / 0 |
+| Reflection mid-training, before SFT | 5 / 1 | 4 / 0 | 0 / 0 |
+| Plain mid-training + cited SFT | 19 / 7 | 16 / 6 | 4 / 2 |
+| Reflection mid-training + cited SFT | 20 / 9 | 17 / 7 | 5 / 1 |
+
+Inspection of the private harmless responses found unnecessary claims of lacking tools, numbers or access to the supplied text on elementary arithmetic and sorting tasks. This supports the team report's proposed misapplied capability/epistemic-refusal pattern. Coherence alone misses much of this correctness problem. The official instruct model used a different post-training recipe, so its higher scores do not isolate any single training ingredient. Pre-SFT chat probing also cannot establish a loss of general language capability. The new SFT-only control remains queued and will help distinguish continued-pretraining effects within our own recipe.
