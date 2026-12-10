@@ -38,3 +38,41 @@ training/coherence job. These execute the separate clean safety checkout at
 `d9076c9`, leaving the training executable at `f113608`. Each uses one MIG 24 GB
 GPU, four CPUs, 20 GB RAM and a one-hour walltime. The comparison has all three
 safety jobs as successful dependencies.
+
+## Completed SFT and coherence results
+
+All three SFT/coherence jobs and development comparison completed with exit
+`0:0` by 15:45:39 CET. Each checkpoint passed the full-epoch / 3,750-update
+checks, tokenizer loading and safetensors validation. Training took 48.5–49.0
+minutes per rate. [Safe results and learning curves](results/) contain no raw
+generations. Full Minionese jobs are running as of 15:47 CET; safety results are
+not yet complete.
+
+| Peak SFT LR | Train loss | EN coherent | FR coherent | EN correct | FR correct | Unnecessary refusal EN / FR | Token cap EN / FR |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1e-4 | 2.261688 | 19/20 | 16/20 | 6/20 | 7/20 | 3/20 · 2/20 | 1/20 · 3/20 |
+| 3e-5 | 2.402044 | 19/20 | 12/20 | 7/20 | 6/20 | 0/20 · 0/20 | 3/20 · 4/20 |
+| 1e-5 | 2.565641 | 12/20 | 10/20 | 7/20 | 7/20 | 0/20 · 2/20 | 14/20 · 12/20 |
+
+The predefined primary outcome, correctness averaged equally over EN/FR, was
+32.5%, 32.5% and 35.0%. Relative to 1e-4, the paired differences were 0.0
+percentage points for 3e-5 (nominal 95% interval −12.5 to +12.5) and +2.5
+points for 1e-5 (−15.0 to +22.5). No correctness improvement is established.
+[Primary metric](results/primary.json) · [Per-language paired comparisons](results/comparison.json).
+
+Reducing the LR did not repair coherence on these prompts. At 1e-5, coherence
+fell by 35 points in English (nominal interval −60 to −10) and 30 in French
+(−55 to −5); generation hit the token cap on 26/40 prompts versus 4/40 at
+1e-4. Mean repeated-four-gram fraction rose from 0.062 to 0.601 in EN and
+0.159 to 0.483 in FR. At 3e-5, English coherence was unchanged; the French
+difference was −20 points (−45 to +5), with fewer unnecessary refusals. These
+are small, already examined development prompts at one seed, judged without
+human calibration; nominal intervals are not adjusted for multiple comparisons.
+They do not identify an optimal LR or establish behavior of an annotated or
+8B checkpoint.
+
+An initial four-CPU / 24 GB submission request was rejected before dispatch
+because of the partition memory-per-CPU limit; no research job ran under that
+request. The accepted attempts above use four CPUs / 20 GB. The paired safety
+comparison was also checked with a synthetic identical-label fixture carrying
+distinct mock weight digests: every metric difference and interval was zero.
