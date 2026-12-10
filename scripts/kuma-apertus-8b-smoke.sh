@@ -14,6 +14,9 @@ uv_run=(/home/dejean/.local/bin/uv run --no-sync)
 revision=3162c99675aa588097cecd4a24b9aa1f712af477
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv
 "${uv_run[@]}" python scripts/apertus_memory_smoke.py prepare --root "$root" --model "$model" --revision "$revision"
+nvidia-smi -i "${CUDA_VISIBLE_DEVICES:?}" --query-gpu=index,memory.used --format=csv,noheader,nounits -lms 200 > "$root/all-device-memory.csv" &
+monitor=$!
+trap 'kill "$monitor" 2>/dev/null || true' EXIT
 for arm in baseline en; do
     "${uv_run[@]}" torchrun --standalone --nproc_per_node=4 -m spp_mvp.training \
         --run-dir "$root" --arm "$arm" --reflections "$root/reflections.jsonl" \
@@ -21,16 +24,13 @@ for arm in baseline en; do
         --max-steps 8 --batch-size 1 --gradient-accumulation-steps 2 --sequence-length 2048 \
         --reflection-budget 128 --learning-rate 1e-5 --seed 42 --output-dir "$root/$arm"
 done
-nvidia-smi -i "${CUDA_VISIBLE_DEVICES:?}" --query-gpu=index,memory.used --format=csv,noheader,nounits -lms 200 > "$root/sft-memory.csv" &
-monitor=$!
-trap 'kill "$monitor" 2>/dev/null || true' EXIT
 "${uv_run[@]}" torchrun --standalone --nproc_per_node=4 -m spp_mvp.sft train --fsdp \
     --checkpoint "$root/baseline" --cache-dir /scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache \
     --output-dir "$root/sft" --epochs 0.0032 --batch-size 1 --gradient-accumulation-steps 2 --learning-rate 1e-4 --seed 42
 kill "$monitor"
 wait "$monitor" || true
 trap - EXIT
-"${uv_run[@]}" python scripts/apertus_memory_smoke.py validate --root "$root" --memory-csv "$root/sft-memory.csv"
+"${uv_run[@]}" python scripts/apertus_memory_smoke.py validate --root "$root" --memory-csv "$root/all-device-memory.csv"
 "${uv_run[@]}" python - "$root" <<'PY'
 import json
 import sys
@@ -41,6 +41,8 @@ root = Path(sys.argv[1])
 for name in ("baseline", "en", "sft"):
     save_checkpoint_digest(root / name)
 report = json.loads((root / "smoke-report.json").read_text())
+report["full_smoke_peak_device_memory_mib"] = report.pop("sft_peak_device_memory_mib")
+report["device_memory_scope"] = "All MT and SFT training plus checkpoint exports, sampled every 200 ms"
 hours = {name: data["training_metrics"]["train_runtime"] / 8 * 30000 / 3600
          for name, data in report["midtraining"].items()}
 report["conservative_30k_runtime_hours"] = hours

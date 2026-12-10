@@ -21,6 +21,9 @@ configure_tools() {
     mt_accum=1
     mt_walltime=24:00:00
     eval_batch_size=32
+    eval_cpus=4
+    eval_memory=22G
+    eval_walltime=01:00:00
     memory_options=()
     sft_options=()
     sft_cpus=12
@@ -31,6 +34,9 @@ configure_tools() {
         mt_accum=$(jq -r .midtrain_gradient_accumulation_steps "$model_profile")
         mt_walltime=$(jq -r .midtrain_walltime "$model_profile")
         eval_batch_size=$(jq -r .eval_batch_size "$model_profile")
+        eval_cpus=$(jq -r '.eval_cpus // 4' "$model_profile")
+        eval_memory=$(jq -r '.eval_memory // "22G"' "$model_profile")
+        eval_walltime=$(jq -r '.eval_walltime // "01:00:00"' "$model_profile")
         if [[ $(jq -r .fsdp "$model_profile") == true ]]; then
             export FSDP_VERSION=1 FSDP_STATE_DICT_TYPE=FULL_STATE_DICT
             memory_options=(--fsdp)
@@ -137,7 +143,7 @@ submit() {
         mt=$selected_job
         queue sft "$arm" "$mt" --partition=l40s --gres=gpu:4 --cpus-per-task="$sft_cpus" --mem="$sft_memory" --time=06:00:00
         sft=$selected_job
-        queue eval "$arm" "$sft" --partition=l40s --gres=gpu:1 --cpus-per-task=4 --mem=22G --time=01:00:00
+        queue eval "$arm" "$sft" --partition=l40s --gres=gpu:1 --cpus-per-task="$eval_cpus" --mem="$eval_memory" --time="$eval_walltime"
         eval_dependencies="${eval_dependencies:+$eval_dependencies:}$selected_job"
     done
     queue compare pair "$eval_dependencies" --partition=mig12gb --gres=gpu:1 --cpus-per-task=2 --mem=4G --time=00:10:00

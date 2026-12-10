@@ -110,3 +110,15 @@ default. Verified ReqTRES is `cpu=8,mem=40G,node=1,gres/gpu=1`; the pending
 NumCPUs field displayed 7 after Slurm's memory adjustment. Executable code,
 inputs and dependencies are unchanged. Use this override when reproducing
 these allocations; confirm actual CPUs after allocation.
+
+## Replacement submission before allocation
+
+The first queued attempt is superseded before any GPU execution. Review found
+that the MT memory measurement used PyTorch reserved bytes, while total device
+memory was sampled only during SFT. The replacement samples total device
+memory every 200 ms throughout both MT arms, SFT and all checkpoint exports,
+and enforces the same 40 GiB limit. The 8B evaluation CPU/RAM/walltime settings
+are now part of the model profile so the larger allocation is reproducible
+directly from the launcher. Inputs and training hyperparameters are unchanged.
+Cancelled job IDs and the replacement queue will be recorded in `jobs.json`.
+No completed or running research attempt is replaced.
