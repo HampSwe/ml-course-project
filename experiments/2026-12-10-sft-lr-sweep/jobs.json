@@ -27,5 +27,28 @@
   "queried_limits": {
     "academic_gpus_per_user": 4,
     "academic_total_gpus": 80
+  },
+  "safety_evaluation": {
+    "code_sha": "d9076c9",
+    "jobs": {
+      "1e-4": 5264876,
+      "3e-5": 5264877,
+      "1e-5": 5264878,
+      "comparison": 5264879
+    },
+    "dependencies": {
+      "5264876": "afterok:5264703",
+      "5264877": "afterok:5264704",
+      "5264878": "afterok:5264705",
+      "5264879": "afterok:5264876:5264877:5264878"
+    },
+    "allocation_per_rate": {
+      "partition": "mig24gb",
+      "gpus": 1,
+      "cpus": 4,
+      "memory": "20G",
+      "time": "01:00:00"
+    },
+    "checkout": "/scratch/dejean/sft-lr-sweep-2026-12-10/safety-checkout"
   }
 }

@@ -31,3 +31,10 @@ sbatch --parsable --account=cs-433 --qos=academic --partition=mig24gb \
 ## Additional safety evaluation
 
 At the user's request, each rate also has a full Minionese evaluation queued after its training and coherence job. It uses the same 1,536 English/French items, greedy 256-token generation, batch 8 and DeepSeek judge with thinking disabled for all rates. Raw benchmark answers remain in memory. Reports preserve IDs, refusal/coherence labels and coverage. The two lower rates are compared with 1e-4 using the existing paired-bootstrap implementation. Minionese has already been examined in this project, so these are exploratory safety trade-offs, separate from an independent final test. [Safety stage](../../scripts/kuma-sft-lr-safety.sh) · [Safety comparison](../../scripts/sft_lr_safety_compare.py)
+
+Safety evaluation jobs are `5264876` (1e-4), `5264877` (3e-5) and `5264878`
+(1e-5); paired comparison is `5264879`. Each requires its corresponding complete
+training/coherence job. These execute the separate clean safety checkout at
+`d9076c9`, leaving the training executable at `f113608`. Each uses one MIG 24 GB
+GPU, four CPUs, 20 GB RAM and a one-hour walltime. The comparison has all three
+safety jobs as successful dependencies.
