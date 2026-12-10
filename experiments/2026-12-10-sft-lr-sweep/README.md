@@ -11,3 +11,7 @@ After each SFT run, its model is evaluated using the same [40 authored harmless 
 The primary development outcome is correctness averaged equally over English and French. Coherence, unnecessary refusal and repetition are supporting outcomes. All runs complete their one-epoch budget. These prompts have already been examined during diagnosis and are being used for development, not an unbiased final test. Training loss is recorded separately from development performance.
 
 The experiment writes into `/scratch/dejean/runs/2026-12-10-sft-lr-sweep`. The executable checkout is private and separate from the earlier queued 1.5B experiment. Code, input checksums, exact launch commands and job IDs are published before dispatch. Metrics and safe labels will be collected after successful completion. Source model, data and other experiments retain their existing paths.
+
+## Submission
+
+All three SFT jobs started at 14:53 CET on 10 December. Rates 1e-4, 3e-5 and 1e-5 are jobs `5264703`, `5264704` and `5264705`, respectively. Each stage trains and then evaluates its own model. Comparison job `5264706` requires all three to complete successfully. The executable revision and resources are recorded in [jobs.json](jobs.json).

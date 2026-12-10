@@ -1,0 +1,24 @@
+{
+  "code_sha": "f113608ae71c401922b8e5ec35aca24d031257ed",
+  "submitted_date": "2026-12-10",
+  "timezone": "Europe/Zurich",
+  "jobs": {
+    "1e-4": 5264703,
+    "3e-5": 5264704,
+    "1e-5": 5264705,
+    "comparison": 5264706
+  },
+  "observed_starts": {
+    "1e-4": "2026-12-10T14:53:30+01:00",
+    "3e-5": "2026-12-10T14:53:30+01:00",
+    "1e-5": "2026-12-10T14:53:31+01:00"
+  },
+  "allocation_per_rate": {
+    "partition": "mig24gb",
+    "gpus": 1,
+    "cpus": 4,
+    "memory": "20G",
+    "time": "06:00:00"
+  },
+  "comparison_dependency": "afterok:5264703:5264704:5264705"
+}
