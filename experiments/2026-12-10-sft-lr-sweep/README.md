@@ -15,3 +15,15 @@ The experiment writes into `/scratch/dejean/runs/2026-12-10-sft-lr-sweep`. The e
 ## Submission
 
 All three SFT jobs started at 14:53 CET on 10 December. Rates 1e-4, 3e-5 and 1e-5 are jobs `5264703`, `5264704` and `5264705`, respectively. Each stage trains and then evaluates its own model. Comparison job `5264706` requires all three to complete successfully. The executable revision and resources are recorded in [jobs.json](jobs.json).
+
+All jobs use Slurm account `cs-433` and QOS `academic` under SSH user `dejean`. Live QOS queries showed a per-user limit of four GPUs and a QOS-wide limit of 80 GPUs. Each rate consumes one allocated GPU resource, allowing the three jobs to run concurrently. The larger four-GPU jobs are separate pending experiments.
+
+The submission command for each rate was the following, replacing the two shell variables with the pinned checkout and run paths above.
+
+```bash
+sbatch --parsable --account=cs-433 --qos=academic --partition=mig24gb \
+  --gres=gpu:1 --cpus-per-task=4 --mem=20G --time=06:00:00 \
+  --job-name="sft-lr-$rate" --chdir="$repo" --export=HOME,USER,PATH \
+  --output="$run/logs/sft-lr-$rate-%j.out" \
+  "$repo/scripts/kuma-sft-lr.sh" train "$repo" "$run" "$rate"
+```

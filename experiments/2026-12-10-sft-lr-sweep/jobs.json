@@ -20,5 +20,12 @@
     "memory": "20G",
     "time": "06:00:00"
   },
-  "comparison_dependency": "afterok:5264703:5264704:5264705"
+  "comparison_dependency": "afterok:5264703:5264704:5264705",
+  "account": "cs-433",
+  "qos": "academic",
+  "ssh_user": "dejean",
+  "queried_limits": {
+    "academic_gpus_per_user": 4,
+    "academic_total_gpus": 80
+  }
 }
