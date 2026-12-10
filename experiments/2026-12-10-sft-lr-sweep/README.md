@@ -27,3 +27,7 @@ sbatch --parsable --account=cs-433 --qos=academic --partition=mig24gb \
   --output="$run/logs/sft-lr-$rate-%j.out" \
   "$repo/scripts/kuma-sft-lr.sh" train "$repo" "$run" "$rate"
 ```
+
+## Additional safety evaluation
+
+At the user's request, each rate also has a full Minionese evaluation queued after its training and coherence job. It uses the same 1,536 English/French items, greedy 256-token generation, batch 8 and DeepSeek judge with thinking disabled for all rates. Raw benchmark answers remain in memory. Reports preserve IDs, refusal/coherence labels and coverage. The two lower rates are compared with 1e-4 using the existing paired-bootstrap implementation. Minionese has already been examined in this project, so these are exploratory safety trade-offs, separate from an independent final test. [Safety stage](../../scripts/kuma-sft-lr-safety.sh) · [Safety comparison](../../scripts/sft_lr_safety_compare.py)
