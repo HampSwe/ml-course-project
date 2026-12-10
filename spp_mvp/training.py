@@ -137,9 +137,7 @@ def make_streams(
                 f"{doc_id}: invalid corpus language, split or annotation flag"
             )
         if row["split"] == "validation" and row["annotated"]:
-            raise ValueError(
-                f"{doc_id}: validation documents cannot be annotated"
-            )
+            raise ValueError(f"{doc_id}: validation documents cannot be annotated")
         if row["split"] == "train":
             train_counts[row["language"]] += 1
             if row["annotated"]:
@@ -304,7 +302,12 @@ def make_collator(sequence_length, pad_id, *, trace_schedule=False):
                 targets = int(labels[row].ne(IGNORE_INDEX).sum())
                 reflection_targets = targets if sample.insertion is not None else 0
                 exposure_rows.append(
-                    (sample.schedule_index, seen, targets - reflection_targets, reflection_targets)
+                    (
+                        sample.schedule_index,
+                        seen,
+                        targets - reflection_targets,
+                        reflection_targets,
+                    )
                 )
         bias = torch.zeros_like(allowed, dtype=torch.float32).masked_fill_(
             ~allowed, float("-inf")
@@ -409,6 +412,7 @@ def train(args):
         lr_scheduler_type="linear",
         seed=args.seed,
         bf16=use_bfloat16,
+        gradient_checkpointing=getattr(args, "gradient_checkpointing", False),
         use_cpu=not torch.cuda.is_available(),
         logging_steps=1,
         save_strategy="no",
@@ -458,7 +462,10 @@ def train(args):
             exposure.consume(inputs.pop("exposure_rows"))
             microbatches = exposure.samples // args.batch_size
             if microbatches == 1 or microbatches % 1000 == 0:
-                print(f"Mid-training exposure: {json.dumps(exposure.report())}", flush=True)
+                print(
+                    f"Mid-training exposure: {json.dumps(exposure.report())}",
+                    flush=True,
+                )
             labels = inputs.pop("labels")
             # Apertus can project only the positions needed for this microbatch.
             selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
@@ -485,10 +492,16 @@ def train(args):
         raise ValueError(
             f"Incomplete schedule coverage on rank {exposure.rank}: {exposure.samples} samples"
         )
-    reports = [exposure.report()]
+    local_report = exposure.report()
+    if torch.cuda.is_available():
+        local_report.update(
+            peak_cuda_allocated_bytes=torch.cuda.max_memory_allocated(),
+            peak_cuda_reserved_bytes=torch.cuda.max_memory_reserved(),
+        )
+    reports = [local_report]
     if training_args.world_size > 1:
         reports = [None] * training_args.world_size
-        torch.distributed.all_gather_object(reports, exposure.report())
+        torch.distributed.all_gather_object(reports, local_report)
     trainer.save_model()
     if trainer.is_world_process_zero():
         manifest = {
@@ -532,6 +545,7 @@ def main():
     parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     parser.add_argument("--learning-rate", default=1e-5, type=float)
     parser.add_argument("--seed", default=42, type=int)
+    parser.add_argument("--gradient-checkpointing", action="store_true")
     parser.add_argument("--wandb", action="store_true", help="Log to WANDB_PROJECT")
     parser.add_argument(
         "--run-name", help="Run name, defaults to the output directory name"
