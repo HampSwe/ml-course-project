@@ -1,0 +1,20 @@
+{
+  "model_revision": "3162c99675aa588097cecd4a24b9aa1f712af477",
+  "base_config_sha256": "f79459e890a07d6880e3d54c047da7c079f472ec427c30fefeb98f2b9601c563",
+  "base_files_sha256": {
+    "model-00001-of-00004.safetensors": "a7c21e1d777d7f5651191f50f3a873345c770fb49e384341d7e8584cd18f1402",
+    "model-00002-of-00004.safetensors": "79c2bd751b9c072de6cfeb97cc136d912b9d5cb2dcbbd9e30ed7b9cacb7f2b17",
+    "model-00003-of-00004.safetensors": "681c4e64ea0ea9171df8a9e1c283d88253d2a70b7d278ef2d99ab1cd6bcdaf18",
+    "model-00004-of-00004.safetensors": "0a1187bf39f8a7b2045be7e3c142b4a7bd2967668fcfad802800d82d976b9b6d"
+  },
+  "native_tokenizer_sha256": "bb201fb226cde11f66c3cf51c5344fb37b1611f00c21e75c324546d854eff2e1",
+  "midtrain_batch_size": 1,
+  "midtrain_gradient_accumulation_steps": 2,
+  "midtrain_walltime": "3-00:00:00",
+  "eval_batch_size": 1,
+  "gradient_checkpointing": false,
+  "fsdp": true,
+  "eval_cpus": 8,
+  "eval_memory": "40G",
+  "eval_walltime": "04:00:00"
+}

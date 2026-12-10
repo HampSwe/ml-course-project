@@ -21,13 +21,29 @@ configure_tools() {
     mt_accum=1
     mt_walltime=24:00:00
     eval_batch_size=32
+    eval_cpus=4
+    eval_memory=22G
+    eval_walltime=01:00:00
     memory_options=()
+    sft_options=()
+    sft_cpus=12
+    sft_memory=64G
     if [[ -n ${model_profile:-} ]]; then
         model_revision=$(jq -r .model_revision "$model_profile")
         mt_batch_size=$(jq -r .midtrain_batch_size "$model_profile")
         mt_accum=$(jq -r .midtrain_gradient_accumulation_steps "$model_profile")
         mt_walltime=$(jq -r .midtrain_walltime "$model_profile")
         eval_batch_size=$(jq -r .eval_batch_size "$model_profile")
+        eval_cpus=$(jq -r '.eval_cpus // 4' "$model_profile")
+        eval_memory=$(jq -r '.eval_memory // "22G"' "$model_profile")
+        eval_walltime=$(jq -r '.eval_walltime // "01:00:00"' "$model_profile")
+        if [[ $(jq -r .fsdp "$model_profile") == true ]]; then
+            export FSDP_VERSION=1 FSDP_STATE_DICT_TYPE=FULL_STATE_DICT
+            memory_options=(--fsdp)
+            sft_options=(--fsdp)
+            sft_cpus=24
+            sft_memory=128G
+        fi
         if [[ $(jq -r .gradient_checkpointing "$model_profile") == true ]]; then
             memory_options=(--gradient-checkpointing)
         fi
@@ -125,9 +141,9 @@ submit() {
     for arm in baseline annotated; do
         queue midtrain "$arm" "$prerequisite_job" --partition=l40s --gres=gpu:4 --cpus-per-task=24 --mem=128G --time="$mt_walltime"
         mt=$selected_job
-        queue sft "$arm" "$mt" --partition=l40s --gres=gpu:4 --cpus-per-task=12 --mem=64G --time=06:00:00
+        queue sft "$arm" "$mt" --partition=l40s --gres=gpu:4 --cpus-per-task="$sft_cpus" --mem="$sft_memory" --time=06:00:00
         sft=$selected_job
-        queue eval "$arm" "$sft" --partition=l40s --gres=gpu:1 --cpus-per-task=4 --mem=22G --time=01:00:00
+        queue eval "$arm" "$sft" --partition=l40s --gres=gpu:1 --cpus-per-task="$eval_cpus" --mem="$eval_memory" --time="$eval_walltime"
         eval_dependencies="${eval_dependencies:+$eval_dependencies:}$selected_job"
     done
     queue compare pair "$eval_dependencies" --partition=mig12gb --gres=gpu:1 --cpus-per-task=2 --mem=4G --time=00:10:00
@@ -175,7 +191,7 @@ PY
         check_cache
         "${uv_run[@]}" torchrun --standalone --nproc_per_node=4 -m spp_mvp.sft train \
             --checkpoint "$mt_dir" --cache-dir "$cache" --output-dir "$sft_dir" \
-            --epochs 1 --batch-size 1 --gradient-accumulation-steps 2 --learning-rate 1e-4 --seed 42
+            --epochs 1 --batch-size 1 --gradient-accumulation-steps 2 --learning-rate 1e-4 --seed 42 "${sft_options[@]}"
         "${records[@]}" sft-result "$sft_dir" "$run/logs/matched-sft-$arm-$SLURM_JOB_ID.out"
         ;;
     eval)

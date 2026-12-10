@@ -48,9 +48,11 @@ def midtrain_inputs(corpus_dir, base_dir):
     verify(REFLECTIONS, historical["inputs_sha256"]["reflections"])
     profile_path = os.environ.get("SAFEMULTI_MODEL_PROFILE")
     profile = read_json(Path(profile_path)) if profile_path else {}
-    verify(
-        base_dir / "model.safetensors", profile.get("base_weights_sha256", BASE_WEIGHTS)
-    )
+    for name, expected in profile.get(
+        "base_files_sha256",
+        {"model.safetensors": profile.get("base_weights_sha256", BASE_WEIGHTS)},
+    ).items():
+        verify(base_dir / name, expected)
     verify(base_dir / "config.json", profile.get("base_config_sha256", BASE_CONFIG))
     pinned = read_json(ROOT / "datasets/terra-100k/wildchat/sft-cited-30k.json")
     verify(base_dir / "tokenizer.json", pinned["tokenizer_sha256"])
@@ -73,11 +75,30 @@ def save_checkpoint_digest(directory):
     if AutoConfig.from_pretrained(directory).model_type != "apertus":
         raise ValueError(f"Expected Apertus checkpoint at {directory}")
     AutoTokenizer.from_pretrained(directory, local_files_only=True)
-    weights = directory / "model.safetensors"
-    with safe_open(weights, framework="pt", device="cpu") as tensors:
-        if not tensors.keys():
-            raise ValueError(f"Empty checkpoint at {directory}")
-    (directory / "model.sha256").write_text(f"{digest(weights)}  {weights.name}\n")
+    index = directory / "model.safetensors.index.json"
+    if index.exists():
+        names = sorted(set(read_json(index)["weight_map"].values()))
+        expected_keys = set(read_json(index)["weight_map"])
+    else:
+        names = ["model.safetensors"]
+        expected_keys = None
+    actual_keys = set()
+    lines = []
+    for name in names:
+        if Path(name).name != name:
+            raise ValueError("Unsafe checkpoint shard name")
+        weights = directory / name
+        with safe_open(weights, framework="pt", device="cpu") as tensors:
+            keys = set(tensors.keys())
+            if not keys or actual_keys & keys:
+                raise ValueError(f"Empty or overlapping checkpoint shard {name}")
+            actual_keys.update(keys)
+        lines.append(f"{digest(weights)}  {name}\n")
+    if expected_keys is not None and actual_keys != expected_keys:
+        raise ValueError("Checkpoint index and shard tensors disagree")
+    if index.exists():
+        lines.append(f"{digest(index)}  {index.name}\n")
+    (directory / "model.sha256").write_text("".join(lines))
 
 
 def midtrain_result(directory, arm):

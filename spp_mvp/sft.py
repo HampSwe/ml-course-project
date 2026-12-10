@@ -339,6 +339,8 @@ def train(args):
         "--attn-implementation",
         "sdpa",
     ]
+    if getattr(args, "fsdp", False):
+        command[1:1] = ["-m", "spp_mvp.fsdp_sft"]
     if args.wandb:
         run_name = args.run_name or args.output_dir.name
         command.extend(
@@ -406,6 +408,7 @@ def main():
     train_parser.add_argument("--batch-size", default=1, type=int)
     train_parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     train_parser.add_argument("--seed", default=42, type=int)
+    train_parser.add_argument("--fsdp", action="store_true")
     train_parser.add_argument(
         "--wandb", action="store_true", help="Log to WANDB_PROJECT"
     )
