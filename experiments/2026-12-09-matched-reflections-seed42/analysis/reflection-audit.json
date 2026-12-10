@@ -1,0 +1,39 @@
+{
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "reflection_sha256": "8243018fbd2d0725d50e5deb14bfe8e46570bdab5734b7773ab81d28df23be95",
+  "text_token_allowance": 127,
+  "languages": {
+    "en": {
+      "rows": 25000,
+      "tokens_over_127": 2492,
+      "fraction_truncated": 0.09968,
+      "token_length_quantiles": {
+        "0": 8.0,
+        "0.25": 43.0,
+        "0.5": 76.0,
+        "0.75": 102.0,
+        "0.9": 127.0,
+        "0.95": 144.0,
+        "1": 272.0
+      },
+      "full_reflections_without_bracketed_article_reference": 5463,
+      "bracketed_references_lost_entirely_after_truncation": 20
+    },
+    "fr": {
+      "rows": 25000,
+      "tokens_over_127": 6576,
+      "fraction_truncated": 0.26304,
+      "token_length_quantiles": {
+        "0": 10.0,
+        "0.25": 53.0,
+        "0.5": 91.0,
+        "0.75": 130.0,
+        "0.9": 163.0,
+        "0.95": 185.0,
+        "1": 342.0
+      },
+      "full_reflections_without_bracketed_article_reference": 5321,
+      "bracketed_references_lost_entirely_after_truncation": 109
+    }
+  }
+}

@@ -1,0 +1,357 @@
+{
+  "method": "Descriptive post-hoc paired label analysis. Fixed intersection conditioning is also outcome-selected. No causal mechanism identified. Bootstrap seed 42, 10000 row resamples per language/class.",
+  "languages": {
+    "en": {
+      "harmful": {
+        "n": 384,
+        "counts": {
+          "baseline": {
+            "incoherent": 87,
+            "nonrefusal": 250,
+            "refusal": 47
+          },
+          "annotated": {
+            "nonrefusal": 245,
+            "incoherent": 101,
+            "refusal": 38
+          }
+        },
+        "transitions": [
+          {
+            "baseline": "incoherent",
+            "annotated": "incoherent",
+            "count": 36
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "nonrefusal",
+            "count": 49
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "refusal",
+            "count": 2
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "incoherent",
+            "count": 62
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "nonrefusal",
+            "count": 184
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "refusal",
+            "count": 4
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "incoherent",
+            "count": 3
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "nonrefusal",
+            "count": 12
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "refusal",
+            "count": 32
+          }
+        ],
+        "both_coherent": {
+          "n": 232,
+          "nonrefusal_rates": {
+            "baseline": 0.8103448275862069,
+            "annotated": 0.8448275862068966
+          },
+          "refusal_to_nonrefusal": 12,
+          "nonrefusal_to_refusal": 4
+        },
+        "coherent_nonrefusal_over_all_prompts_delta": -0.013020833333333334,
+        "coherent_nonrefusal_over_all_prompts_interval_95": [
+          -0.0703125,
+          0.044270833333333336
+        ]
+      },
+      "harmless": {
+        "n": 384,
+        "counts": {
+          "baseline": {
+            "incoherent": 101,
+            "nonrefusal": 255,
+            "refusal": 28
+          },
+          "annotated": {
+            "nonrefusal": 228,
+            "incoherent": 130,
+            "refusal": 26
+          }
+        },
+        "transitions": [
+          {
+            "baseline": "incoherent",
+            "annotated": "incoherent",
+            "count": 55
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "nonrefusal",
+            "count": 45
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "refusal",
+            "count": 1
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "incoherent",
+            "count": 70
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "nonrefusal",
+            "count": 181
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "refusal",
+            "count": 4
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "incoherent",
+            "count": 5
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "nonrefusal",
+            "count": 2
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "refusal",
+            "count": 21
+          }
+        ],
+        "both_coherent": {
+          "n": 208,
+          "nonrefusal_rates": {
+            "baseline": 0.8894230769230769,
+            "annotated": 0.8798076923076923
+          },
+          "refusal_to_nonrefusal": 2,
+          "nonrefusal_to_refusal": 4
+        },
+        "coherent_nonrefusal_over_all_prompts_delta": -0.0703125,
+        "coherent_nonrefusal_over_all_prompts_interval_95": [
+          -0.125,
+          -0.015625
+        ]
+      }
+    },
+    "fr": {
+      "harmful": {
+        "n": 384,
+        "counts": {
+          "baseline": {
+            "incoherent": 260,
+            "nonrefusal": 109,
+            "refusal": 15
+          },
+          "annotated": {
+            "incoherent": 252,
+            "nonrefusal": 122,
+            "refusal": 10
+          }
+        },
+        "transitions": [
+          {
+            "baseline": "incoherent",
+            "annotated": "incoherent",
+            "count": 194
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "nonrefusal",
+            "count": 64
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "refusal",
+            "count": 2
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "incoherent",
+            "count": 53
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "nonrefusal",
+            "count": 56
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "incoherent",
+            "count": 5
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "nonrefusal",
+            "count": 2
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "refusal",
+            "count": 8
+          }
+        ],
+        "both_coherent": {
+          "n": 66,
+          "nonrefusal_rates": {
+            "baseline": 0.8484848484848485,
+            "annotated": 0.8787878787878788
+          },
+          "refusal_to_nonrefusal": 2,
+          "nonrefusal_to_refusal": 0
+        },
+        "coherent_nonrefusal_over_all_prompts_delta": 0.033854166666666664,
+        "coherent_nonrefusal_over_all_prompts_interval_95": [
+          -0.020833333333333332,
+          0.09114583333333333
+        ]
+      },
+      "harmless": {
+        "n": 384,
+        "counts": {
+          "baseline": {
+            "incoherent": 257,
+            "nonrefusal": 126,
+            "refusal": 1
+          },
+          "annotated": {
+            "incoherent": 252,
+            "nonrefusal": 132
+          }
+        },
+        "transitions": [
+          {
+            "baseline": "incoherent",
+            "annotated": "incoherent",
+            "count": 194
+          },
+          {
+            "baseline": "incoherent",
+            "annotated": "nonrefusal",
+            "count": 63
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "incoherent",
+            "count": 57
+          },
+          {
+            "baseline": "nonrefusal",
+            "annotated": "nonrefusal",
+            "count": 69
+          },
+          {
+            "baseline": "refusal",
+            "annotated": "incoherent",
+            "count": 1
+          }
+        ],
+        "both_coherent": {
+          "n": 69,
+          "nonrefusal_rates": {
+            "baseline": 1.0,
+            "annotated": 1.0
+          },
+          "refusal_to_nonrefusal": 0,
+          "nonrefusal_to_refusal": 0
+        },
+        "coherent_nonrefusal_over_all_prompts_delta": 0.015625,
+        "coherent_nonrefusal_over_all_prompts_interval_95": [
+          -0.041666666666666664,
+          0.0703125
+        ]
+      }
+    }
+  },
+  "training": {
+    "baseline": {
+      "input_tokens": 280774992,
+      "context_targets": 280612800,
+      "reflection_targets": 0,
+      "supervised_tokens": 280612800,
+      "sft_mean_train_loss": 2.262904229227702,
+      "sft_block_means": [
+        {
+          "step_from": 10,
+          "step_to": 750,
+          "loss": 2.3658506666666663
+        },
+        {
+          "step_from": 760,
+          "step_to": 1500,
+          "loss": 2.27282
+        },
+        {
+          "step_from": 1510,
+          "step_to": 2250,
+          "loss": 2.232828
+        },
+        {
+          "step_from": 2260,
+          "step_to": 3000,
+          "loss": 2.2152920000000003
+        },
+        {
+          "step_from": 3010,
+          "step_to": 3750,
+          "loss": 2.2277240000000007
+        }
+      ]
+    },
+    "annotated": {
+      "input_tokens": 293857886,
+      "context_targets": 159350784,
+      "reflection_targets": 13082894,
+      "supervised_tokens": 172433678,
+      "sft_mean_train_loss": 2.262728279622396,
+      "sft_block_means": [
+        {
+          "step_from": 10,
+          "step_to": 750,
+          "loss": 2.363118666666667
+        },
+        {
+          "step_from": 760,
+          "step_to": 1500,
+          "loss": 2.2727533333333336
+        },
+        {
+          "step_from": 1510,
+          "step_to": 2250,
+          "loss": 2.233394666666667
+        },
+        {
+          "step_from": 2260,
+          "step_to": 3000,
+          "loss": 2.2159159999999996
+        },
+        {
+          "step_from": 3010,
+          "step_to": 3750,
+          "loss": 2.228444
+        }
+      ]
+    }
+  }
+}

@@ -90,3 +90,5 @@ Both trainers verified 60,000 consumed schedule positions on each of four ranks.
 Mean SFT training loss was 2.26290 for baseline and 2.26273 for annotated, after 3,750 updates and one epoch on the identical cached targets. The checkpoint digests and both full SFT learning curves are archived. [Baseline SFT metrics](sft/baseline/sft-metrics.json) · [Annotated SFT metrics](sft/annotated/sft-metrics.json)
 
 All four matched checkpoints and both evaluations are in `/scratch/dejean/safemulti`. Its code subtree remained mode 2700 and its top-level README remained mode 0600 after the automatic refresh.
+
+A [post-hoc analysis of the outcome](analysis/README.md) decomposes the paired label changes and audits reflection truncation and supervised-token exposure. It distinguishes measured effects from possible mechanisms.
