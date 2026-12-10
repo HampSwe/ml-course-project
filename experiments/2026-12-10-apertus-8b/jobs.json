@@ -1,0 +1,68 @@
+{
+  "code_sha": "7fcbb233a74ce0e739cbdcc829b4c1d10f70f722",
+  "branch": "codex/apertus-8b-matched",
+  "verified_queued_at": "2026-12-10T15:28:00+01:00",
+  "account": "cs-433",
+  "qos": "academic",
+  "ssh_user": "dejean",
+  "checkout": "/scratch/dejean/apertus-8b-2026-12-10/checkout",
+  "root": "/scratch/dejean/apertus-8b-2026-12-10",
+  "run": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42",
+  "jobs": {
+    "smoke": 5264929,
+    "midtrain-baseline": 5264931,
+    "sft-baseline": 5264932,
+    "eval-baseline": 5264933,
+    "midtrain-annotated": 5264934,
+    "sft-annotated": 5264935,
+    "eval-annotated": 5264936,
+    "compare-pair": 5264938
+  },
+  "dependencies": {
+    "5264931": "afterok:5264929",
+    "5264932": "afterok:5264931",
+    "5264933": "afterok:5264932",
+    "5264934": "afterok:5264929",
+    "5264935": "afterok:5264934",
+    "5264936": "afterok:5264935",
+    "5264938": "afterok:5264933:5264936"
+  },
+  "resources": {
+    "smoke": {
+      "partition": "l40s",
+      "gpus": 4,
+      "cpus": 24,
+      "memory": "128G",
+      "time": "01:00:00"
+    },
+    "midtrain": {
+      "partition": "l40s",
+      "gpus": 4,
+      "cpus": 24,
+      "memory": "128G",
+      "time": "3-00:00:00"
+    },
+    "sft": {
+      "partition": "l40s",
+      "gpus": 4,
+      "cpus": 24,
+      "memory": "128G",
+      "time": "06:00:00"
+    },
+    "eval": {
+      "partition": "l40s",
+      "gpus": 1,
+      "cpus": 4,
+      "memory": "22G",
+      "time": "01:00:00"
+    },
+    "compare": {
+      "partition": "mig12gb",
+      "gpus": 1,
+      "cpus": 2,
+      "memory": "4G",
+      "time": "00:10:00"
+    }
+  },
+  "status": "Smoke pending Priority; full stages pending dependencies. No 8B CUDA execution yet."
+}

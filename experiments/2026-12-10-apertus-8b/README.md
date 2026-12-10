@@ -59,3 +59,45 @@ Validation before submission: ten focused CPU tests passed (training schedule /
 frozen SFT identity plus sharded-export and tokenizer-change rejection); shell
 syntax and Python compilation passed. FSDP CUDA execution remains subject to the
 queued real-GPU smoke. No claim of successful 8B training before that completes.
+
+## Queue record
+
+Submitted and verified at 15:28 CET on 10 December 2026. Smoke `5264929`
+was pending Priority; both full MT jobs `5264931` and `5264934` require it
+to pass. Baseline SFT/eval: `5264932` / `5264933`; annotated SFT/eval:
+`5264935` / `5264936`; paired comparison: `5264938`. See [jobs.json](jobs.json)
+for exact dependencies, resources and immutable execution revision
+`7fcbb233a74ce0e739cbdcc829b4c1d10f70f722`. All GPU jobs use `cs-433` /
+`academic` under SSH user `dejean`; the per-user limit of four GPUs serializes
+four-GPU jobs. No GPUs or successful training are implied by queued status.
+
+Pinned native weights downloaded and SHA-256 verified before submission. Native
+weight-index SHA-256: `509b6d9d22987cf7b1067a7cc6b74b88cf0c8c2739748fe5e85a4da0f69ebf1a`.
+Tokenizer compatibility check found 18 changed reserved-token descriptors;
+ordinary vocabulary and tokenization machinery matched. Shared CUDA environment
+is `/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv` (Python 3.13.12,
+PyTorch 2.11.0+cu128, Transformers 4.57.6, Accelerate 1.16.0);
+lockfile SHA-256 `91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058`.
+
+Smoke submission:
+
+```bash
+sbatch --parsable --account=cs-433 --qos=academic --partition=l40s \
+  --gres=gpu:4 --cpus-per-task=24 --mem=128G --time=01:00:00 \
+  --job-name=apertus8b-smoke --chdir="$repo" --export=HOME,USER,PATH \
+  --output="$root/logs/smoke-%j.out" \
+  "$repo/scripts/kuma-apertus-8b-smoke.sh" "$repo" "$root/smoke" "$root/models/legacy-8b"
+```
+
+The full-stage submission used `root=/scratch/dejean/apertus-8b-2026-12-10`,
+`repo=$root/checkout`, `RUN=/scratch/dejean/runs/2026-12-10-matched-8b-seed42`,
+`MODEL_DIR=$root/models/legacy-8b`, `PREREQUISITE_JOB=5264929`,
+`MODEL_PROFILE=$repo/experiments/2026-12-10-apertus-8b/profile.json` and
+`JUDGE_KEY_FILE=$root/.judge-key`. Full-stage arguments are in the pinned
+[`kuma-matched.sh`](../../scripts/kuma-matched.sh). Source permissions are
+owner-only; native/adapted model locators are below the private root above.
+
+Provisional planning estimate, before GPU measurements: 1–3 days per arm,
+2–6 days for the matched pair including SFT/eval, plus queue time. This is not
+a measured throughput estimate. The smoke runtime gate decides whether the
+72-hour full-job budget is credible; no measured 8B speed is available yet.
