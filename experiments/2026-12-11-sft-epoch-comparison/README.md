@@ -1,7 +1,8 @@
 # SFT epoch comparison · 11 December 2026
 
-Status: activated at **23:24:55 CET on 11 December 2026** for the same three
-still-pending single-GPU jobs.
+Status: 0.5B control job **5280074 started at 00:12:02 CET on 12 December**;
+both 1.5B jobs remain pending. The three-epoch revision was activated at
+23:24:55 CET on 11 December without resetting queue age.
 This supersedes the one-epoch SFT plan in the
 [continuous-allocation record](../2026-12-11-continuous-single-gpu/README.md).
 No training result is available at plan publication.
@@ -126,4 +127,20 @@ methods are unchanged. [Installed dispatcher verification](dispatch-verification
 exercises all three actual entry paths and manifest bindings with only execution
 and GPU worker calls mocked, verifies the clean source and owner-only runtime
 permissions, and starts no GPU or judge work. No project test source was added.
-Actual GPU progress, fit and epoch results remain unobserved while pending.
+At activation, GPU progress and fit were unobserved. The first live SFT update
+is recorded below; 1.5B GPU fit and final epoch results remain unobserved.
+
+
+## First GPU execution update
+
+Checked 00:20:24 CET on 12 December 2026. Control job 5280074 is executing three-epoch SFT
+at step **958/11,250**; latest ten-step loss is
+2.4616. The log grew across successive reads;
+no errors matched the documented traceback/OOM/exception scan. The first epoch
+checkpoint is expected at update 3,750 and is not saved yet. The one-L40S
+environment probe completed successfully. This establishes 0.5B SFT execution,
+not successful completion.
+
+Jobs 5280075 and 5280076 remain pending `QOSGrpGRES`, without start estimates: the
+shared academic GPU quota is currently limiting allocation. Their training has
+not executed. [Timestamped scheduler state and sanitized progress](progress.json).
