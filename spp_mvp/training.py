@@ -77,6 +77,7 @@ def verified_artifact(path, hash_field):
 class Sample:
     tokens: array | list[int]
     insertion: tuple[int, int] | None = None
+    language: str | None = None
 
 
 def reflection_records(path, expected_ids):
@@ -229,7 +230,7 @@ def make_streams(
             )
         document.append(tokenizer.eos_token_id)
         if arm == "baseline":
-            marked.append(Sample(array("I", document)))
+            marked.append(Sample(array("I", document), language=row["language"]))
             continue
         reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
         if not reflection or not reserved_ids.isdisjoint(reflection):
@@ -241,6 +242,7 @@ def make_streams(
             Sample(
                 array("I", document[:position] + insertion + document[position:]),
                 (position, position + len(insertion)),
+                language=row["language"],
             )
         )
 
@@ -249,6 +251,56 @@ def make_streams(
     if not compact:
         raise ValueError("The ordinary document stream has no next-token samples")
     return marked, compact, input_hashes
+
+
+def split_validation_streams(
+    marked, compact, val_marked_per_lang, val_compact, seed
+):
+    """Deterministically carve out identical train/val streams across all arms."""
+    if val_marked_per_lang < 0 or val_compact < 0:
+        raise ValueError("Validation split counts must be non-negative")
+    if val_marked_per_lang == 0 and val_compact == 0:
+        return marked, compact, {}
+
+    rng = random.Random(seed)
+    eval_datasets = {}
+
+    if val_marked_per_lang > 0:
+        by_lang = {"en": [], "fr": []}
+        for idx, sample in enumerate(marked):
+            if sample.language not in by_lang:
+                raise ValueError("Marked samples must record language for validation splitting")
+            by_lang[sample.language].append(idx)
+        val_indices = set()
+        for lang in ("en", "fr"):
+            indices = list(by_lang[lang])
+            if val_marked_per_lang >= len(indices):
+                raise ValueError(
+                    f"val_marked_per_lang ({val_marked_per_lang}) must be smaller than {lang} marked count ({len(indices)})"
+                )
+            rng.shuffle(indices)
+            chosen = indices[:val_marked_per_lang]
+            val_indices.update(chosen)
+            eval_datasets[f"marked_{lang}"] = [marked[i] for i in chosen]
+        train_marked = [s for i, s in enumerate(marked) if i not in val_indices]
+    else:
+        train_marked = marked
+
+    if val_compact > 0:
+        if val_compact >= len(compact):
+            raise ValueError(
+                f"val_compact ({val_compact}) must be smaller than compact count ({len(compact)})"
+            )
+        indices = list(range(len(compact)))
+        rng.shuffle(indices)
+        chosen = indices[:val_compact]
+        val_compact_set = set(chosen)
+        eval_datasets["compact"] = [compact[i] for i in chosen]
+        train_compact = [s for i, s in enumerate(compact) if i not in val_compact_set]
+    else:
+        train_compact = compact
+
+    return train_marked, train_compact, eval_datasets
 
 
 class MatchedSchedule:
@@ -312,7 +364,7 @@ def make_collator(sequence_length, pad_id):
 def train(args):
     import torch
     from torch.nn import functional
-    from torch.utils.data import DistributedSampler, SequentialSampler
+    from torch.utils.data import SequentialSampler
     from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
 
     if (
@@ -330,6 +382,15 @@ def train(args):
         raise ValueError(
             "Training steps, batch size and gradient accumulation must be positive"
         )
+    warmup_ratio = getattr(args, "warmup_ratio", 0.0)
+    logging_steps = getattr(args, "logging_steps", 1)
+    val_marked_per_lang = getattr(args, "val_marked_per_lang", 0)
+    val_compact = getattr(args, "val_compact", 0)
+    eval_steps = getattr(args, "eval_steps", 0)
+    if not 0.0 <= warmup_ratio < 1.0:
+        raise ValueError("Warmup ratio must be in [0, 1)")
+    if logging_steps < 1 or eval_steps < 0:
+        raise ValueError("Logging steps must be positive and eval steps non-negative")
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         raise ValueError(f"Output directory is not empty: {args.output_dir}")
 
@@ -346,18 +407,27 @@ def train(args):
         args.model_revision,
         reflections_path=getattr(args, "reflections", None),
     )
+    train_marked, train_compact, eval_datasets = split_validation_streams(
+        marked, compact, val_marked_per_lang, val_compact, args.seed
+    )
+    eval_enabled = bool(eval_datasets) and eval_steps > 0
     use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     training_args = TrainingArguments(
         output_dir=str(args.output_dir),
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
+        per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         learning_rate=args.learning_rate,
         lr_scheduler_type="linear",
+        warmup_ratio=warmup_ratio,
         seed=args.seed,
         bf16=use_bfloat16,
         use_cpu=not torch.cuda.is_available(),
-        logging_steps=1,
+        logging_steps=logging_steps,
+        eval_strategy="steps" if eval_enabled else "no",
+        eval_steps=eval_steps if eval_enabled else None,
+        prediction_loss_only=True,
         save_strategy="no",
         report_to=["wandb"] if project else [],
         run_name=run_name,
@@ -374,7 +444,7 @@ def train(args):
             "Increase the sample budget so both training streams contribute"
         )
     schedule = MatchedSchedule(
-        marked, compact, sample_count, args.annotated_weight, args.seed
+        train_marked, train_compact, sample_count, args.annotated_weight, args.seed
     )
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
@@ -392,14 +462,9 @@ def train(args):
 
     class SPPTrainer(Trainer):
         def _get_train_sampler(self, train_dataset=None):
+            # Always return SequentialSampler so Accelerate shards the schedule
+            # exactly once across world_size (avoiding DistributedSampler double-sharding).
             dataset = self.train_dataset if train_dataset is None else train_dataset
-            if self.args.world_size > 1:
-                return DistributedSampler(
-                    dataset,
-                    num_replicas=self.args.world_size,
-                    rank=self.args.process_index,
-                    shuffle=False,
-                )
             return SequentialSampler(dataset)
 
         def compute_loss(
@@ -420,11 +485,14 @@ def train(args):
         model=model,
         args=training_args,
         train_dataset=schedule,
+        eval_dataset=eval_datasets if eval_enabled else None,
         processing_class=tokenizer,
         data_collator=make_collator(args.sequence_length, tokenizer.pad_token_id),
     )
     trainer.model_accepts_loss_kwargs = False
     result = trainer.train()
+    if eval_enabled and (args.max_steps % eval_steps != 0):
+        trainer.evaluate()
     trainer.save_model()
     if trainer.is_world_process_zero():
         reflection_targets = context_targets = input_tokens = 0
@@ -434,6 +502,11 @@ def train(args):
                 reflection_targets += sample.insertion[1] - sample.insertion[0]
             else:
                 context_targets += len(sample.tokens) - 1
+        eval_history = [
+            entry
+            for entry in trainer.state.log_history
+            if any(k.startswith("eval_") for k in entry)
+        ]
         manifest = {
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
@@ -444,6 +517,10 @@ def train(args):
             input_tokens=input_tokens,
             context_targets=context_targets,
             reflection_targets=reflection_targets,
+            train_marked_count=len(train_marked),
+            train_compact_count=len(train_compact),
+            val_counts={k: len(v) for k, v in eval_datasets.items()},
+            eval_history=eval_history,
             world_size=training_args.world_size,
             wandb_project=project,
             run_name=run_name,
@@ -473,6 +550,11 @@ def main():
     parser.add_argument("--batch-size", default=1, type=int)
     parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     parser.add_argument("--learning-rate", default=1e-5, type=float)
+    parser.add_argument("--warmup-ratio", default=0.0, type=float)
+    parser.add_argument("--logging-steps", default=1, type=int)
+    parser.add_argument("--val-marked-per-lang", default=0, type=int)
+    parser.add_argument("--val-compact", default=0, type=int)
+    parser.add_argument("--eval-steps", default=0, type=int)
     parser.add_argument("--seed", default=42, type=int)
     parser.add_argument("--wandb", action="store_true", help="Log to WANDB_PROJECT")
     parser.add_argument(

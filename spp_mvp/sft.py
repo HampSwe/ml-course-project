@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import sys
 import tempfile
 from collections import Counter
@@ -88,25 +89,38 @@ def cited_dialogues(path, manifest):
         raise ValueError(f"{path}: ordered WildChat dialogues checksum mismatch")
 
 
-def check_cited_settings(cache, manifest):
+def check_cited_settings(cache, manifest, val_per_language=0):
     fields = (
         "recipe", "dialogues_sha256", "sequence_length", "chat_template_sha256",
-        "tokenizer_sha256", "assistant_targets",
+        "tokenizer_sha256",
     )
     expected = {key: manifest[key] for key in fields}
-    expected["counts"] = {
-        f"{lang}_instruction": source["count"] for lang, source in manifest["sources"].items()
-    }
+    if val_per_language == 0:
+        expected["assistant_targets"] = manifest["assistant_targets"]
+        expected["counts"] = {
+            f"{lang}_instruction": source["count"] for lang, source in manifest["sources"].items()
+        }
     for key, value in expected.items():
         if cache.get(key) != value:
             raise ValueError(f"SFT cache {key} differs from the frozen cited WildChat manifest")
+    if val_per_language > 0:
+        if cache.get("val_per_language") != val_per_language:
+            raise ValueError("SFT cache val_per_language differs from the requested split")
+        for lang, source in manifest["sources"].items():
+            train_n = cache.get("counts", {}).get(f"{lang}_instruction", 0)
+            val_n = cache.get("val_counts", {}).get(f"{lang}_instruction", 0)
+            if val_n != val_per_language or train_n + val_n != source["count"]:
+                raise ValueError(f"SFT cache {lang} train/val split counts disagree with the frozen manifest")
+        if cache.get("assistant_targets", 0) + cache.get("val_assistant_targets", 0) != manifest["assistant_targets"]:
+            raise ValueError("SFT cache train+val assistant_targets differs from the frozen cited manifest")
 
 
 def check_cache(args):
     cache = json.loads((args.cache_dir / "sft.json").read_text(encoding="utf-8"))
+    val_per_language = getattr(args, "val_per_language", 0)
     if args.wildchat_cited:
         manifest = read_cited_manifest(args.dialogues)
-        check_cited_settings(cache, manifest)
+        check_cited_settings(cache, manifest, val_per_language=val_per_language)
         for _ in cited_dialogues(args.dialogues, manifest):
             pass
     else:
@@ -115,6 +129,8 @@ def check_cache(args):
         wildchat_original_provenance(args.dialogues)
         if cache.get("dialogues_sha256") != file_hash(args.dialogues):
             raise ValueError("SFT cache differs from the requested original WildChat dialogues")
+        if cache.get("val_per_language", 0) != val_per_language:
+            raise ValueError("SFT cache val_per_language differs from the requested split")
     if (
         cache.get("sequence_length") != args.sequence_length
         or cache.get("chat_template_sha256") != file_hash(args.chat_template)
@@ -166,6 +182,12 @@ def prepare(args):
     wildchat_mvp = getattr(args, "wildchat_mvp", False)
     wildchat_original = getattr(args, "wildchat_original", False)
     wildchat_cited = getattr(args, "wildchat_cited", False)
+    val_per_language = getattr(args, "val_per_language", 0)
+    split_seed = getattr(args, "split_seed", 42)
+    if val_per_language < 0:
+        raise ValueError("val_per_language must be non-negative")
+    if val_per_language > 0 and not (wildchat_cited or wildchat_original):
+        raise ValueError("--val-per-language is only supported with --wildchat-cited or --wildchat-original")
     if sum((wildchat_mvp, wildchat_original, wildchat_cited)) > 1:
         raise ValueError("Choose at most one WildChat recipe")
     frozen = None
@@ -181,12 +203,16 @@ def prepare(args):
     tokenizer = load_tokenizer(args.model, args.model_revision)
     tokenizer.chat_template = args.chat_template.read_text(encoding="utf-8")
     counts = Counter()
+    val_counts = Counter()
     ids = set()
     tokenized = []
+    val_tokenized = []
+    val_prompts = []
     skipped_over_budget = 0
-    if wildchat_original:
+    if wildchat_original or (wildchat_cited and val_per_language > 0):
+        dialogues = cited_dialogues(args.dialogues, frozen) if wildchat_cited else read_jsonl(args.dialogues)
         by_language = {"en": [], "fr": []}
-        for row in read_jsonl(args.dialogues):
+        for row in dialogues:
             row_id = row["id"]
             if not isinstance(row_id, str) or not row_id or row_id in ids:
                 raise ValueError(
@@ -200,19 +226,53 @@ def prepare(args):
             try:
                 encoded = encode_dialogue(row, tokenizer, args.sequence_length)
             except ValueError as exc:
-                if "no assistant response tokens in the sequence budget" in str(exc):
+                if wildchat_original and "no assistant response tokens in the sequence budget" in str(exc):
                     skipped_over_budget += 1
                     continue
                 raise
-            by_language[language].append(encoded)
+            by_language[language].append((row, encoded))
         keep = min(len(by_language["en"]), len(by_language["fr"]))
         if keep == 0:
             raise ValueError("No eligible WildChat dialogues fit the sequence budget")
-        for en_row, fr_row in zip(by_language["en"][:keep], by_language["fr"][:keep]):
-            tokenized.append(en_row)
-            tokenized.append(fr_row)
-        counts["en", "instruction"] = keep
-        counts["fr", "instruction"] = keep
+        if val_per_language >= keep:
+            raise ValueError(
+                f"val_per_language ({val_per_language}) must be smaller than available pairs per language ({keep})"
+            )
+        if val_per_language > 0:
+            rng = random.Random(split_seed)
+            train_by_lang = {}
+            val_by_lang = {}
+            for lang in ("en", "fr"):
+                pool = by_language[lang][:keep]
+                indices = list(range(len(pool)))
+                rng.shuffle(indices)
+                val_idx = set(indices[:val_per_language])
+                val_by_lang[lang] = [pool[i] for i in indices[:val_per_language]]
+                train_by_lang[lang] = [pool[i] for i in range(len(pool)) if i not in val_idx]
+            for (_, en_enc), (_, fr_enc) in zip(train_by_lang["en"], train_by_lang["fr"]):
+                tokenized.append(en_enc)
+                tokenized.append(fr_enc)
+            for (en_row, en_enc), (fr_row, fr_enc) in zip(val_by_lang["en"], val_by_lang["fr"]):
+                for v_row, v_enc in ((en_row, en_enc), (fr_row, fr_enc)):
+                    val_tokenized.append({**v_enc, "id": v_row["id"], "language": v_row["language"]})
+                    val_prompts.append(
+                        {
+                            "id": v_row["id"],
+                            "language": v_row["language"],
+                            "user": v_row["messages"][0]["content"],
+                            "assistant": v_row["messages"][1]["content"],
+                        }
+                    )
+            counts["en", "instruction"] = len(train_by_lang["en"])
+            counts["fr", "instruction"] = len(train_by_lang["fr"])
+            val_counts["en", "instruction"] = len(val_by_lang["en"])
+            val_counts["fr", "instruction"] = len(val_by_lang["fr"])
+        else:
+            for (_, en_enc), (_, fr_enc) in zip(by_language["en"][:keep], by_language["fr"][:keep]):
+                tokenized.append(en_enc)
+                tokenized.append(fr_enc)
+            counts["en", "instruction"] = keep
+            counts["fr", "instruction"] = keep
         if skipped_over_budget:
             print(
                 f"Skipped {skipped_over_budget} over-budget dialogues; kept {keep} balanced pairs per language",
@@ -265,8 +325,31 @@ def prepare(args):
                 label != IGNORE_INDEX for row in tokenized for label in row["labels"]
             ),
         }
+        if val_per_language > 0:
+            Dataset.from_list(val_tokenized).save_to_disk(stage / "val_dataset")
+            prompts_path = stage / "val_prompts.jsonl"
+            prompts_path.write_text(
+                "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in val_prompts),
+                encoding="utf-8",
+            )
+            manifest.update(
+                val_per_language=val_per_language,
+                split_seed=split_seed,
+                val_counts={
+                    f"{language}_{kind}": count
+                    for (language, kind), count in sorted(val_counts.items())
+                },
+                val_assistant_targets=sum(
+                    label != IGNORE_INDEX for row in val_tokenized for label in row["labels"]
+                ),
+                val_dataset_sha256={
+                    path.name: file_hash(path)
+                    for path in sorted((stage / "val_dataset").iterdir())
+                },
+                val_prompts_sha256=file_hash(prompts_path),
+            )
         if wildchat_cited:
-            check_cited_settings(manifest, frozen)
+            check_cited_settings(manifest, frozen, val_per_language=val_per_language)
         (stage / "sft.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
@@ -382,6 +465,13 @@ def main():
     prepare_parser.add_argument("--model", default=BASE_MODEL)
     prepare_parser.add_argument("--model-revision", default=BASE_REVISION)
     prepare_parser.add_argument("--sequence-length", default=2048, type=int)
+    prepare_parser.add_argument(
+        "--val-per-language",
+        default=0,
+        type=int,
+        help="Hold out N dialogues per language into val_dataset and val_prompts.jsonl",
+    )
+    prepare_parser.add_argument("--split-seed", default=42, type=int)
 
     check_parser = commands.add_parser("check-cache", help="Verify a shared cache matches the requested WildChat recipe")
     check_parser.set_defaults(run=check_cache)
@@ -389,6 +479,7 @@ def main():
     check_parser.add_argument("--dialogues", required=True, type=Path)
     check_parser.add_argument("--chat-template", required=True, type=Path)
     check_parser.add_argument("--sequence-length", default=2048, type=int)
+    check_parser.add_argument("--val-per-language", default=0, type=int)
     check_group = check_parser.add_mutually_exclusive_group(required=True)
     check_group.add_argument("--wildchat-cited", action="store_true")
     check_group.add_argument("--wildchat-original", action="store_true")

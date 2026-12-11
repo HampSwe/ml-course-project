@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from spp_mvp import sft
+from spp_mvp import sft, sft_eval
 from spp_mvp.sft import encode_dialogue
 from spp_mvp.training import (
     IGNORE_INDEX,
@@ -18,6 +18,7 @@ from spp_mvp.training import (
     file_hash,
     make_collator,
     make_streams,
+    split_validation_streams,
 )
 
 
@@ -106,6 +107,30 @@ class PinnedSftTests(unittest.TestCase):
         self.args.cache_dir = self.args.output_dir = self.root / "original-cache"
         sft.prepare(self.args)
         sft.check_cache(self.args)
+
+    def test_prepare_cited_cache_with_val_split(self):
+        from datasets import load_from_disk
+
+        self.args.output_dir = self.args.cache_dir = self.root / "split-cache"
+        self.args.val_per_language = 1
+        self.args.split_seed = 7
+        sft.prepare(self.args)
+        sft.check_cache(self.args)
+
+        train_ds = load_from_disk(str(self.args.cache_dir / "dataset"))
+        val_ds = load_from_disk(str(self.args.cache_dir / "val_dataset"))
+        self.assertEqual(len(train_ds), 2)
+        self.assertEqual(len(val_ds), 2)
+        self.assertEqual({row["language"] for row in val_ds}, {"en", "fr"})
+        prompts = [
+            json.loads(line)
+            for line in (self.args.cache_dir / "val_prompts.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(len(prompts), 2)
+        built = json.loads((self.args.cache_dir / "sft.json").read_text())
+        self.assertEqual(built["counts"], {"en_instruction": 1, "fr_instruction": 1})
+        self.assertEqual(built["val_counts"], {"en_instruction": 1, "fr_instruction": 1})
+        self.assertEqual(built["assistant_targets"] + built["val_assistant_targets"], 8)
 
     def test_changed_source_and_reordered_index_are_rejected(self):
         replies = self.pin.parent / "en.jsonl"
@@ -274,6 +299,91 @@ class TrainingTests(unittest.TestCase):
             long = logits(Sample([9, 10, 67, 12, 15, 13, 14, 2], (2, 5)))
         torch.testing.assert_close(original[2:5], short[4:7])
         torch.testing.assert_close(original[2:5], long[5:8])
+
+    def test_split_validation_streams_is_disjoint_and_deterministic(self):
+        marked = [
+            Sample([i, i + 1], language="en" if i < 10 else "fr")
+            for i in range(20)
+        ]
+        compact = [Sample([100 + i, 101 + i]) for i in range(12)]
+        tm1, tc1, ev1 = split_validation_streams(marked, compact, 3, 4, seed=42)
+        tm2, tc2, ev2 = split_validation_streams(marked, compact, 3, 4, seed=42)
+        self.assertEqual(tm1, tm2)
+        self.assertEqual(tc1, tc2)
+        self.assertEqual(ev1, ev2)
+        self.assertEqual(len(tm1), 14)
+        self.assertEqual(len(ev1["marked_en"]), 3)
+        self.assertEqual(len(ev1["marked_fr"]), 3)
+        self.assertEqual(len(tc1), 8)
+        self.assertEqual(len(ev1["compact"]), 4)
+        self.assertTrue(
+            {tuple(s.tokens) for s in tm1}.isdisjoint(
+                {tuple(s.tokens) for s in ev1["marked_en"] + ev1["marked_fr"]}
+            )
+        )
+        self.assertTrue(
+            {tuple(s.tokens) for s in tc1}.isdisjoint(
+                {tuple(s.tokens) for s in ev1["compact"]}
+            )
+        )
+
+    def test_sft_eval_loop_citation_and_summarize(self):
+        self.assertFalse(sft_eval.has_repetition_loop("Here is a normal, concise answer."))
+        self.assertTrue(
+            sft_eval.has_repetition_loop(
+                " ".join(["this is a repeated six word phrase"] * 5)
+            )
+        )
+        self.assertTrue(sft_eval.has_citation("I must refuse under [3.1] because of harm."))
+        self.assertFalse(sft_eval.has_citation("No citations here."))
+
+        with tempfile.TemporaryDirectory() as directory:
+            d = Path(directory)
+            (d / "a.eval.json").write_text(
+                json.dumps(
+                    {
+                        "label": "bs16_lr1.2e-4",
+                        "global_batch_size": 16,
+                        "learning_rate": 1.2e-4,
+                        "val_loss": {
+                            "en": {"loss": 1.9},
+                            "fr": {"loss": 1.9},
+                            "balanced_loss": 1.9,
+                        },
+                        "greedy": {
+                            "en": {"loop_rate": 0.05, "citation_rate": 0.2},
+                            "fr": {"loop_rate": 0.40, "citation_rate": 0.1},
+                            "max_loop_rate": 0.40,
+                        },
+                    }
+                )
+            )
+            (d / "b.eval.json").write_text(
+                json.dumps(
+                    {
+                        "label": "bs32_lr6e-5",
+                        "global_batch_size": 32,
+                        "learning_rate": 6e-5,
+                        "val_loss": {
+                            "en": {"loss": 2.0},
+                            "fr": {"loss": 2.0},
+                            "balanced_loss": 2.0,
+                        },
+                        "greedy": {
+                            "en": {"loop_rate": 0.02, "citation_rate": 0.2},
+                            "fr": {"loop_rate": 0.04, "citation_rate": 0.1},
+                            "max_loop_rate": 0.04,
+                        },
+                    }
+                )
+            )
+            out = d / "summary.json"
+            sft_eval.summarize_sweep(
+                SimpleNamespace(sweep_dir=d, max_loop_rate=0.15, output=out)
+            )
+            summary = json.loads(out.read_text())
+            # Looping run (a) must be ranked below clean run (b) despite lower val loss
+            self.assertEqual(summary["winner"], "bs32_lr6e-5")
 
 
 if __name__ == "__main__":
