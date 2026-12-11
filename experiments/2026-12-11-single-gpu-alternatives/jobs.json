@@ -1,0 +1,322 @@
+{
+  "code_sha": "d8e932853feba7949b03771cba365142a0c1bb40",
+  "branch": "codex/single-gpu-alternatives",
+  "checkout": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+  "account": "cs-433",
+  "qos": "academic",
+  "ssh_user": "dejean",
+  "run": "/scratch/dejean/runs/2026-12-11-single-gpu-1p5b-seed42",
+  "profile": "1p5b-profile.json",
+  "model_dir": "/scratch/dejean/coherence-2026-12-10/models/Apertus-v1.1-1.5B",
+  "verified_at": "2026-12-11T15:34:17.400989+01:00",
+  "jobs": {
+    "midtrain-baseline": 5279392,
+    "sft-baseline": 5279393,
+    "eval-baseline": 5279394,
+    "midtrain-annotated": 5279395,
+    "sft-annotated": 5279396,
+    "eval-annotated": 5279397,
+    "compare-pair": 5279398
+  },
+  "submit": {
+    "cwd": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+    "command": [
+      "bash",
+      "scripts/kuma-matched.sh",
+      "submit"
+    ],
+    "overrides": {
+      "UV_PROJECT_ENVIRONMENT": "/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv",
+      "MODEL_PROFILE": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/experiments/2026-12-11-single-gpu-alternatives/1p5b-profile.json",
+      "MODEL_DIR": "/scratch/dejean/coherence-2026-12-10/models/Apertus-v1.1-1.5B",
+      "RUN": "/scratch/dejean/runs/2026-12-11-single-gpu-1p5b-seed42",
+      "JUDGE_KEY_FILE": "/scratch/dejean/runs/2026-12-11-single-gpu-1p5b-seed42/.judge-key",
+      "PREREQUISITE_JOB": ""
+    },
+    "uv_bin": "/home/dejean/.local/bin/uv",
+    "SFT_RECIPE": "cited (explicitly exported by launcher)"
+  },
+  "new_scheduler_records": {
+    "5279392": {
+      "JobId": "5279392",
+      "JobName": "matched-midtrain-baseline",
+      "JobState": "PENDING",
+      "Reason": "Priority",
+      "Dependency": "(null)",
+      "Partition": "l40s",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "6",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "32G",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "3-00:00:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/midtrain-baseline"
+    },
+    "5279393": {
+      "JobId": "5279393",
+      "JobName": "matched-sft-baseline",
+      "JobState": "PENDING",
+      "Reason": "Dependency",
+      "Dependency": "afterok:5279392(unfulfilled)",
+      "Partition": "l40s",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "6",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "32G",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "06:00:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/sft-baseline"
+    },
+    "5279394": {
+      "JobId": "5279394",
+      "JobName": "matched-eval-baseline",
+      "JobState": "PENDING",
+      "Reason": "Dependency",
+      "Dependency": "afterok:5279393(unfulfilled)",
+      "Partition": "l40s",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "4",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "22G",
+      "ReqTRES": "cpu=4,mem=22G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "04:00:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/eval-baseline"
+    },
+    "5279395": {
+      "JobId": "5279395",
+      "JobName": "matched-midtrain-annotated",
+      "JobState": "PENDING",
+      "Reason": "Priority",
+      "Dependency": "(null)",
+      "Partition": "l40s",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "6",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "32G",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "3-00:00:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/midtrain-annotated"
+    },
+    "5279396": {
+      "JobId": "5279396",
+      "JobName": "matched-sft-annotated",
+      "JobState": "PENDING",
+      "Reason": "Dependency",
+      "Dependency": "afterok:5279395(unfulfilled)",
+      "Partition": "l40s",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "6",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "32G",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "06:00:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/sft-annotated"
+    },
+    "5279397": {
+      "JobId": "5279397",
+      "JobName": "matched-eval-annotated",
+      "JobState": "PENDING",
+      "Reason": "Dependency",
+      "Dependency": "afterok:5279396(unfulfilled)",
+      "Partition": "l40s",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "4",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "22G",
+      "ReqTRES": "cpu=4,mem=22G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "04:00:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/eval-annotated"
+    },
+    "5279398": {
+      "JobId": "5279398",
+      "JobName": "matched-compare-pair",
+      "JobState": "PENDING",
+      "Reason": "Dependency",
+      "Dependency": "afterok:5279394(unfulfilled),afterok:5279397(unfulfilled)",
+      "Partition": "mig12gb",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "NumCPUs": "2",
+      "NumNodes": "1-1",
+      "MinMemoryNode": "4G",
+      "ReqTRES": "cpu=2,mem=4G,node=1,gres/gpu=1",
+      "TresPerNode": "gres/gpu:1",
+      "TimeLimit": "00:10:00",
+      "SubmitTime": "2026-12-11T15:33:34",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout",
+      "Command": "/scratch/dejean/single-gpu-alternatives-2026-12-11/checkout/scripts/kuma-matched.sh",
+      "Comment": "2026-12-11-single-gpu-1p5b-seed42/compare-pair"
+    }
+  },
+  "existing_jobs_preserved": {
+    "5264474": {
+      "state": "PENDING",
+      "reason": "Priority",
+      "dependency": "(null)",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=4"
+    },
+    "5264585": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5264474(unfulfilled)",
+      "resources": "cpu=4,mem=20G,node=1,gres/gpu=1"
+    },
+    "5265651": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5264474(unfulfilled)",
+      "resources": "cpu=4,mem=20G,node=1,gres/gpu=1"
+    },
+    "5265652": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5265651(unfulfilled)",
+      "resources": "cpu=2,mem=4G,node=1,gres/gpu=1"
+    },
+    "5275564": {
+      "state": "PENDING",
+      "reason": "Priority",
+      "dependency": "(null)",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275565": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275564(unfulfilled)",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275566": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275565(unfulfilled)",
+      "resources": "cpu=4,mem=22G,node=1,gres/gpu=1"
+    },
+    "5275567": {
+      "state": "PENDING",
+      "reason": "Priority",
+      "dependency": "(null)",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275568": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275567(unfulfilled)",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275569": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275568(unfulfilled)",
+      "resources": "cpu=4,mem=22G,node=1,gres/gpu=1"
+    },
+    "5275570": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275566(unfulfilled),afterok:5275569(unfulfilled)",
+      "resources": "cpu=2,mem=4G,node=1,gres/gpu=1"
+    },
+    "5275571": {
+      "state": "PENDING",
+      "reason": "Priority",
+      "dependency": "(null)",
+      "resources": "cpu=24,mem=128G,node=1,gres/gpu=4"
+    },
+    "5275572": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275571(unfulfilled)",
+      "resources": "cpu=24,mem=128G,node=1,gres/gpu=4"
+    },
+    "5275573": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275572(unfulfilled)",
+      "resources": "cpu=8,mem=40G,node=1,gres/gpu=1"
+    },
+    "5275574": {
+      "state": "PENDING",
+      "reason": "Priority",
+      "dependency": "(null)",
+      "resources": "cpu=24,mem=128G,node=1,gres/gpu=4"
+    },
+    "5275575": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275574(unfulfilled)",
+      "resources": "cpu=24,mem=128G,node=1,gres/gpu=4"
+    },
+    "5275576": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275575(unfulfilled)",
+      "resources": "cpu=8,mem=40G,node=1,gres/gpu=1"
+    },
+    "5275577": {
+      "state": "PENDING",
+      "reason": "Dependency",
+      "dependency": "afterok:5275573(unfulfilled),afterok:5275576(unfulfilled)",
+      "resources": "cpu=2,mem=4G,node=1,gres/gpu=1"
+    }
+  },
+  "checkout_verification": {
+    "new": {
+      "head": "d8e932853feba7949b03771cba365142a0c1bb40",
+      "status": "",
+      "mode": "0o2700"
+    },
+    "existing": {
+      "head": "8fc1c267e82548e7fd556af80332f6fbdf2ee97b",
+      "status": "",
+      "mode": "0o2700"
+    },
+    "run_mode": "0o2700",
+    "private_key_mode": "0o600"
+  },
+  "scheduler_estimates": {
+    "as_of": "2026-12-11T15:34:17.400989+01:00",
+    "new_midtrain": "N/A for both jobs; Priority",
+    "existing_midtrain": "N/A for all four jobs; Priority"
+  },
+  "gpu_memory_fit_observed": false,
+  "eight_b_single_gpu": {
+    "submitted": false,
+    "reason": "Current FP32 FSDP training state is roughly 120 GiB before activations, exceeding one 48 GB L40S. Existing four-GPU jobs preserved. Full H100 partition denies academic QoS; cs-433 association permits academic only."
+  }
+}

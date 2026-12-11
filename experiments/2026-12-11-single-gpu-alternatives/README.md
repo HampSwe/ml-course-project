@@ -97,3 +97,30 @@ dispatch. Preserve executable source, lockfile/profile hashes, exact submission
 and all accepted job IDs in `jobs.json`, then push and verify the remote commit.
 Follow the [experiment protocol](../../docs/experiment-protocol.md) through final
 artifact checks and publication. No metrics are available at plan publication.
+
+## Accepted jobs and verification
+
+Submitted at **15:33:34 CET on 11 December** from clean executable revision
+`d8e932853feba7949b03771cba365142a0c1bb40`, after publishing the plan to GitHub.
+All input checks completed successfully before dispatch.
+
+| Arm | Full mid-training | SFT | Evaluation |
+| --- | --- | --- | --- |
+| Baseline | 5279392 | 5279393 | 5279394 |
+| Annotated | 5279395 | 5279396 | 5279397 |
+
+Pair comparison is job **5279398**, after both evaluations. At **15:34:17 CET**,
+both full MT jobs were pending for `Priority`, with no prerequisite and no start
+estimate. Each requests **one L40S, six CPUs, 32 GiB and 72 hours**. SFT requests
+the same single-GPU resources for six hours. No actual GPU memory fit, training
+step or model result is claimed yet. [Exact job records](jobs.json)
+
+All **18 pre-existing jobs** (the fourteen larger-model pipeline stages and four
+0.5B control stages) were confirmed still pending; none was cancelled or updated.
+The original 1.5B/8B execution checkout remains clean at
+`8fc1c267e82548e7fd556af80332f6fbdf2ee97b`. The new checkout and run root are
+owner-only (`2700`); the separate private judge key is mode `600`.
+
+Validation: **13 focused CPU checks passed**, including one-rank global schedule
+coverage and rejection of incomplete 240,000-example exposure. Shell syntax and
+Ruff passed. [Validation and executable hashes](validation.json)
