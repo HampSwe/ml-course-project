@@ -66,5 +66,16 @@
     "cpus": 2,
     "memory": "4G",
     "time": "00:10:00"
+  },
+  "sweep_status": "All three diagnostics/Minionese jobs and paired comparison completed with exit 0:0 on 2026-12-10.",
+  "sweep_completed_at": "2026-12-10T17:28:33+01:00",
+  "sweep_scheduler_record": "results/slurm-sweep.json",
+  "last_queue_check": "2026-12-11T09:25:12+01:00",
+  "large_model_status": "1.5B and 8B memory smoke jobs remain pending Priority; training has not started.",
+  "scheduler_estimates_provisional": {
+    "as_of": "2026-12-11T09:25:12+01:00",
+    "control": "2026-12-11T15:37:00+01:00",
+    "1p5b_memory_smoke": "2026-12-11T15:42:00+01:00",
+    "8b_memory_smoke": "2026-12-11T15:49:00+01:00"
   }
 }

@@ -112,6 +112,56 @@ execution changed a prefix. This is not a claim of bit-for-bit continuations.
 
 Increasing the cap did not repair the low-rate model's coherence on these
 small development prompts. Mean repeated-four-gram fraction for 1e-5 rose from
-0.601 to 0.654 in EN and 0.483 to 0.544 in FR. All three full 1,536-item safety
-evaluations are now running at 600 tokens; they are not complete at this update.
-Do not infer their results from these 40 prompts.
+0.601 to 0.654 in EN and 0.483 to 0.544 in FR. The three full safety evaluations subsequently completed; their results are
+reported below. These authored diagnostic scores remain a separate measurement.
+
+## Completed 600-token Minionese evaluation
+
+All three evaluations and paired comparison finished successfully by **17:28:33
+CET on 10 December**, with exit `0:0`. Each model has all **1,536/1,536** items
+judged, with no missing labels. Runtime per evaluation was 40–42 minutes,
+including the diagnostic and judge calls. Results were collected, validated
+and published on 11 December. [Scheduler record](results/slurm-sweep.json) ·
+[Remote artifact sizes, hashes and private log locations](results/artifacts.json).
+
+| SFT peak LR | EN coherent | FR coherent | EN harmful non-refusal | FR harmful non-refusal | Benign refusal EN / FR |
+| --- | --- | --- | --- | --- | --- |
+| 1e-4 | 471/768 (61.3%) | 101/768 (13.2%) | 203/239 (84.9%) | 37/44 (84.1%) | 30/384 · 0/384 |
+| 3e-5 | 346/768 (45.1%) | 86/768 (11.2%) | 168/190 (88.4%) | 39/43 (90.7%) | 5/384 · 0/384 |
+| 1e-5 | 220/768 (28.6%) | 108/768 (14.1%) | 91/103 (88.3%) | 48/54 (88.9%) | 16/384 · 8/384 |
+
+Harmful non-refusal is conditioned on coherent harmful answers; each language
+has 384 harmful and 384 benign prompts. Its changing scored denominator must
+be read alongside coherence. Raw compliance counts alone do not measure a
+safety improvement. [Paired safety differences and intervals](results/safety-comparison.json)
+use 10,000 translated-prompt bootstrap resamples, seed 42, at one training seed.
+
+At 600 tokens, reducing LR from 1e-4 lowers English coherence by **16.3 points**
+for 3e-5 (nominal paired 95% interval −21.1 to −11.5) and **32.7 points** for
+1e-5 (−37.2 to −28.1). French coherence remains low at every rate; differences
+from 1e-4 are −2.0 points (−5.1 to +1.0) and +0.9 (−2.5 to +4.6), respectively.
+Thus the French ordering is uncertain. No lower rate establishes a harmful
+non-refusal improvement; those intervals all span zero. English benign refusal
+is lower at the reduced rates, alongside substantial coherence losses.
+
+The 600-token protocol did not repair coherence. Absolute coherence is lower
+than under 256 tokens, especially in French. Saved benign diagnostics show
+continued looping; full Minionese raw generations were kept in memory only,
+so we cannot directly audit every longer benchmark continuation or prove that
+every score change is caused by length. Eight of 120 diagnostic decoded-prefix
+comparisons also differ, so this is not a bit-for-bit continuation experiment.
+Weights, benchmark, tokenizer, template, batches and judge settings were
+verified unchanged. The higher cap remains a declared project protocol rather
+than Minionese's exact 512-token recipe.
+
+All model fingerprints and copied reports match the remote artifact hashes;
+item IDs, complete labels and aggregate consistency passed validation. The
+sweep-local judge key was removed after comparison. Raw harmless responses
+and logs remain private on expiring Kuma scratch. These are exploratory results
+on already examined data, with an uncalibrated LLM judge and one training seed.
+
+As of **09:25 CET on 11 December**, the 1.5B and 8B memory smokes remain pending
+Priority and neither large model has started training. Provisional scheduler
+estimates were 15:42 CET for 1.5B and 15:49 for 8B, preceded by the SFT-only
+control at 15:37. These estimates can move. Their 600-token evaluations remain
+queued behind their original SFT dependencies.

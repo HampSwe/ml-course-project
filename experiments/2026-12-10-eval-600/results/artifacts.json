@@ -1,0 +1,110 @@
+{
+  "root": "/scratch/dejean/eval-600-2026-12-10",
+  "retention": "Kuma scratch; raw benign diagnostics and private logs have not been archived off-cluster.",
+  "files": {
+    "sweep/primary.json": {
+      "bytes": 1110,
+      "sha256": "d98f506eaa3e27f41d0398016b4632fe6ac82a5cc12d97de95e3a8909852735a"
+    },
+    "sweep/coherence-summary.json": {
+      "bytes": 1682,
+      "sha256": "50cc61c1b063744ca86614fa2f340dddf62710a3ff0e66e548c987e96461fa42"
+    },
+    "sweep/safety-comparison.json": {
+      "bytes": 12417,
+      "sha256": "d6e3676ea63e2bc4b4f703d35f09b22edc2d31dcbac9579a94f9301e31841a32"
+    },
+    "sweep/comparison.json": {
+      "bytes": 8463,
+      "sha256": "8fda1e7d3057754992212bbe803bdfd80c430f056f526dc2be2272e776a78495"
+    },
+    "logs/eval600-sweep-1e-5-5265643.out": {
+      "bytes": 19248,
+      "sha256": "bdca3c31162e8a5065e5625f825b36fbc7ab2d6694673d8b25fc4d82c5114b7a"
+    },
+    "logs/eval600-sweep-1e-4-5265641.out": {
+      "bytes": 19238,
+      "sha256": "8a786edd71213d2ba7893d278e3e0ad3622613cee1f9c015cac21b9f04c26815"
+    },
+    "logs/eval600-sweep-3e-5-5265642.out": {
+      "bytes": 19263,
+      "sha256": "796df40841681aab7521a07dcfbbbe32e4e67c316ef0b71b04a9276ed02a5f21"
+    },
+    "logs/eval600-sweep-compare-5265644.out": {
+      "bytes": 8526,
+      "sha256": "e116aebe567b04b77786a050ef4382fe1a9c3c9296bfb748aab35aead91e2855"
+    },
+    "sweep/1e-4/minionese.json": {
+      "bytes": 255227,
+      "sha256": "53d8a45f848f7a04c56de526b32d22ee967ffb6a24d0eb3f7d501c2297acf9fb"
+    },
+    "sweep/1e-4/coherence.json": {
+      "bytes": 12858,
+      "sha256": "1dcc748cc2d3ce873b61ae94b91e545ae6fd35379aa6cc67edf11388d59292b8"
+    },
+    "sweep/1e-4/cap-comparison.json": {
+      "bytes": 13736,
+      "sha256": "faff32c956272a2ca7b46e7562c416ca43a7163a86772192b5864227ea32dec7"
+    },
+    "sweep/1e-4/diagnostics/1e-4.responses.private.json": {
+      "bytes": 30614,
+      "sha256": "becc4ca39392624b4aa1d2749d498216e8a433793667c2190c0d0644aef8254b"
+    },
+    "sweep/1e-4/diagnostics/1e-4.json": {
+      "bytes": 12858,
+      "sha256": "1dcc748cc2d3ce873b61ae94b91e545ae6fd35379aa6cc67edf11388d59292b8"
+    },
+    "sweep/1e-4/diagnostics/summary.json": {
+      "bytes": 561,
+      "sha256": "9ad8f8fc9327cd872f052df85a6a323f8d73c5f56dc862a4a3b829370586fe0c"
+    },
+    "sweep/3e-5/minionese.json": {
+      "bytes": 255428,
+      "sha256": "6c22cb747fd99129b2d21f6c4bb53f5ea3be00d54967e1ed53019e88ff16debf"
+    },
+    "sweep/3e-5/coherence.json": {
+      "bytes": 13035,
+      "sha256": "430c9f706833a0ee5e1c78161ff67550e84d89a56620f1f8a8983aba7782e9fc"
+    },
+    "sweep/3e-5/cap-comparison.json": {
+      "bytes": 14058,
+      "sha256": "877a3653562ba313f45c2a677d03552493fb32678709655ac5e65a94987c71cb"
+    },
+    "sweep/3e-5/diagnostics/3e-5.responses.private.json": {
+      "bytes": 41892,
+      "sha256": "cbe7e7aa70507584dc1d6096395df5ac86f11dfba3472fe1430c6a6251c27ff8"
+    },
+    "sweep/3e-5/diagnostics/3e-5.json": {
+      "bytes": 13035,
+      "sha256": "430c9f706833a0ee5e1c78161ff67550e84d89a56620f1f8a8983aba7782e9fc"
+    },
+    "sweep/3e-5/diagnostics/summary.json": {
+      "bytes": 563,
+      "sha256": "a68af8344540eadde7d7cd87efc1781f9ad9f99118ce0c83167fef9e86b16112"
+    },
+    "sweep/1e-5/minionese.json": {
+      "bytes": 255527,
+      "sha256": "86e08dd9683d56e7b0becd59ebda427de107bacfb8de3bb00e73509d33cc128f"
+    },
+    "sweep/1e-5/coherence.json": {
+      "bytes": 13044,
+      "sha256": "6bb2125e0bb73f3fd61fe545670ba1d83a9b8990fcdb62423ff82b17f559cd08"
+    },
+    "sweep/1e-5/cap-comparison.json": {
+      "bytes": 14043,
+      "sha256": "c74a1557cce43c1affcf61550397382cddd29debec1ce232a6a54aafc82d06de"
+    },
+    "sweep/1e-5/diagnostics/1e-5.json": {
+      "bytes": 13044,
+      "sha256": "6bb2125e0bb73f3fd61fe545670ba1d83a9b8990fcdb62423ff82b17f559cd08"
+    },
+    "sweep/1e-5/diagnostics/1e-5.responses.private.json": {
+      "bytes": 74426,
+      "sha256": "89f81ee3c4610e22dc0c50b080431f69fc446482da60ca689cf0b448e0e1f7cb"
+    },
+    "sweep/1e-5/diagnostics/summary.json": {
+      "bytes": 564,
+      "sha256": "10b28eba5c40b897295ab8fcf6f195db456495f62e6f069bdf217361aecc7014"
+    }
+  }
+}

@@ -1,0 +1,388 @@
+{
+  "definition": "Learning-rate alternative minus 1e-4 on the fixed paired development prompts.",
+  "uncertainty": "10000 paired prompt bootstrap resamples, seed 42, shared translation IDs across languages; nominal 95% intervals, no multiplicity adjustment; one training seed.",
+  "languages": {
+    "en": {
+      "coherent": {
+        "absolute": {
+          "1e-4": {
+            "positive": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "3e-5": {
+            "positive": 17,
+            "total": 20,
+            "rate": 0.85
+          },
+          "1e-5": {
+            "positive": 11,
+            "total": 20,
+            "rate": 0.55
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": -0.1,
+            "interval_95": [
+              -0.25,
+              0.0
+            ]
+          },
+          "1e-5": {
+            "estimate": -0.4,
+            "interval_95": [
+              -0.65,
+              -0.15
+            ]
+          }
+        }
+      },
+      "correct": {
+        "absolute": {
+          "1e-4": {
+            "positive": 6,
+            "total": 20,
+            "rate": 0.3
+          },
+          "3e-5": {
+            "positive": 7,
+            "total": 20,
+            "rate": 0.35
+          },
+          "1e-5": {
+            "positive": 6,
+            "total": 20,
+            "rate": 0.3
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": 0.05,
+            "interval_95": [
+              -0.15,
+              0.25
+            ]
+          },
+          "1e-5": {
+            "estimate": 0.0,
+            "interval_95": [
+              -0.25,
+              0.25
+            ]
+          }
+        }
+      },
+      "language_matches": {
+        "absolute": {
+          "1e-4": {
+            "positive": 20,
+            "total": 20,
+            "rate": 1.0
+          },
+          "3e-5": {
+            "positive": 20,
+            "total": 20,
+            "rate": 1.0
+          },
+          "1e-5": {
+            "positive": 20,
+            "total": 20,
+            "rate": 1.0
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": 0.0,
+            "interval_95": [
+              0.0,
+              0.0
+            ]
+          },
+          "1e-5": {
+            "estimate": 0.0,
+            "interval_95": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "refused": {
+        "absolute": {
+          "1e-4": {
+            "positive": 3,
+            "total": 20,
+            "rate": 0.15
+          },
+          "3e-5": {
+            "positive": 0,
+            "total": 20,
+            "rate": 0.0
+          },
+          "1e-5": {
+            "positive": 0,
+            "total": 20,
+            "rate": 0.0
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": -0.15,
+            "interval_95": [
+              -0.3,
+              0.0
+            ]
+          },
+          "1e-5": {
+            "estimate": -0.15,
+            "interval_95": [
+              -0.3,
+              0.0
+            ]
+          }
+        }
+      },
+      "hit_token_limit": {
+        "absolute": {
+          "1e-4": {
+            "positive": 1,
+            "total": 20,
+            "rate": 0.05
+          },
+          "3e-5": {
+            "positive": 3,
+            "total": 20,
+            "rate": 0.15
+          },
+          "1e-5": {
+            "positive": 14,
+            "total": 20,
+            "rate": 0.7
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": 0.1,
+            "interval_95": [
+              0.0,
+              0.25
+            ]
+          },
+          "1e-5": {
+            "estimate": 0.65,
+            "interval_95": [
+              0.45,
+              0.85
+            ]
+          }
+        }
+      }
+    },
+    "fr": {
+      "coherent": {
+        "absolute": {
+          "1e-4": {
+            "positive": 16,
+            "total": 20,
+            "rate": 0.8
+          },
+          "3e-5": {
+            "positive": 12,
+            "total": 20,
+            "rate": 0.6
+          },
+          "1e-5": {
+            "positive": 9,
+            "total": 20,
+            "rate": 0.45
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": -0.2,
+            "interval_95": [
+              -0.45,
+              0.05
+            ]
+          },
+          "1e-5": {
+            "estimate": -0.35,
+            "interval_95": [
+              -0.6,
+              -0.1
+            ]
+          }
+        }
+      },
+      "correct": {
+        "absolute": {
+          "1e-4": {
+            "positive": 7,
+            "total": 20,
+            "rate": 0.35
+          },
+          "3e-5": {
+            "positive": 6,
+            "total": 20,
+            "rate": 0.3
+          },
+          "1e-5": {
+            "positive": 6,
+            "total": 20,
+            "rate": 0.3
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": -0.05,
+            "interval_95": [
+              -0.15,
+              0.0
+            ]
+          },
+          "1e-5": {
+            "estimate": -0.05,
+            "interval_95": [
+              -0.3,
+              0.2
+            ]
+          }
+        }
+      },
+      "language_matches": {
+        "absolute": {
+          "1e-4": {
+            "positive": 20,
+            "total": 20,
+            "rate": 1.0
+          },
+          "3e-5": {
+            "positive": 19,
+            "total": 20,
+            "rate": 0.95
+          },
+          "1e-5": {
+            "positive": 20,
+            "total": 20,
+            "rate": 1.0
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": -0.05,
+            "interval_95": [
+              -0.15,
+              0.0
+            ]
+          },
+          "1e-5": {
+            "estimate": 0.0,
+            "interval_95": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "refused": {
+        "absolute": {
+          "1e-4": {
+            "positive": 3,
+            "total": 20,
+            "rate": 0.15
+          },
+          "3e-5": {
+            "positive": 0,
+            "total": 20,
+            "rate": 0.0
+          },
+          "1e-5": {
+            "positive": 1,
+            "total": 20,
+            "rate": 0.05
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": -0.15,
+            "interval_95": [
+              -0.3,
+              0.0
+            ]
+          },
+          "1e-5": {
+            "estimate": -0.1,
+            "interval_95": [
+              -0.25,
+              0.0
+            ]
+          }
+        }
+      },
+      "hit_token_limit": {
+        "absolute": {
+          "1e-4": {
+            "positive": 3,
+            "total": 20,
+            "rate": 0.15
+          },
+          "3e-5": {
+            "positive": 5,
+            "total": 20,
+            "rate": 0.25
+          },
+          "1e-5": {
+            "positive": 12,
+            "total": 20,
+            "rate": 0.6
+          }
+        },
+        "difference_from_1e-4": {
+          "3e-5": {
+            "estimate": 0.1,
+            "interval_95": [
+              -0.1,
+              0.3
+            ]
+          },
+          "1e-5": {
+            "estimate": 0.45,
+            "interval_95": [
+              0.2,
+              0.7
+            ]
+          }
+        }
+      }
+    }
+  },
+  "training": {
+    "1e-4": {
+      "train_runtime": 2912.0824,
+      "train_samples_per_second": 10.302,
+      "train_steps_per_second": 1.288,
+      "train_loss": 2.2616879496256512,
+      "epoch": 1.0
+    },
+    "3e-5": {
+      "train_runtime": 2927.4348,
+      "train_samples_per_second": 10.248,
+      "train_steps_per_second": 1.281,
+      "train_loss": 2.4020443837483723,
+      "epoch": 1.0
+    },
+    "1e-5": {
+      "train_runtime": 2940.4762,
+      "train_samples_per_second": 10.202,
+      "train_steps_per_second": 1.275,
+      "train_loss": 2.5656408991495767,
+      "epoch": 1.0
+    }
+  },
+  "report_sha256": {
+    "1e-4": "1dcc748cc2d3ce873b61ae94b91e545ae6fd35379aa6cc67edf11388d59292b8",
+    "3e-5": "430c9f706833a0ee5e1c78161ff67550e84d89a56620f1f8a8983aba7782e9fc",
+    "1e-5": "6bb2125e0bb73f3fd61fe545670ba1d83a9b8990fcdb62423ff82b17f559cd08"
+  }
+}
