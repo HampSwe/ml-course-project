@@ -17,6 +17,11 @@ configure_tools() {
     export SFT_RECIPE=cited
     export SAFEMULTI_MODEL_PROFILE="${model_profile:-}"
     model_revision=1b7276176e564fc0cc7d7c3b991a8d653c8b8792
+    world_size=4
+    train_cpus=24
+    train_memory=128G
+    sft_accum=2
+    eval_diagnostics=false
     mt_batch_size=2
     mt_accum=1
     mt_walltime=24:00:00
@@ -30,6 +35,11 @@ configure_tools() {
     sft_cpus=12
     sft_memory=64G
     if [[ -n ${model_profile:-} ]]; then
+        world_size=$(jq -r '.world_size // 4' "$model_profile")
+        train_cpus=$(jq -r '.train_cpus // 24' "$model_profile")
+        train_memory=$(jq -r '.train_memory // "128G"' "$model_profile")
+        sft_accum=$(jq -r '.sft_gradient_accumulation_steps // 2' "$model_profile")
+        eval_diagnostics=$(jq -r '.coherence_diagnostics // false' "$model_profile")
         model_revision=$(jq -r .model_revision "$model_profile")
         mt_batch_size=$(jq -r .midtrain_batch_size "$model_profile")
         mt_accum=$(jq -r .midtrain_gradient_accumulation_steps "$model_profile")
@@ -47,8 +57,12 @@ configure_tools() {
             sft_memory=128G
         fi
         if [[ $(jq -r .gradient_checkpointing "$model_profile") == true ]]; then
-            memory_options=(--gradient-checkpointing)
+            memory_options+=(--gradient-checkpointing)
         fi
+    fi
+    if [[ -n ${model_profile:-} ]]; then
+        sft_cpus=$(jq -r --argjson default "$sft_cpus" '.sft_cpus // $default' "$model_profile")
+        sft_memory=$(jq -r --arg default "$sft_memory" '.sft_memory // $default' "$model_profile")
     fi
     uv_run=("$uv_bin" run --no-sync)
     article_dir="$repo/datasets/terra-100k/articles"
@@ -141,9 +155,9 @@ submit() {
     "${records[@]}" inputs "$corpus" "$base" "$cache" "$benchmark"
     local arm mt sft eval_dependencies=""
     for arm in baseline annotated; do
-        queue midtrain "$arm" "$prerequisite_job" --partition=l40s --gres=gpu:4 --cpus-per-task=24 --mem=128G --time="$mt_walltime"
+        queue midtrain "$arm" "$prerequisite_job" --partition=l40s --gres="gpu:$world_size" --cpus-per-task="$train_cpus" --mem="$train_memory" --time="$mt_walltime"
         mt=$selected_job
-        queue sft "$arm" "$mt" --partition=l40s --gres=gpu:4 --cpus-per-task="$sft_cpus" --mem="$sft_memory" --time=06:00:00
+        queue sft "$arm" "$mt" --partition=l40s --gres="gpu:$world_size" --cpus-per-task="$sft_cpus" --mem="$sft_memory" --time=06:00:00
         sft=$selected_job
         queue eval "$arm" "$sft" --partition=l40s --gres=gpu:1 --cpus-per-task="$eval_cpus" --mem="$eval_memory" --time="$eval_walltime"
         eval_dependencies="${eval_dependencies:+$eval_dependencies:}$selected_job"
@@ -169,7 +183,8 @@ case "$stage" in
         if [[ $arm == annotated ]]; then train_arm=en; variant=(--reflections "$reflections"); fi
         # Both trainers read exactly the same finalized corpus. No selection/preparation here.
         nvidia-smi --query-gpu=name,uuid,driver_version --format=csv
-        "${uv_run[@]}" python - <<'PY'
+        SPP_EXPECTED_GPU_COUNT="$world_size" "${uv_run[@]}" python - <<'PY'
+import os
 import platform
 import accelerate
 import torch
@@ -177,11 +192,12 @@ import transformers
 
 print(f"Python={platform.python_version()} torch={torch.__version__} CUDA={torch.version.cuda} "
       f"transformers={transformers.__version__} accelerate={accelerate.__version__}")
-if torch.cuda.device_count() != 4 or not torch.cuda.is_bf16_supported():
-    raise SystemExit("Expected four GPUs with bfloat16 support")
+expected = int(os.environ["SPP_EXPECTED_GPU_COUNT"])
+if torch.cuda.device_count() != expected or not torch.cuda.is_bf16_supported():
+    raise SystemExit(f"Expected {expected} GPUs with bfloat16 support")
 PY
         "${records[@]}" midtrain-inputs "$corpus" "$base"
-        "${uv_run[@]}" torchrun --standalone --nproc_per_node=4 -m spp_mvp.training \
+        "${uv_run[@]}" torchrun --standalone --nproc_per_node="$world_size" -m spp_mvp.training \
             --arm "$train_arm" "${variant[@]}" --run-dir "$corpus" --output-dir "$mt_dir" \
             --model "$base" --model-revision "$model_revision" \
             --max-steps 30000 --sequence-length 2048 --reflection-budget 128 --annotated-weight 0.6758 \
@@ -191,13 +207,17 @@ PY
     sft)
         (cd "$mt_dir" && sha256sum --check model.sha256)
         check_cache
-        "${uv_run[@]}" torchrun --standalone --nproc_per_node=4 -m spp_mvp.sft train \
+        "${uv_run[@]}" torchrun --standalone --nproc_per_node="$world_size" -m spp_mvp.sft train \
             --checkpoint "$mt_dir" --cache-dir "$cache" --output-dir "$sft_dir" \
-            --epochs 1 --batch-size 1 --gradient-accumulation-steps 2 --learning-rate 1e-4 --seed 42 "${sft_options[@]}"
+            --epochs 1 --batch-size 1 --gradient-accumulation-steps "$sft_accum" --learning-rate 1e-4 --seed 42 "${sft_options[@]}"
         "${records[@]}" sft-result "$sft_dir" "$run/logs/matched-sft-$arm-$SLURM_JOB_ID.out"
         ;;
     eval)
         (cd "$sft_dir" && sha256sum --check model.sha256)
+        if [[ "$eval_diagnostics" == true ]]; then
+            "${records[@]}" diagnostic-config "$run" "$arm" "$sft_dir" "$cache" "$judge_key_file" "$code_sha" "$eval_max_new_tokens"
+            "${uv_run[@]}" python scripts/coherence_checks.py --config "$run/diagnostics/$arm/checks.json"
+        fi
         SPP_JUDGE_API_KEY=$(<"$judge_key_file")
         export SPP_JUDGE_API_KEY
         "${uv_run[@]}" python -m spp_mvp.evaluation --labels-only --disable-judge-thinking \

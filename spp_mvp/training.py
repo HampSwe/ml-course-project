@@ -492,6 +492,10 @@ def train(args):
         ),
     )
     trainer.model_accepts_loss_kwargs = False
+    if getattr(args, "fsdp", False):
+        from spp_mvp.fsdp import synchronize_each_microbatch
+
+        synchronize_each_microbatch(trainer)
     result = trainer.train()
     if exposure.samples * training_args.world_size != sample_count:
         raise ValueError(
@@ -521,6 +525,7 @@ def train(args):
             context_targets=sum(report["context_targets"] for report in reports),
             reflection_targets=sum(report["reflection_targets"] for report in reports),
             world_size=training_args.world_size,
+            fsdp_sync_each_microbatch=getattr(trainer, "spp_sync_each_microbatch", False),
             wandb_project=project,
             run_name=run_name,
         )

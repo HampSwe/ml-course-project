@@ -3,7 +3,7 @@
 import importlib.util
 import sys
 
-from spp_mvp.fsdp import fsdp_options
+from spp_mvp.fsdp import fsdp_options, synchronized_trainer_class
 
 
 def main():
@@ -20,6 +20,8 @@ def main():
         return original(*args, **kwargs)
 
     module.TrainingArguments = sharded_arguments
+    module.Trainer = synchronized_trainer_class(module.Trainer)
+    module.SPPAwareTrainer = synchronized_trainer_class(module.SPPAwareTrainer)
     module.main()
 
 

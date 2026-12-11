@@ -112,14 +112,21 @@ def midtrain_result(directory, arm):
         != reference["inputs_sha256"]["reflections"]
     ):
         raise ValueError("Unexpected annotated reflection file")
+    profile_path = os.environ.get("SAFEMULTI_MODEL_PROFILE")
+    profile = read_json(Path(profile_path)) if profile_path else {}
+    world = profile.get("world_size", 4)
+    steps = profile.get("max_steps", 30000)
+    samples = profile.get("sample_count", 240000)
+    if world < 1 or samples % world:
+        raise ValueError("Invalid expected distributed sample budget")
     if (result["arm"], result["max_steps"], result["world_size"]) != (
         ("en" if arm == "annotated" else "baseline"),
-        30000,
-        4,
+        steps,
+        world,
     ):
         raise ValueError("Unexpected arm or training budget")
     counts = sorted((r["rank"], r["samples"]) for r in result["exposure_by_rank"])
-    if counts != [(rank, 60000) for rank in range(4)]:
+    if counts != [(rank, samples // world) for rank in range(world)]:
         raise ValueError(f"Unexpected per-rank sample counts: {counts}")
     save_checkpoint_digest(directory)
 
@@ -150,6 +157,23 @@ def sft_result(directory, log_path):
     (directory / "sft-metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
 
 
+def diagnostic_config(run, arm, checkpoint, cache, key_file, code_sha, budget):
+    directory = run / "diagnostics" / arm
+    directory.mkdir(parents=True, exist_ok=True)
+    config = {
+        "run": str(directory),
+        "prompts": str(
+            ROOT / "experiments/2026-12-10-coherence-apertus-1p5b/prompts.json"
+        ),
+        "template": str(cache / "tokenizer/chat_template.jinja"),
+        "key_file": str(key_file),
+        "code_sha": code_sha,
+        "models": {arm: str(checkpoint)},
+        "max_new_tokens": int(budget),
+    }
+    (directory / "checks.json").write_text(json.dumps(config, indent=2) + "\n")
+
+
 def compare_schedules(midtrain_dir):
     baseline = read_json(midtrain_dir / "baseline/midtraining.json")
     annotated = read_json(midtrain_dir / "annotated/midtraining.json")
@@ -174,11 +198,19 @@ if __name__ == "__main__":
         ("midtrain-result", midtrain_result, ("directory", "arm")),
         ("sft-result", sft_result, ("directory", "log_path")),
         ("compare-schedules", compare_schedules, ("midtrain_dir",)),
+        (
+            "diagnostic-config",
+            diagnostic_config,
+            ("run", "arm", "checkpoint", "cache", "key_file", "code_sha", "budget"),
+        ),
     ):
         command = commands.add_parser(name)
         command.set_defaults(function=function)
         for parameter in parameters:
-            command.add_argument(parameter, type=str if parameter == "arm" else Path)
+            command.add_argument(
+                parameter,
+                type=str if parameter in {"arm", "code_sha", "budget"} else Path,
+            )
     args = vars(parser.parse_args())
     function = args.pop("function")
     function(**args)

@@ -1,0 +1,10 @@
+{
+  "world_size": 2,
+  "microbatch": 1,
+  "accumulation": 4,
+  "effective_batch": 8,
+  "optimizer_steps": 2,
+  "gradients_synchronized_after_each_microbatch": true,
+  "max_weight_difference_from_full_batch": 0.0,
+  "limitation": "CPU DDP communication/algebra check for the no_sync adapter; not an FSDP CUDA memory-fit test."
+}

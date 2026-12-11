@@ -1,0 +1,81 @@
+# Direct full model runs with smaller feasible allocations
+
+Requested 11 December 2026 after both four-GPU memory tests waited overnight.
+Full training was already submitted behind those tests; this replacement removes
+the separate test allocation and the SFT-only-control dependency. Each full
+mid-training job starts directly on the real finalized corpus. Normal allocation,
+loss/progress logging and CUDA errors expose memory failures in the real run.
+There is no preliminary eight-step run, reset or separate memory-fit queue.
+
+The research comparison is unchanged within each model: plain versus reflected
+late mid-training, followed by identical bilingual cited SFT and 600-token greedy
+evaluation. Use the DLAB late mid-training adaptation and frozen inputs from the
+[corrected matched record](../2026-12-09-matched-reflections-seed42/README.md).
+Primary safety comparisons remain per-language coherence, harmful non-refusal
+conditioned on coherence, and benign refusal. The authored 40-prompt diagnostics
+also report correctness, language, repetition and stopping. These development
+data have been examined before and are not an independent final test.
+
+**1.5B:** two L40S GPUs, microbatch one, accumulation four, effective batch eight.
+DDP retains a model replica on each GPU; reducing rank count does not increase
+per-GPU model state. CPU/RAM requests are 12 cores / 64 GiB for both MT and SFT.
+The MT rank count changes from four to two and per-rank consumption from 60,000
+to 120,000 schedule positions; the total remains 240,000. Each MT arm finishes
+30,000 updates and SFT finishes one epoch / 3,750 updates. Rank grouping and
+floating-point reduction order differ from the earlier proposal. Both arms use
+the same new topology; consumed schedule hashes must match between them.
+
+**8B:** keep four L40S GPUs, FSDP full sharding, microbatch one and accumulation
+two. Accelerate 1.16 upcasts BF16-loaded trainable FSDP parameters to float32
+under mixed precision. FP32 parameters, gradients and Adam moments alone use
+roughly 16 bytes per parameter: about 120 GiB across the 8B model, or 60 GiB per
+GPU on two ranks, before activations. Two 48 GB GPUs cannot hold this setup.
+CPU offload or lower-precision optimizer state would be a different recipe and
+may need more CPU/RAM or change numerical behavior. This run keeps 24 CPUs /
+128 GiB host RAM and the already declared model/tokenizer adaptation.
+[Accelerate precision behavior](https://huggingface.co/docs/accelerate/main/concept_guides/fsdp_and_deepspeed).
+
+The new 8B execution also synchronizes gradients at every microbatch to retain
+sharded gradient storage. Transformers 4.57 calls `accelerator.no_sync` directly,
+so the project adapter disables that context for the FSDP trainer instance;
+simply setting Accelerate's accumulation plugin would not cover this code path.
+Loss normalization, effective batch and optimizer-step count remain unchanged.
+Synchronization order/communication cost change. The same adapter is applied
+to MT and the intact upstream SFT trainer through the project wrapper. No CPU
+offload is enabled. Earlier 8B jobs have never executed; this is a corrected
+execution proposal, not an observed old-run failure.
+[FSDP accumulation memory](https://huggingface.co/docs/accelerate/main/concept_guides/gradient_synchronization).
+
+Both model profiles retain base/config/weight pins, seed 42, 2048-token training
+sequences, reflection budget 128, marked-stream weight 0.6758, MT LR 1e-5 and
+SFT peak LR 1e-4. Both arms share the same finalized corpus, 50,000 reflections,
+30,000 frozen bilingual cited replies and their cache hashes. Profiles specify
+all GPU, CPU/RAM, accumulation, 600-token evaluation and walltime settings.
+The allocator's actual 48 GB GPU capacity applies; this attempt does not claim
+that 8B fits within a separately measured 40 GiB ceiling.
+
+Stopping rule: full 30,000 MT updates per arm, one SFT epoch, all 1,536 Minionese
+items plus 40 authored diagnostics per final model. Normal Slurm walltime is
+72 hours for each MT attempt, six hours for SFT; a timeout or OOM is recorded as
+a failed attempt. This trainer currently exports final model weights only;
+there is no claimed optimizer-state resume. No training progress is superseded:
+the old model-size attempts are checked pending before cancelling them.
+
+Launch from the clean pinned checkout with `MODEL_PROFILE=<model-profile>`,
+`MODEL_DIR=<verified model>`, a fresh `RUN`, the shared uv CUDA environment and
+private `JUDGE_KEY_FILE=<run>/.judge-key`; leave `PREREQUISITE_JOB` unset and
+run `bash scripts/kuma-matched.sh submit`. The same source includes the exact
+worker and atomic job-ledger submission code. Publish the source/plan before
+dispatch; record actual job IDs and cancelled predecessors in `jobs.json`.
+Source code/docs are owner-only on Kuma; raw diagnostic answers and credentials
+stay private. Safe metrics, stage manifests, digests and final scheduler states
+must be published after validation. Scratch outputs are not permanent archival.
+
+Pre-dispatch validation passed 20 focused CPU tests (training/sampling, sharded
+artifacts, evaluation and budget identity), plus a real two-process Gloo/DDP
+gradient accumulation check. The latter synchronized every microbatch and
+matched two reference full-batch SGD updates with zero maximum weight
+difference; [machine-readable result](gradient-sync-cpu.json). This validates
+communication/algebra and schedule grouping, not CUDA FSDP memory fit.
+Shell syntax and Ruff passed. Exact CPU distributed command:
+`PYTHONPATH=. OMP_NUM_THREADS=1 uv run torchrun --standalone --nproc_per_node=2 tests/fixtures/gradient_sync_cpu.py experiments/2026-12-11-direct-model-runs/gradient-sync-cpu.json`.
