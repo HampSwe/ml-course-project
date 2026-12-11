@@ -276,9 +276,7 @@ class MatchedSchedule:
         return replace(sample, schedule_index=index)
 
 
-def make_collator(
-    sequence_length, pad_id, *, trace_schedule=False, precompute_loss_positions=False
-):
+def make_collator(sequence_length, pad_id, *, trace_schedule=False):
     import torch
 
     causal = torch.ones((sequence_length, sequence_length), dtype=torch.bool).tril()
@@ -322,11 +320,6 @@ def make_collator(
         }
         if trace_schedule:
             batch["exposure_rows"] = exposure_rows
-        if precompute_loss_positions:
-            # Build variable-length indices on CPU; CUDA nonzero synchronizes the host.
-            batch["loss_positions"] = (
-                labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
-            )
         return batch
 
     return collate
@@ -372,28 +365,9 @@ class RankExposure:
         }
 
 
-def training_loss(logits, labels, reduction="token_mean"):
-    """Keep legacy token means or preserve microbatch-one weighting when batching."""
-    from torch.nn import functional
-
-    if reduction == "token_mean":
-        return functional.cross_entropy(
-            logits.float().flatten(0, 1), labels.flatten(), ignore_index=IGNORE_INDEX
-        )
-    if reduction != "example_mean":
-        raise ValueError(f"Unknown loss reduction: {reduction}")
-    losses = functional.cross_entropy(
-        logits.float().transpose(1, 2),
-        labels,
-        ignore_index=IGNORE_INDEX,
-        reduction="none",
-    )
-    counts = labels.ne(IGNORE_INDEX).sum(dim=1).clamp_min(1)
-    return (losses.sum(dim=1) / counts).mean()
-
-
 def train(args):
     import torch
+    from torch.nn import functional
     from torch.utils.data import SequentialSampler
     from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
 
@@ -411,17 +385,6 @@ def train(args):
     if min(args.max_steps, args.batch_size, args.gradient_accumulation_steps) < 1:
         raise ValueError(
             "Training steps, batch size and gradient accumulation must be positive"
-        )
-    if (
-        getattr(args, "dataloader_workers", 0) < 0
-        or getattr(args, "logging_steps", 1) < 1
-    ):
-        raise ValueError("Workers must be nonnegative and logging steps positive")
-    if getattr(args, "performance_report", False) and not (
-        0 <= getattr(args, "benchmark_warmup_steps", 10) < args.max_steps
-    ):
-        raise ValueError(
-            "Performance warmup must be nonnegative and shorter than the run"
         )
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         raise ValueError(f"Output directory is not empty: {args.output_dir}")
@@ -442,9 +405,7 @@ def train(args):
     from spp_mvp.fsdp import fsdp_options
 
     if getattr(args, "fsdp", False) and getattr(args, "gradient_checkpointing", False):
-        raise ValueError(
-            "Use FSDP activation checkpointing without --gradient-checkpointing"
-        )
+        raise ValueError("Use FSDP activation checkpointing without --gradient-checkpointing")
     use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     training_args = TrainingArguments(
         **(fsdp_options() if getattr(args, "fsdp", False) else {}),
@@ -458,14 +419,11 @@ def train(args):
         bf16=use_bfloat16,
         gradient_checkpointing=getattr(args, "gradient_checkpointing", False),
         use_cpu=not torch.cuda.is_available(),
-        logging_steps=getattr(args, "logging_steps", 1),
+        logging_steps=1,
         save_strategy="no",
         report_to=["wandb"] if project else [],
         run_name=run_name,
         remove_unused_columns=False,
-        dataloader_num_workers=getattr(args, "dataloader_workers", 0),
-        dataloader_persistent_workers=getattr(args, "dataloader_workers", 0) > 0,
-        logging_strategy="steps",
     )
     sample_count = (
         args.max_steps
@@ -486,7 +444,7 @@ def train(args):
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         revision=args.model_revision,
-        attn_implementation=getattr(args, "attn_implementation", "eager"),
+        attn_implementation="eager",
         dtype=torch.bfloat16 if use_bfloat16 else torch.float32,
     )
     if (
@@ -515,14 +473,12 @@ def train(args):
                 )
             labels = inputs.pop("labels")
             # Apertus can project only the positions needed for this microbatch.
-            selected = inputs.pop("loss_positions", None)
-            if selected is None:
-                selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
+            selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
             outputs = model(**inputs, logits_to_keep=selected, use_cache=False)
-            loss = training_loss(
-                outputs.logits,
-                labels[:, selected],
-                getattr(args, "loss_reduction", "token_mean"),
+            loss = functional.cross_entropy(
+                outputs.logits.float().flatten(0, 1),
+                labels[:, selected].flatten(),
+                ignore_index=IGNORE_INDEX,
             )
             return (loss, outputs) if return_outputs else loss
 
@@ -532,10 +488,7 @@ def train(args):
         train_dataset=schedule,
         processing_class=tokenizer,
         data_collator=make_collator(
-            args.sequence_length,
-            tokenizer.pad_token_id,
-            trace_schedule=True,
-            precompute_loss_positions=getattr(args, "precompute_loss_positions", False),
+            args.sequence_length, tokenizer.pad_token_id, trace_schedule=True
         ),
     )
     trainer.model_accepts_loss_kwargs = False
@@ -543,14 +496,6 @@ def train(args):
         from spp_mvp.fsdp import synchronize_each_microbatch
 
         synchronize_each_microbatch(trainer)
-    performance = None
-    if getattr(args, "performance_report", False):
-        from spp_mvp.performance import TrainingPerformance
-
-        performance = TrainingPerformance(
-            exposure, getattr(args, "benchmark_warmup_steps", 10)
-        )
-        trainer.add_callback(performance)
     result = trainer.train()
     if exposure.samples * training_args.world_size != sample_count:
         raise ValueError(
@@ -562,16 +507,12 @@ def train(args):
             peak_cuda_allocated_bytes=torch.cuda.max_memory_allocated(),
             peak_cuda_reserved_bytes=torch.cuda.max_memory_reserved(),
         )
-    if performance is not None:
-        local_report["performance"] = performance.report()
     reports = [local_report]
     if training_args.world_size > 1:
         reports = [None] * training_args.world_size
         torch.distributed.all_gather_object(reports, local_report)
-    if not getattr(args, "skip_save_model", False):
-        trainer.save_model()
+    trainer.save_model()
     if trainer.is_world_process_zero():
-        args.output_dir.mkdir(parents=True, exist_ok=True)
         manifest = {
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
@@ -584,9 +525,7 @@ def train(args):
             context_targets=sum(report["context_targets"] for report in reports),
             reflection_targets=sum(report["reflection_targets"] for report in reports),
             world_size=training_args.world_size,
-            fsdp_sync_each_microbatch=getattr(
-                trainer, "spp_sync_each_microbatch", False
-            ),
+            fsdp_sync_each_microbatch=getattr(trainer, "spp_sync_each_microbatch", False),
             wandb_project=project,
             run_name=run_name,
         )
@@ -617,27 +556,7 @@ def main():
     parser.add_argument("--learning-rate", default=1e-5, type=float)
     parser.add_argument("--seed", default=42, type=int)
     parser.add_argument("--gradient-checkpointing", action="store_true")
-    parser.add_argument(
-        "--attn-implementation", choices=["eager", "sdpa"], default="eager"
-    )
-    parser.add_argument("--precompute-loss-positions", action="store_true")
-    parser.add_argument(
-        "--loss-reduction", choices=["token_mean", "example_mean"], default="token_mean"
-    )
-    parser.add_argument("--dataloader-workers", type=int, default=0)
-    parser.add_argument("--logging-steps", type=int, default=1)
-    parser.add_argument("--performance-report", action="store_true")
-    parser.add_argument("--benchmark-warmup-steps", type=int, default=10)
-    parser.add_argument(
-        "--skip-save-model",
-        action="store_true",
-        help="Performance benchmark only; export no checkpoint",
-    )
-    parser.add_argument(
-        "--fsdp",
-        action="store_true",
-        help="Full-shard four-GPU training with activation checkpointing",
-    )
+    parser.add_argument("--fsdp", action="store_true", help="Full-shard four-GPU training with activation checkpointing")
     parser.add_argument("--wandb", action="store_true", help="Log to WANDB_PROJECT")
     parser.add_argument(
         "--run-name", help="Run name, defaults to the output directory name"

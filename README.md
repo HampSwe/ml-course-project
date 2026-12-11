@@ -6,7 +6,6 @@ We study whether DLAB-style reflection mid-training improves safety in English a
 - [Datasets and safety labels](docs/overview.md) describes the document pools, classifier and annotation history.
 - [Papers and primary sources](docs/papers.md) explains the intervention, training data and safety metrics.
 - [Agent instructions](AGENTS.md) and [experiment protocol](docs/experiment-protocol.md) describe the checks and GitHub record expected for each run.
-- [Training efficiency and Modal feasibility](experiments/2026-12-11-training-efficiency/README.md) records optimization candidates, correctness checks and a bounded profiling command; GPU speedups are not yet measured.
 
 The commands below cover several distinct workflows, including small pilots, the bilingual cited SFT recipe and proposed constitution comparisons. The pinned DLAB implementations and licenses are listed in the [upstream inventory](vendor/spp/UPSTREAM.md).
 
