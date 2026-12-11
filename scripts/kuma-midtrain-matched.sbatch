@@ -36,7 +36,8 @@ python_bin=${PYTHON_BIN:-"$repo/.venv/bin/python"}
 torchrun_bin=${TORCHRUN_BIN:-"$(dirname "$python_bin")/torchrun"}
 num_gpus=${NUM_GPUS:-${SLURM_GPUS_ON_NODE:-2}}
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
-export OMP_NUM_THREADS=${OMP_NUM_THREADS:-${SLURM_CPUS_PER_TASK:-4}}
+default_omp=$(( (${SLURM_CPUS_PER_TASK:-8} + num_gpus - 1) / num_gpus ))
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-$default_omp}
 export WANDB_MODE=${WANDB_MODE:-offline}
 export HF_HOME=${HF_HOME:-"/scratch/$USER/hf-cache"}
 
@@ -53,10 +54,16 @@ case "$arm" in
     *) echo "ARM must be baseline or en (got: $arm)" >&2; exit 2 ;;
 esac
 
+shared_finalized=/work/cs-433/safemulti/inputs/finalized-corpus
 corpus_cache=${CORPUS_CACHE:-"/scratch/$USER/corpora/fineweb-500k"}
-corpus_dir=${CORPUS_DIR:-"/scratch/$USER/corpora/fineweb-500k-balanced"}
+if [[ -z ${CORPUS_DIR:-} && -f "$shared_finalized/corpus.jsonl" && -f "$shared_finalized/corpus.metadata.json" ]]; then
+    corpus_dir=$shared_finalized
+else
+    corpus_dir=${CORPUS_DIR:-"/scratch/$USER/corpora/fineweb-500k-balanced"}
+    mkdir -p "$corpus_cache/raw" "$corpus_dir"
+fi
 run=${RUN:-"/scratch/$USER/runs/matched-3ep-b64"}
-mkdir -p "$corpus_cache/raw" "$corpus_dir" "$run"
+mkdir -p "$run"
 
 model=${MODEL_DIR:-swiss-ai/Apertus-v1.1-0.5B}
 model_rev=${MODEL_REV:-1b7276176e564fc0cc7d7c3b991a8d653c8b8792}
@@ -107,48 +114,56 @@ if [[ -n ${WANDB_PROJECT:-} ]]; then
     midtrain_tracking=(--wandb --run-name "matched-${arm}-midtrain-$job_tag")
 fi
 
-# 1. Prepare shared finalized 1M-doc / 50k-marked corpus safely under flock
-(
-    flock -x 9
-    if [[ ! -f "$corpus_cache/raw/en.jsonl" ]]; then
-        echo "=== [1/2] Replaying FineWeb-HQ EN pool ($docs_per_lang docs, seed=$safety_seed) ==="
-        "$python_bin" -m spp_mvp.safety sample \
-            --dataset fineweb-hq \
-            --count "$docs_per_lang" \
-            --seed "$safety_seed" \
-            --per-group "$safety_per_group" \
-            --output "$corpus_cache/raw/en.jsonl"
+# 1. Reuse shared finalized corpus if already present, else build safely under flock
+if [[ -f "$corpus_dir/corpus.jsonl" && -f "$corpus_dir/corpus.metadata.json" ]]; then
+    echo "=== [1/2] Reusing finalized corpus: $corpus_dir/corpus.jsonl ==="
+else
+    if [[ ! -f "$supplemental_candidates" ]] || (( $(wc -c < "$supplemental_candidates") < 1000 )); then
+        echo "ERROR: $supplemental_candidates is missing or an unpulled Git LFS pointer (run git lfs pull or set CORPUS_DIR to an existing finalized corpus)." >&2
+        exit 2
     fi
-    if [[ ! -f "$corpus_cache/raw/fr.jsonl" ]]; then
-        echo "=== [1/2] Replaying FineWeb2-HQ-Plus FR pool ($docs_per_lang docs, seed=$safety_seed) ==="
-        "$python_bin" -m spp_mvp.safety sample \
-            --dataset fineweb2-hq-plus \
-            --count "$docs_per_lang" \
-            --seed "$safety_seed" \
-            --per-group "$safety_per_group" \
-            --output "$corpus_cache/raw/fr.jsonl"
-    fi
-    if [[ ! -f "$corpus_cache/candidates.jsonl" ]]; then
-        echo "=== [1/2] Tokenizing candidates ($docs_per_lang docs per language) ==="
-        "$python_bin" -m spp_mvp.data sample \
-            --run-dir "$corpus_cache" \
-            --en-source "$corpus_cache/raw/en.jsonl" \
-            --fr-source "$corpus_cache/raw/fr.jsonl" \
-            --train-per-language "$docs_per_lang" \
-            --no-text-dedup \
-            --tokenizer "$model" \
-            --tokenizer-revision "$model_rev"
-    fi
-    ln -sfn "$corpus_cache/candidates.jsonl" "$corpus_dir/candidates.jsonl"
-    ln -sfn "$corpus_cache/candidates.metadata.json" "$corpus_dir/candidates.metadata.json"
-    if [[ ! -f "$corpus_dir/corpus.jsonl" ]]; then
-        echo "=== [1/2] Preparing shared finalized corpus (50k balanced marked IDs) ==="
-        "$python_bin" -m spp_mvp.data prepare \
-            --run-dir "$corpus_dir" \
-            --annotated-ids "$en_annotated_ids" "$fr_annotated_ids" \
-            --supplemental-candidates "$supplemental_candidates"
-    fi
-) 9>"$corpus_dir/.prepare.lock"
+    (
+        flock -x 9
+        if [[ ! -f "$corpus_cache/raw/en.jsonl" ]]; then
+            echo "=== [1/2] Replaying FineWeb-HQ EN pool ($docs_per_lang docs, seed=$safety_seed) ==="
+            "$python_bin" -m spp_mvp.safety sample \
+                --dataset fineweb-hq \
+                --count "$docs_per_lang" \
+                --seed "$safety_seed" \
+                --per-group "$safety_per_group" \
+                --output "$corpus_cache/raw/en.jsonl"
+        fi
+        if [[ ! -f "$corpus_cache/raw/fr.jsonl" ]]; then
+            echo "=== [1/2] Replaying FineWeb2-HQ-Plus FR pool ($docs_per_lang docs, seed=$safety_seed) ==="
+            "$python_bin" -m spp_mvp.safety sample \
+                --dataset fineweb2-hq-plus \
+                --count "$docs_per_lang" \
+                --seed "$safety_seed" \
+                --per-group "$safety_per_group" \
+                --output "$corpus_cache/raw/fr.jsonl"
+        fi
+        if [[ ! -f "$corpus_cache/candidates.jsonl" ]]; then
+            echo "=== [1/2] Tokenizing candidates ($docs_per_lang docs per language) ==="
+            "$python_bin" -m spp_mvp.data sample \
+                --run-dir "$corpus_cache" \
+                --en-source "$corpus_cache/raw/en.jsonl" \
+                --fr-source "$corpus_cache/raw/fr.jsonl" \
+                --train-per-language "$docs_per_lang" \
+                --no-text-dedup \
+                --tokenizer "$model" \
+                --tokenizer-revision "$model_rev"
+        fi
+        ln -sfn "$corpus_cache/candidates.jsonl" "$corpus_dir/candidates.jsonl"
+        ln -sfn "$corpus_cache/candidates.metadata.json" "$corpus_dir/candidates.metadata.json"
+        if [[ ! -f "$corpus_dir/corpus.jsonl" ]]; then
+            echo "=== [1/2] Preparing shared finalized corpus (50k balanced marked IDs) ==="
+            "$python_bin" -m spp_mvp.data prepare \
+                --run-dir "$corpus_dir" \
+                --annotated-ids "$en_annotated_ids" "$fr_annotated_ids" \
+                --supplemental-candidates "$supplemental_candidates"
+        fi
+    ) 9>"$corpus_dir/.prepare.lock"
+fi
 
 ln -sfn "$corpus_dir/corpus.jsonl" "$run/corpus.jsonl"
 ln -sfn "$corpus_dir/corpus.metadata.json" "$run/corpus.metadata.json"
