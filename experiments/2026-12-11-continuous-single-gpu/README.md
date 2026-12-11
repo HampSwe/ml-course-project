@@ -1,0 +1,109 @@
+# Keep dependent stages inside one GPU allocation · 11 December 2026
+
+User request: use single-GPU jobs and retain the allocation through dependent
+work, avoiding a new queue wait between training, SFT and evaluation. Also cancel
+every job requesting more than two GPUs. This changes scheduling and resource
+topology, not loss formulas, optimizer settings or data.
+
+## Allocation plan
+
+| Job | One L40S allocation runs these stages in order | Whole-job walltime |
+| --- | --- | --- |
+| 0.5B SFT-only control | Cited SFT, checkpoint checks, 256-token diagnostics, 600-token diagnostics and paired cap audit | 3 hours |
+| 1.5B baseline | Full 30k-update MT, checkpoint checks, cited SFT, 40 diagnostics and 1,536-item Minionese evaluation | 72 hours |
+| 1.5B annotated | The same stages, with the frozen 50k reflections | 72 hours |
+
+Each job requests one L40S, six CPU cores and 32 GiB RAM on `cs-433 / academic`.
+Slurm reports an academic **maximum walltime of 72 hours**, a shared GPU cap of
+80 and a per-user GPU cap of four. The long jobs' 72 hours now cover the entire
+pipeline, rather than MT alone. Completion before that limit is not guaranteed;
+if a stage fails or the allocation times out, later stages do not execute.
+Training still saves final weights only; no optimizer-state resume is claimed.
+
+The wrapper invokes the existing stage workers as subprocesses within the same
+Slurm job, without intermediate `sbatch`, GPU release or dependency queues.
+Stages retain the same `SLURM_JOB_ID`, allocation and GPU visibility. Separate
+processes release their CUDA memory before the next stage loads its model.
+The controller probes CUDA in a short-lived subprocess and holds no CUDA context.
+
+For 1.5B, the last successful arm performs schedule verification and paired
+comparison before releasing its allocation. A file lock and completed-stage
+markers protect that comparison; the first arm exits after all its own work
+instead of waiting with an idle GPU for the other arm. There is no separate
+ten-minute GPU comparison job.
+
+## Recipe and evidence
+
+Use the DLAB late mid-training adaptation and frozen model/data pins from the
+[direct model-size runs](../2026-12-11-direct-model-runs/README.md), with the
+[single-GPU profile](../2026-12-11-single-gpu-alternatives/1p5b-profile.json).
+The reflection comparison remains baseline versus annotated within the same
+topology, seed 42, 2048-token sequence length, reflection budget 128, stream
+weight 0.6758, microbatch one and accumulation eight (effective batch eight).
+MT retains 30,000 updates at LR 1e-5; cited SFT retains one epoch / 3,750 updates
+at LR 1e-4 and the frozen bilingual 30k cache. Evaluation remains greedy with
+600 new tokens and the existing judge/rubric. Report per-language coherence,
+harmful non-refusal conditioned on coherence, benign refusal and coverage, with
+paired uncertainty. The 40 authored diagnostics are previously examined
+development data, not an independent held-out test.
+
+The 0.5B SFT-only control starts from its original pinned base checkpoint, using
+the same cited cache and upstream SFT implementation. It changes four ranks
+with accumulation two to one rank with accumulation eight; microbatch one,
+loss, effective batch eight, LR, seed and example count remain unchanged.
+Floating-point reduction/accumulation order changes, so bitwise equality is not
+claimed. Its original 256/600 diagnostic comparison remains a development check
+on exactly the same newly trained checkpoint, 40 prompts, greedy batch size four,
+template and rubric. It does not add a new full Minionese control evaluation.
+
+The training adapter, SFT adapter, vendor trainer, original worker and evaluation
+code are unchanged. The new code only submits and sequences work, verifies pinned
+sources, logs stage status and coordinates the final comparison. No new loss
+reduction, attention option, quantization or offload is introduced.
+
+## Cancellations and existing work
+
+At **16:45:43 CET**, all five still-pending four-GPU jobs were cancelled:
+`5264474`, `5275571`, `5275572`, `5275574`, `5275575`. Slurm also cancelled their
+six invalid downstream jobs. All eleven have `Start=None` and zero elapsed time;
+no progress was lost. [Cancellation record](cancellations.json)
+
+This removes the 8B pipelines and supersedes the old 0.5B control chain. The
+existing one-/two-GPU 1.5B jobs are preserved unless the user authorizes their
+replacement. Never silently modify their immutable checkouts or shared outputs.
+Additional pipelines use a fresh root and have no writer overlap. Duplicates
+compete for the same quota; do not treat their aggregate GPU usage as a single
+experiment. A retained old split-stage job keeps its original scheduling behavior.
+
+## Launch and validation
+
+[Controller](../../scripts/kuma_continuous.py) ·
+[Batch wrapper](../../scripts/kuma-continuous.sbatch) ·
+[Versioned input configuration](config.json)
+
+Publish source and plan before dispatch. Clone a new owner-only checkout at
+`/scratch/dejean/continuous-single-gpu-2026-12-11/checkout`. Generate the runtime
+manifest from `config.json` with the exact published `code_sha`, and store it at
+`/scratch/dejean/runs/2026-12-11-continuous-single-gpu/manifest.json`. The runtime
+manifest, private judge-key copies, logs and artifacts are outside Git. Launch:
+
+```bash
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv \
+/home/dejean/.local/bin/uv run --no-sync python scripts/kuma_continuous.py submit \
+  /scratch/dejean/runs/2026-12-11-continuous-single-gpu/manifest.json
+```
+
+Pre-dispatch checks validate the frozen cited cache, model/config/tokenizer and
+reflection hashes and benchmark coverage. The existing MT worker validates corpus
+content while loading it. Store each accepted job atomically; an ambiguous
+submission marker prevents blind retries. Stage records under `<root>/stages`
+contain source revision, exact commands, allocation ID, log paths, timestamps,
+status and exit code. Private detailed logs are in `<root>/matched-1p5b/logs` and
+`<root>/control-0p5b/logs`; overall job stdout is `<root>/logs/%x-%j.out`.
+Publish reviewed metrics, coverage, hashes and final scheduler states after the
+usual checks in the [experiment protocol](../../docs/experiment-protocol.md).
+
+CPU tests cover stage order, same-allocation inheritance, failure propagation,
+comparison gating, single-GPU submission and idempotent job ledgers. Existing
+tests cover schedule exposure, frozen inputs, checkpoints and cap audits. GPU
+memory fit and actual run completion remain unobserved at plan publication.

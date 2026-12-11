@@ -111,3 +111,11 @@ At 10:05:35 CET the four full MT jobs were still waiting for the shared
 academic GPU quota. The scheduler provisionally estimated 12:36 CET for the
 1.5B jobs and 13:22 for 8B; these are not guaranteed simultaneous allocations
 and can move under the four-GPU per-user limit.
+
+## 11 December cancellation update
+
+At the user's request to cancel jobs needing more than two GPUs, the four 8B
+MT/SFT jobs were cancelled at 16:45:43 CET while still pending. Slurm also
+cancelled their two evaluations and comparison. No 8B training executed.
+The two-GPU 1.5B pipelines remain queued. See the
+[continuous single-GPU plan and cancellation evidence](../2026-12-11-continuous-single-gpu/README.md).

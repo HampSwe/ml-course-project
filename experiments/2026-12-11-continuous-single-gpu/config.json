@@ -1,0 +1,11 @@
+{
+  "root": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu",
+  "corpus": "/scratch/dejean/runs/annotated-500k",
+  "cache": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache",
+  "benchmark": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/eval-tools/dataset",
+  "matched_base": "/scratch/dejean/coherence-2026-12-10/models/Apertus-v1.1-1.5B",
+  "control_base": "/scratch/dejean/safeMulti-dry-v12DcaWv/model",
+  "venv": "/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv",
+  "uv_bin": "/home/dejean/.local/bin/uv",
+  "profile": "experiments/2026-12-11-single-gpu-alternatives/1p5b-profile.json"
+}
