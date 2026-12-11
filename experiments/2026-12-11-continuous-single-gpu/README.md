@@ -69,8 +69,9 @@ six invalid downstream jobs. All eleven have `Start=None` and zero elapsed time;
 no progress was lost. [Cancellation record](cancellations.json)
 
 This removes the 8B pipelines and supersedes the old 0.5B control chain. The
-existing one-/two-GPU 1.5B jobs are preserved unless the user authorizes their
-replacement. Never silently modify their immutable checkouts or shared outputs.
+existing one-/two-GPU 1.5B jobs were initially preserved until the user explicitly
+authorized replacement after accepting the new jobs. Their immutable checkouts
+and shared outputs remain unmodified.
 Additional pipelines use a fresh root and have no writer overlap. Duplicates
 compete for the same quota; do not treat their aggregate GPU usage as a single
 experiment. A retained old split-stage job keeps its original scheduling behavior.
@@ -107,3 +108,32 @@ CPU tests cover stage order, same-allocation inheritance, failure propagation,
 comparison gating, single-GPU submission and idempotent job ledgers. Existing
 tests cover schedule exposure, frozen inputs, checkpoints and cap audits. GPU
 memory fit and actual run completion remain unobserved at plan publication.
+
+## Accepted replacements and current queue
+
+Source and plan were published before submission. Clean executable revision:
+`f7d79e008f0e26832b604f01a96f8186deb9247f`. All pre-dispatch input checks passed.
+The three independent single-GPU allocations were accepted at **16:55:08–09 CET**.
+
+| Job | Pipeline | GPU / CPU / RAM | Whole allocation limit |
+| --- | --- | --- | --- |
+| 5280074 | 0.5B cited SFT-only → 256/600 diagnostics → cap audit | 1 L40S / 6 / 32 GiB | 3 hours |
+| 5280075 | 1.5B baseline MT → SFT → diagnostics/Minionese | 1 L40S / 6 / 32 GiB | 72 hours |
+| 5280076 | 1.5B annotated MT → SFT → diagnostics/Minionese | 1 L40S / 6 / 32 GiB | 72 hours |
+
+The last successful 1.5B arm also performs paired comparison inside its allocation.
+Slurm confirms one GPU and `Dependency=(null)` for each job. Dependencies between
+stages are enforced inside each worker, not through further Slurm submissions.
+At **16:55:52 CET** all three were pending `Priority` with no start estimate.
+No training, output progress or GPU-fit result is claimed yet.
+
+After acceptance and resource verification, the user-authorized fourteen old
+one-/two-GPU split-stage jobs were checked pending and cancelled at **16:55:51–52
+CET**. Accounting confirms `Start=None` and zero elapsed time for all fourteen.
+Together with the earlier eleven four-GPU/invalid-dependent cancellations, this
+retires all 25 old jobs. Only the three continuous single-GPU jobs remain queued.
+[Exact commands, manifests, scheduler states and cancellation verification](jobs.json)
+
+The source checkout and run root remain owner-only (`2700`); the runtime manifest
+and separate judge-key files are mode `600`. Tests: **22 focused CPU checks passed**;
+Ruff and shell syntax passed. [Validation and unchanged numerical-code hashes](validation.json)

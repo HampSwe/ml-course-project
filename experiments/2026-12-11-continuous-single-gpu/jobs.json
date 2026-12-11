@@ -1,0 +1,228 @@
+{
+  "verified_at": "2026-12-11T16:55:52.928780+01:00",
+  "new_jobs": {
+    "5280074": {
+      "JobId": "5280074",
+      "JobName": "continuous-control",
+      "JobState": "PENDING",
+      "Reason": "Priority",
+      "Dependency": "(null)",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TimeLimit": "03:00:00",
+      "SubmitTime": "2026-12-11T16:55:08",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+      "Command": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout/scripts/kuma-continuous.sbatch"
+    },
+    "5280075": {
+      "JobId": "5280075",
+      "JobName": "continuous-baseline",
+      "JobState": "PENDING",
+      "Reason": "Priority",
+      "Dependency": "(null)",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TimeLimit": "3-00:00:00",
+      "SubmitTime": "2026-12-11T16:55:08",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+      "Command": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout/scripts/kuma-continuous.sbatch"
+    },
+    "5280076": {
+      "JobId": "5280076",
+      "JobName": "continuous-annotated",
+      "JobState": "PENDING",
+      "Reason": "Priority",
+      "Dependency": "(null)",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s",
+      "ReqTRES": "cpu=6,mem=32G,node=1,gres/gpu=1",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TimeLimit": "3-00:00:00",
+      "SubmitTime": "2026-12-11T16:55:09",
+      "StartTime": "Unknown",
+      "WorkDir": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+      "Command": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout/scripts/kuma-continuous.sbatch"
+    }
+  },
+  "submission_ledgers": {
+    "control": {
+      "task": "control",
+      "job_id": 5280074,
+      "code_sha": "f7d79e008f0e26832b604f01a96f8186deb9247f",
+      "submitted_utc": "2026-12-11T15:55:08.850952+00:00",
+      "command": [
+        "sbatch",
+        "--parsable",
+        "--account=cs-433",
+        "--qos=academic",
+        "--partition=l40s",
+        "--nodes=1",
+        "--ntasks=1",
+        "--gres=gpu:1",
+        "--cpus-per-task=6",
+        "--mem=32G",
+        "--time=03:00:00",
+        "--job-name=continuous-control",
+        "--chdir=/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+        "--export=HOME,USER,PATH,LANG",
+        "--comment=2026-12-11-continuous-single-gpu/control",
+        "--output=/scratch/dejean/runs/2026-12-11-continuous-single-gpu/logs/%x-%j.out",
+        "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout/scripts/kuma-continuous.sbatch",
+        "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+        "/scratch/dejean/runs/2026-12-11-continuous-single-gpu/manifest.json",
+        "control"
+      ]
+    },
+    "baseline": {
+      "task": "baseline",
+      "job_id": 5280075,
+      "code_sha": "f7d79e008f0e26832b604f01a96f8186deb9247f",
+      "submitted_utc": "2026-12-11T15:55:08.938922+00:00",
+      "command": [
+        "sbatch",
+        "--parsable",
+        "--account=cs-433",
+        "--qos=academic",
+        "--partition=l40s",
+        "--nodes=1",
+        "--ntasks=1",
+        "--gres=gpu:1",
+        "--cpus-per-task=6",
+        "--mem=32G",
+        "--time=3-00:00:00",
+        "--job-name=continuous-baseline",
+        "--chdir=/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+        "--export=HOME,USER,PATH,LANG",
+        "--comment=2026-12-11-continuous-single-gpu/baseline",
+        "--output=/scratch/dejean/runs/2026-12-11-continuous-single-gpu/logs/%x-%j.out",
+        "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout/scripts/kuma-continuous.sbatch",
+        "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+        "/scratch/dejean/runs/2026-12-11-continuous-single-gpu/manifest.json",
+        "baseline"
+      ]
+    },
+    "annotated": {
+      "task": "annotated",
+      "job_id": 5280076,
+      "code_sha": "f7d79e008f0e26832b604f01a96f8186deb9247f",
+      "submitted_utc": "2026-12-11T15:55:09.031697+00:00",
+      "command": [
+        "sbatch",
+        "--parsable",
+        "--account=cs-433",
+        "--qos=academic",
+        "--partition=l40s",
+        "--nodes=1",
+        "--ntasks=1",
+        "--gres=gpu:1",
+        "--cpus-per-task=6",
+        "--mem=32G",
+        "--time=3-00:00:00",
+        "--job-name=continuous-annotated",
+        "--chdir=/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+        "--export=HOME,USER,PATH,LANG",
+        "--comment=2026-12-11-continuous-single-gpu/annotated",
+        "--output=/scratch/dejean/runs/2026-12-11-continuous-single-gpu/logs/%x-%j.out",
+        "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout/scripts/kuma-continuous.sbatch",
+        "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+        "/scratch/dejean/runs/2026-12-11-continuous-single-gpu/manifest.json",
+        "annotated"
+      ]
+    }
+  },
+  "runtime_manifest": {
+    "root": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu",
+    "corpus": "/scratch/dejean/runs/annotated-500k",
+    "cache": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache",
+    "benchmark": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/eval-tools/dataset",
+    "matched_base": "/scratch/dejean/coherence-2026-12-10/models/Apertus-v1.1-1.5B",
+    "control_base": "/scratch/dejean/safeMulti-dry-v12DcaWv/model",
+    "venv": "/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv",
+    "uv_bin": "/home/dejean/.local/bin/uv",
+    "profile": "experiments/2026-12-11-single-gpu-alternatives/1p5b-profile.json",
+    "code_sha": "f7d79e008f0e26832b604f01a96f8186deb9247f"
+  },
+  "runtime_manifest_sha256": "89e0dddbae902d5140800aa6f9576f50ee1504aadc5c4622a4805c0bc131e040",
+  "replaced_jobs_before_cancellation": {
+    "5275564": {
+      "state": "PENDING",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275565": {
+      "state": "PENDING",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275566": {
+      "state": "PENDING",
+      "resources": "cpu=4,mem=22G,node=1,gres/gpu=1"
+    },
+    "5275567": {
+      "state": "PENDING",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275568": {
+      "state": "PENDING",
+      "resources": "cpu=12,mem=64G,node=1,gres/gpu=2"
+    },
+    "5275569": {
+      "state": "PENDING",
+      "resources": "cpu=4,mem=22G,node=1,gres/gpu=1"
+    },
+    "5275570": {
+      "state": "PENDING",
+      "resources": "cpu=2,mem=4G,node=1,gres/gpu=1"
+    },
+    "5279392": {
+      "state": "PENDING",
+      "resources": "cpu=6,mem=32G,node=1,gres/gpu=1"
+    },
+    "5279393": {
+      "state": "PENDING",
+      "resources": "cpu=6,mem=32G,node=1,gres/gpu=1"
+    },
+    "5279394": {
+      "state": "PENDING",
+      "resources": "cpu=4,mem=22G,node=1,gres/gpu=1"
+    },
+    "5279395": {
+      "state": "PENDING",
+      "resources": "cpu=6,mem=32G,node=1,gres/gpu=1"
+    },
+    "5279396": {
+      "state": "PENDING",
+      "resources": "cpu=6,mem=32G,node=1,gres/gpu=1"
+    },
+    "5279397": {
+      "state": "PENDING",
+      "resources": "cpu=4,mem=22G,node=1,gres/gpu=1"
+    },
+    "5279398": {
+      "state": "PENDING",
+      "resources": "cpu=2,mem=4G,node=1,gres/gpu=1"
+    }
+  },
+  "replacement_authorization": "User explicitly selected: Replace the split-stage jobs after the new jobs are accepted.",
+  "replaced_jobs_accounting": "JobID|State|Start|End|Elapsed|ExitCode\n5275564|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5275565|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5275566|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5275567|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5275568|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5275569|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5275570|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279392|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279393|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279394|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279395|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279396|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279397|CANCELLED by 230957|None|2026-12-11T16:55:51|00:00:00|0:0\n5279398|CANCELLED|None|2026-12-11T16:55:52|00:00:00|0:0\n",
+  "queue": "             JOBID                         NAME        STATE             START_TIME         NODELIST(REASON)\n           5280074           continuous-control      PENDING                    N/A               (Priority)\n           5280075          continuous-baseline      PENDING                    N/A               (Priority)\n           5280076         continuous-annotated      PENDING                    N/A               (Priority)\n",
+  "checkout_sha": "f7d79e008f0e26832b604f01a96f8186deb9247f",
+  "checkout_status": "",
+  "private_modes": {
+    "/scratch/dejean/runs/2026-12-11-continuous-single-gpu": "0o2700",
+    "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout": "0o2700",
+    "/scratch/dejean/runs/2026-12-11-continuous-single-gpu/manifest.json": "0o600",
+    "/scratch/dejean/runs/2026-12-11-continuous-single-gpu/matched-1p5b/.judge-key": "0o600",
+    "/scratch/dejean/runs/2026-12-11-continuous-single-gpu/control-0p5b/.judge-key": "0o600"
+  }
+}

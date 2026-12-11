@@ -124,3 +124,11 @@ owner-only (`2700`); the separate private judge key is mode `600`.
 Validation: **13 focused CPU checks passed**, including one-rank global schedule
 coverage and rejection of incomplete 240,000-example exposure. Shell syntax and
 Ruff passed. [Validation and executable hashes](validation.json)
+
+## Replaced by continuous allocations
+
+At the user's explicit request, all seven split-stage jobs listed above were
+checked pending and cancelled at 16:55:51–52 CET on 11 December, after the
+[continuous single-GPU jobs](../2026-12-11-continuous-single-gpu/README.md) were
+accepted and verified. No progress was lost. The replacement retains the same
+loss and single-GPU profile, while running dependent stages in one allocation.

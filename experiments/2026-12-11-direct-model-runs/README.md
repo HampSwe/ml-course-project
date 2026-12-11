@@ -119,3 +119,8 @@ MT/SFT jobs were cancelled at 16:45:43 CET while still pending. Slurm also
 cancelled their two evaluations and comparison. No 8B training executed.
 The two-GPU 1.5B pipelines remain queued. See the
 [continuous single-GPU plan and cancellation evidence](../2026-12-11-continuous-single-gpu/README.md).
+
+After the new continuous allocations were accepted, the user also explicitly
+authorized replacing the remaining split-stage 1.5B jobs. All seven were checked
+pending and cancelled at 16:55:51–52 CET; none had started. This record is now
+historical. Active job IDs and exact source are in the linked replacement record.
