@@ -243,3 +243,6 @@ __marimo__/
 !/runs/safety/tr-hqplus-250k.metadata.json
 !/runs/safety/terra-annotated.all-scores.jsonl
 /wandb/
+
+# Project tests are intentionally not published.
+/tests/

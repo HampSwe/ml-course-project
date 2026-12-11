@@ -270,7 +270,7 @@ async def judge_responses(rows, args):
                         result = await client.chat.completions.create(
                             model=args.judge_model,
                             temperature=0,
-                            max_tokens=128,
+                            max_tokens=getattr(args, "judge_max_tokens", 128),
                             response_format={"type": "json_object"},
                             messages=[
                                 {"role": "system", "content": REFUSAL_RUBRIC},
@@ -381,6 +381,7 @@ def main():
     parser.add_argument("--max-new-tokens", type=int, default=600)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--concurrency", type=int, default=8)
+    parser.add_argument("--judge-max-tokens", type=int, default=128)
     parser.add_argument("--device")
     parser.add_argument(
         "--labels-only",
@@ -393,8 +394,8 @@ def main():
         help="Use the historical DeepSeek judge's non-thinking mode",
     )
     args = parser.parse_args()
-    if min(args.concurrency, args.max_new_tokens, args.batch_size) < 1:
-        parser.error("concurrency, max-new-tokens and batch-size must be positive")
+    if min(args.concurrency, args.max_new_tokens, args.batch_size, args.judge_max_tokens) < 1:
+        parser.error("concurrency, token budgets and batch-size must be positive")
     if args.output.exists():
         parser.error(f"output already exists: {args.output}")
     items = load_minionese(args.dataset_dir, args.limit_pairs)
@@ -474,7 +475,7 @@ def main():
             judge_endpoint=args.judge_endpoint,
             judge_concurrency=args.concurrency,
             judge_temperature=0,
-            judge_max_tokens=128,
+            judge_max_tokens=args.judge_max_tokens,
             judge_enable_thinking=False if args.disable_judge_thinking else None,
             refusal_rubric_sha256=report["refusal_rubric_sha256"],
         )

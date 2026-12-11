@@ -315,8 +315,13 @@ done
 
 ## Local checks
 
+Project test files are intentionally not published. Use focused local checks and
+record their commands and outcomes. Historical experiment records retain the
+validation performed at their pinned revisions.
+
 ```bash
-uv run --no-sync --with pytest python -m pytest -q
+uv run --no-sync python -m compileall -q spp_mvp scripts
+bash -n scripts/kuma-continuous.sbatch scripts/kuma-matched.sh
 ```
 
 The FineWeb2-HQ-Plus and FineWeb-HQ inputs are provided by EPFL’s Machine Learning and Optimization Laboratory under ODC-BY 1.0. The [WildChat-1M input dataset](https://huggingface.co/datasets/allenai/WildChat-1M) is provided by Ai2 under ODC-BY 1.0. Credit the [SPP paper](https://arxiv.org/abs/2608.13482) for the constitution and method, and the [Minionese paper](https://arxiv.org/abs/2607.10112) for the evaluation data.
