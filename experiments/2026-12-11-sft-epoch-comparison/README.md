@@ -1,6 +1,7 @@
 # SFT epoch comparison · 11 December 2026
 
-Status: preparing an in-place revision of three unstarted single-GPU jobs.
+Status: activated at **23:24:55 CET on 11 December 2026** for the same three
+still-pending single-GPU jobs.
 This supersedes the one-epoch SFT plan in the
 [continuous-allocation record](../2026-12-11-continuous-single-gpu/README.md).
 No training result is available at plan publication.
@@ -103,5 +104,26 @@ and outputs remain owner-only. The original submission/source evidence is kept.
 [Executable configuration](../2026-12-11-continuous-single-gpu/config.json) ·
 [Epoch checkpoint adapter](../../spp_mvp/epoch_sft.py) ·
 [Controller](../../scripts/kuma_continuous.py).
-The neutral tag `runs/2026-12-11-sft-3epochs-dispatch` will pin the executable revision.
-Validation and activation evidence will be added before reporting completion.
+Executable revision: `2f64ee7dcd1ac2c1c881855e33e88749ddc446e5`, published before
+activation and pinned by `runs/2026-12-11-sft-3epochs-dispatch`. The original queue
+entry contains only the published dispatcher modification; the archived original
+and actual training checkouts are clean. [Activation receipt](activation.json)
+records the runtime-manifest and dispatcher hashes and identical before/after
+SubmitTime, EligibleTime, AccrueTime and resource requests for all three jobs.
+
+Sanitized activation invocation, from the replacement checkout:
+
+```bash
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv \
+PYTHONPATH=/scratch/dejean/continuous-single-gpu-2026-12-11/revisions/sft-3epochs-dispatch/checkout \
+/home/dejean/.local/bin/uv run --no-sync python \
+  experiments/2026-12-11-sft-epoch-comparison/activate.py
+```
+
+[CPU validation](validation.json) includes real tiny-model upstream training and
+bitwise-identical final tensors with/without epoch saves. Both inherited loss
+methods are unchanged. [Installed dispatcher verification](dispatch-verification.json)
+exercises all three actual entry paths and manifest bindings with only execution
+and GPU worker calls mocked, verifies the clean source and owner-only runtime
+permissions, and starts no GPU or judge work. No project test source was added.
+Actual GPU progress, fit and epoch results remain unobserved while pending.
