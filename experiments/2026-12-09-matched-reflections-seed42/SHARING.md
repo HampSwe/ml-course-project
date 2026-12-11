@@ -1,5 +1,12 @@
 # SafeMulti shared workspace
 
+**Historical sharing record.** On 11 December the artifact entry points were
+verified at mode `2755`, while both `code/` snapshots were `2700` and their
+top-level README files `600`. This artifact-public, source-private share is
+separate from the owner-only execution checkouts. The old publisher explicitly
+changes artifact permissions and is not run by the continuous training pipeline.
+The notes below preserve the sequence of earlier sharing decisions.
+
 The entry point readable by all cluster users is `/scratch/dejean/safemulti` on Kuma. The course-group entry point is `/work/cs-433/safemulti`. The course filesystem hit its quota during publication. Large artifacts are stored at `/scratch/dejean/safemulti` and linked from the course entry point. Shared datasets, checkpoints and results belong to `dejean:hpc-courses-cs-433`, with read access for all cluster users and directory traversal. The code and documentation are accessible only to the owner account, `dejean`. The administrator-owned `/work/cs-433` parent restricts its entry point to course members.
 
 | Path under the share | Contents |

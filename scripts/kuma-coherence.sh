@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Historical four-GPU control launcher. Current single-GPU sequencing lives in kuma_continuous.py.
 set -euo pipefail
 umask 077
 stage=${1:?stage}

@@ -49,16 +49,25 @@ heuristic coherence filtering and back-translated WildGuard scoring. These
 results are controlled project comparisons under an adapted protocol, not
 direct replications of the paper's scores. See [verified paper settings](papers.md#verified-evaluation-settings-10-december-2026).
 At the user's request, the [600-token protocol](../experiments/2026-12-10-eval-600/README.md)
-replaces pending 1.5B/8B evaluation stages and re-evaluates the three 0.5B sweep
-checkpoints at the same cap. Training keeps its original executable revisions.
+re-evaluated the three 0.5B sweep checkpoints and was selected for subsequent
+model-size comparisons. The three sweep reevaluations completed successfully.
+Training keeps its original executable revisions.
 The original 256-token results remain historical measurements.
 
 ## Direct model-size runs (11 December)
 
-To avoid a second queue wait after GPU memory tests, the
-[active larger-model experiment](../experiments/2026-12-11-direct-model-runs/README.md)
-starts full mid-training directly. 1.5B uses two GPUs with accumulation four;
-8B retains four GPUs and sharded FP32 training state, synchronizing gradients
-each microbatch to avoid retaining full gradients. Both keep effective batch
-eight, the frozen data and 600-token evaluations. The prior model-size chains
-were cancelled while pending; their proposals and IDs remain archived.
+The [direct-run proposal](../experiments/2026-12-11-direct-model-runs/README.md)
+removed separate memory-test allocations, requesting two GPUs for 1.5B and four
+for 8B. These split-stage jobs were subsequently cancelled before allocation.
+Their proposals, source revisions and IDs remain archived.
+
+## Continuous single-GPU execution (11 December)
+
+The [submitted replacement](../experiments/2026-12-11-continuous-single-gpu/README.md)
+has three independent allocations: 0.5B SFT-only control `5280074`, 1.5B baseline
+`5280075` and 1.5B annotated `5280076`. Each requests one L40S. Dependent stages
+run sequentially without releasing the allocation. The 1.5B runs retain microbatch
+one, accumulation eight, effective batch eight, frozen inputs and 600-token
+evaluation. The last successful arm performs paired comparison. The unchanged
+numerical code executes from pinned revision `f7d79e008f0e26832b604f01a96f8186deb9247f`.
+Scheduler states and results belong in the run record, not in branch names.

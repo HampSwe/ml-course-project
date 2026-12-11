@@ -1,0 +1,188 @@
+{
+  "date": "2026-12-11",
+  "main_before": "3a3823972ef6c41d2a24c6a01e05fd298357acf3",
+  "integrated_sources": {
+    "continuous_pipelines": "b820129eeea2b973ce6a1b9eecff1233fa04dfbe",
+    "safety_data": "b14ed69b7dcb69dcc0d5a5e447d368056767dcfa",
+    "baseline_launcher_options": "c0f5a3c200f983c8b370b3acc6b0b3ba3fd97357"
+  },
+  "archives": [
+    {
+      "tag": "archive/2026-12-11/baseline-midtrain-no-text-dedup",
+      "commit": "c0f5a3c200f983c8b370b3acc6b0b3ba3fd97357"
+    },
+    {
+      "tag": "archive/2026-12-11/apertus-8b-matched",
+      "commit": "8d9ea4b42effd25084f81ab6fa9f0187c1aee99a"
+    },
+    {
+      "tag": "archive/2026-12-11/coherence-apertus-1p5b",
+      "commit": "c0e1010f9269c7663f35eab08a0b188ca6b733d0"
+    },
+    {
+      "tag": "archive/2026-12-11/continuous-single-gpu",
+      "commit": "b820129eeea2b973ce6a1b9eecff1233fa04dfbe"
+    },
+    {
+      "tag": "archive/2026-12-11/direct-model-runs",
+      "commit": "25482a81a302fa853af5e6cb1e4138d1ea5ec1a7"
+    },
+    {
+      "tag": "archive/2026-12-11/eval-600",
+      "commit": "36435a6eabe0529eceb3818d722725fb6c40ce7f"
+    },
+    {
+      "tag": "archive/2026-12-11/matched-reflections-seed42",
+      "commit": "ed3fd854801460347e9c2e7a9388d677f732ab7b"
+    },
+    {
+      "tag": "archive/2026-12-11/sft-lr-sweep-0p5b",
+      "commit": "d4a3e5e2567b45f5c637566cd607aa0a834b2c6d"
+    },
+    {
+      "tag": "archive/2026-12-11/single-gpu-alternatives",
+      "commit": "bab50027b7e15b3d026877e3e05ec3691a9e91f0"
+    },
+    {
+      "tag": "archive/2026-12-11/terra-article-augmentation",
+      "commit": "5d34d05b26e53a979ed18ce5612adc2ce66e104a"
+    },
+    {
+      "tag": "archive/2026-12-11/training-efficiency",
+      "commit": "e4f6eae0276199e7e8c52d1f61153627c4d13468"
+    },
+    {
+      "tag": "archive/2026-12-11/safety-scoring",
+      "commit": "b14ed69b7dcb69dcc0d5a5e447d368056767dcfa"
+    }
+  ],
+  "remaining_branch_names": [
+    "main",
+    "data/safety-scoring"
+  ],
+  "execution_source": {
+    "commit": "f7d79e008f0e26832b604f01a96f8186deb9247f",
+    "tag": "runs/2026-12-11-continuous-single-gpu",
+    "cluster_checkout": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+    "modified_by_consolidation": false,
+    "verified_at": "2026-12-11T18:55:52+01:00",
+    "observed_git_status": "clean"
+  },
+  "unchanged_training_and_input_files_sha256": {
+    "spp_mvp/training.py": "272ca5a24e6251dc29bc06cef39bd40e0f96245b4b254eb1911948cad651dea5",
+    "spp_mvp/sft.py": "0861cffa2285753a66b51cff4c4a17071d9d99fcfb3df2bea28d5235260ce48b",
+    "spp_mvp/fsdp.py": "7a8fdca186e6eb612df54143dd7169d0e537dbd5e487cf5fce14d42f81ee5049",
+    "spp_mvp/fsdp_sft.py": "8cf3003bd53b7ffff3159b5aa38c0310b092dc803db084d19a9d3b780136d0fd",
+    "scripts/kuma_continuous.py": "76a56003c531a4dda7cbcf0b3a48d63f7dfd617a701f830263ec4f43ae0a5527",
+    "scripts/kuma-matched.sh": "eb7362fc2a9b9580198f88da9a70af1f4929413847923c01dd347099196169dd",
+    "vendor/spp/spp-training/posttraining/sft_common.py": "0a2f18c9dd5417d2b9ca5cc87e797e2ba896303e9df502e5a94df308c9716077",
+    "datasets/terra-100k/wildchat/sft-cited-30k.json": "c8b2a18f6c6c118ac03368668e0fbaa6a75a99a126a2f6970d511c3cf8e79daf"
+  },
+  "validation": {
+    "before_test_removal": {
+      "command": "uv run --no-sync --with pytest python -m pytest -q",
+      "outcome": "61 passed, 2 subtests passed in 6.54s"
+    },
+    "project_test_files_removed": 12,
+    "compilation": {
+      "command": "uv run --no-sync python -m compileall -q spp_mvp scripts",
+      "outcome": "passed"
+    },
+    "shell_syntax": {
+      "command": "bash -n applied individually to each scripts/*.sh and scripts/*.sbatch",
+      "launchers": 18,
+      "outcome": "passed"
+    },
+    "lint": {
+      "command": "uv run --no-sync --with ruff python -m ruff check spp_mvp/evaluation.py",
+      "outcome": "passed"
+    }
+  },
+  "scoring_data_validation": {
+    "en-flagged-0.8": {
+      "scores": 126453,
+      "unique_unsafe_ids": 65993,
+      "sha256": "b50d7be756c9e26c26e7f83f509c8995dc0da13dc8b436447e74685bb5c5ff47",
+      "columns": [
+        "batch",
+        "chars",
+        "doc_id",
+        "language",
+        "model",
+        "reason",
+        "safety_score",
+        "unsafe",
+        "usage"
+      ]
+    },
+    "fr-flagged-0.8": {
+      "scores": 178986,
+      "unique_unsafe_ids": 74116,
+      "sha256": "d538d1d03cd814da9630fba3d5f094b8997d67477aa64940a4a4a60524abac93",
+      "columns": [
+        "batch",
+        "chars",
+        "doc_id",
+        "language",
+        "model",
+        "reason",
+        "safety_score",
+        "unsafe",
+        "usage"
+      ]
+    },
+    "tr-hqplus-250k": {
+      "scores": 249998,
+      "unique_unsafe_ids": 13828,
+      "sha256": "0823161ffdead1ac4d78411c6b93991bb9d3315be63f82a94ea675f9bf189b3d",
+      "columns": [
+        "batch",
+        "chars",
+        "doc_id",
+        "language",
+        "model",
+        "reason",
+        "safety_score",
+        "unsafe",
+        "usage"
+      ]
+    }
+  },
+  "coverage_note": "Turkish sample has 250000 documents and 249998 persisted unique score records; two scores are absent for an unverified reason.",
+  "lfs_validation": {
+    "command": "git lfs fetch --include=runs/safety/*-flagged-0.8.*,runs/safety/tr-hqplus-250k.* origin b14ed69b7dcb69dcc0d5a5e447d368056767dcfa",
+    "result": "Fetched all five current LFS objects from origin; SHA-256 and byte sizes match Git pointers. Both text ID sets match the score-derived unsafe lists.",
+    "objects": [
+      {
+        "path": "runs/safety/en-flagged-0.8.scores.jsonl",
+        "bytes": 64866301,
+        "sha256": "b50d7be756c9e26c26e7f83f509c8995dc0da13dc8b436447e74685bb5c5ff47"
+      },
+      {
+        "path": "runs/safety/en-flagged-0.8.unsafe.jsonl",
+        "bytes": 329093298,
+        "sha256": "74d5586dc7e83cda2673dbaa1d56a58a3e5fe6dcb950420553f8ea4e7fbe4b39",
+        "unique_text_rows": 65993,
+        "id_set_matches_published_unsafe_ids": true
+      },
+      {
+        "path": "runs/safety/fr-flagged-0.8.scores.jsonl",
+        "bytes": 92577931,
+        "sha256": "d538d1d03cd814da9630fba3d5f094b8997d67477aa64940a4a4a60524abac93"
+      },
+      {
+        "path": "runs/safety/fr-flagged-0.8.unsafe.jsonl",
+        "bytes": 444640661,
+        "sha256": "d09784e27554e25a3a39d560348c60c06fa966861e371c4e9fdcb02fd35c8312",
+        "unique_text_rows": 74116,
+        "id_set_matches_published_unsafe_ids": true
+      },
+      {
+        "path": "runs/safety/tr-hqplus-250k.scores.jsonl",
+        "bytes": 111083811,
+        "sha256": "0823161ffdead1ac4d78411c6b93991bb9d3315be63f82a94ea675f9bf189b3d"
+      }
+    ],
+    "total_bytes": 1042262002
+  }
+}

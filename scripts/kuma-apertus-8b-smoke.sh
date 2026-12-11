@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Historical 8B memory check; the associated four-GPU jobs were cancelled before allocation.
 set -euo pipefail
 umask 077
 repo=${1:?checkout}

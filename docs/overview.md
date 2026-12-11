@@ -2,6 +2,15 @@
 
 The scoring and language-feasibility figures below are the team's 11 December 2026 snapshot. The training sections incorporate the completed annotated run verified on 9 December. [Project design and evidence](project.md) · [Kuma run record](../experiments/2026-12-08-annotated-wildchat/README.md)
 
+The [continuous single-GPU record](../experiments/2026-12-11-continuous-single-gpu/README.md)
+documents the submitted execution route. A consolidation audit counted 126,453
+English and 178,986 French classifier-selected score records, with exactly
+65,993 and 74,116 unique unsafe IDs matching the published lists. The Turkish
+sample manifest contains 250,000 documents; its published score file contains
+249,998 unique records, including 13,828 unsafe IDs. Two sampled documents have
+no published score record; this audit does not establish why. These additions
+do not alter the frozen training corpus or SFT inputs.
+
 ## The experiment in short
 
 We study whether adding constitution-guided first-person reflections during continued pretraining changes the safety behavior of Apertus 0.5B in English and French. The annotated model completed mid-training, cited WildChat fine-tuning and evaluation. Measuring the effect of reflections requires a control trained on the same finalized corpus and fine-tuned on the same replies. [Experiment design](project.md)

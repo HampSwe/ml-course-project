@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Copy completed SafeMulti artifacts into the course workspace.
+# Historical opt-in publisher: makes artifact directories/files publicly readable (2755/644).
+# It is not part of the continuous training pipeline; code/documentation remain private.
 set -euo pipefail
 umask 022
 share=${SAFEMULTI_SHARE:-/scratch/dejean/safemulti}

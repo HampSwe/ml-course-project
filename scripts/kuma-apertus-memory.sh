@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Historical gated memory check; superseded jobs and exact revisions remain in experiments/.
 set -euo pipefail
 umask 077
 repo=${1:?checkout}

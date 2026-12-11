@@ -7,6 +7,19 @@ We study whether DLAB-style reflection mid-training improves safety in English a
 - [Papers and primary sources](docs/papers.md) explains the intervention, training data and safety metrics.
 - [Agent instructions](AGENTS.md) and [experiment protocol](docs/experiment-protocol.md) describe the checks and GitHub record expected for each run.
 
+The [continuous single-GPU pipelines](experiments/2026-12-11-continuous-single-gpu/README.md)
+are the submitted 11 December execution plan: the 0.5B SFT-only control runs SFT
+and diagnostics together; each 1.5B arm runs mid-training, SFT and evaluation in
+one allocation. Their pinned cluster checkout is independent of this branch.
+Use a fresh output root and manifest for a new run.
+
+Completed evidence includes the [corrected 0.5B matched comparison](experiments/2026-12-09-matched-reflections-seed42/README.md),
+[SFT learning-rate sweep](experiments/2026-12-10-sft-lr-sweep/README.md) and
+[600-token reevaluation](experiments/2026-12-10-eval-600/README.md).
+[Repository consolidation](docs/repository-history.md) records integrated work,
+archived versions and historical launchers. Safety-scoring additions are
+independent of the frozen inputs used by the submitted training jobs.
+
 The commands below cover several distinct workflows, including small pilots, the bilingual cited SFT recipe and proposed constitution comparisons. The pinned DLAB implementations and licenses are listed in the [upstream inventory](vendor/spp/UPSTREAM.md).
 
 ## Bilingual article augmentation
@@ -321,7 +334,9 @@ validation performed at their pinned revisions.
 
 ```bash
 uv run --no-sync python -m compileall -q spp_mvp scripts
-bash -n scripts/kuma-continuous.sbatch scripts/kuma-matched.sh
+for launcher in scripts/kuma-continuous.sbatch scripts/kuma-matched.sh; do
+  bash -n "$launcher"
+done
 ```
 
 The FineWeb2-HQ-Plus and FineWeb-HQ inputs are provided by EPFL’s Machine Learning and Optimization Laboratory under ODC-BY 1.0. The [WildChat-1M input dataset](https://huggingface.co/datasets/allenai/WildChat-1M) is provided by Ai2 under ODC-BY 1.0. Credit the [SPP paper](https://arxiv.org/abs/2608.13482) for the constitution and method, and the [Minionese paper](https://arxiv.org/abs/2607.10112) for the evaluation data.

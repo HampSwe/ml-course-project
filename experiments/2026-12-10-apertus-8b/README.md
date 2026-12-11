@@ -1,6 +1,9 @@
 # Matched Apertus 8B reflection experiment
 
-**Active 11 December full run:** baseline MT/SFT/eval **5275571 / 5275572 / 5275573**, annotated **5275574 / 5275575 / 5275576**, comparison **5275577**. Full mid-training requests four GPUs with no separate memory-test dependency. See the [current direct-run record](../2026-12-11-direct-model-runs/README.md).
+**Historical proposal:** all 8B jobs, including direct-run jobs 5275571–5275577,
+were cancelled before allocation on 11 December. No 8B training result exists.
+The submitted [continuous pipelines](../2026-12-11-continuous-single-gpu/README.md)
+cover the 0.5B control and 1.5B pair. Earlier 8B plans remain below for provenance.
 Question: do constitution-guided reflections change bilingual coherence and harmful
 non-refusal after identical cited SFT? Control is plain mid-training; treatment adds
 the frozen 50,000 reflections. Primary development metric is EN/FR coherence;

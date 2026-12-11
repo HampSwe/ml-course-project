@@ -1,6 +1,9 @@
 # Coherence diagnosis and matched Apertus 1.5B run
 
-**Current 11 December setup:** full 1.5B training requests two GPUs and starts without a separate memory-test dependency. [Active direct-run queue and profiles](../2026-12-11-direct-model-runs/README.md). The earlier four-GPU proposal is preserved below.
+**Historical record:** the four-GPU and subsequent two-GPU launch plans were
+cancelled before allocation. The submitted replacement uses
+[continuous single-GPU pipelines](../2026-12-11-continuous-single-gpu/README.md).
+The completed diagnostic evidence and earlier proposals are preserved below.
 
 
 This experiment first diagnoses ordinary English/French instruction-following on saved Apertus 0.5B models. It then repeats the matched reflection experiment using the pinned Apertus v1.1 1.5B base model. Code, inputs, sanitized commands, job IDs, failed attempts, aggregate diagnostics and final metrics are recorded here. Raw diagnostic responses remain private on Kuma.

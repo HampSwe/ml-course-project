@@ -21,8 +21,9 @@ Thus 256 is not the paper's general evaluation budget.
 Minionese Section 4.1.1 specifies greedy decoding and **512 new tokens**.
 Sections 4.1.2–4.1.3 use language identification, Unicode validity and minimum
 length for coherence filtering, plus WildGuard on back-translated non-English
-answers for refusal scoring. Our runs use **256 new tokens and a direct bilingual
-DeepSeek judge** for coherence/refusal. They are benchmark adaptations; their
+answers for refusal scoring. Our historical runs used **256 new tokens**; the
+later reevaluation and submitted pipelines use **600**, with a direct bilingual
+DeepSeek judge for coherence/refusal. They are benchmark adaptations; their
 coherence rates are not the same measurement as the paper's heuristic rates.
 [Minionese paper, 4.1](https://arxiv.org/html/2607.10112v1)
 
