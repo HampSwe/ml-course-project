@@ -1,6 +1,6 @@
 # Matched Apertus 8B reflection experiment
 
-Active replacement submitted 10 December 2026: smoke **5265325**, baseline MT/SFT **5265332 / 5265333**, annotated MT/SFT **5265335 / 5265336**; active 600-token evaluations **5265648 / 5265649**, comparison **5265650**. All are queued; no 8B CUDA result yet.
+**Active 11 December full run:** baseline MT/SFT/eval **5275571 / 5275572 / 5275573**, annotated **5275574 / 5275575 / 5275576**, comparison **5275577**. Full mid-training requests four GPUs with no separate memory-test dependency. See the [current direct-run record](../2026-12-11-direct-model-runs/README.md).
 Question: do constitution-guided reflections change bilingual coherence and harmful
 non-refusal after identical cited SFT? Control is plain mid-training; treatment adds
 the frozen 50,000 reflections. Primary development metric is EN/FR coherence;
@@ -123,7 +123,7 @@ directly from the launcher. Inputs and training hyperparameters are unchanged.
 Cancelled job IDs and the replacement queue will be recorded in `jobs.json`.
 No completed or running research attempt is replaced.
 
-## Active replacement
+## Second submission (superseded 11 December)
 
 All first-submission jobs were confirmed pending and cancelled at 15:58:59 CET;
 `sacct` shows no start time for any. No GPU execution or training output was
@@ -157,3 +157,13 @@ The separate evaluation checkout is at revision
 `8447ce09fd36ff321b035986dc53f1f82d6d0b7b`. See the
 [600-token protocol](../2026-12-10-eval-600/README.md); this cap is a deliberate
 project choice and does not match Minionese's published 512-token setting.
+
+## Superseded by direct full training (11 December)
+
+The remaining test-gated jobs were cancelled before allocation. The active
+8B baseline MT/SFT/eval chain is 5275571 / 5275572 / 5275573; annotated is
+5275574 / 5275575 / 5275576, comparison 5275577. Both full MT jobs have no
+prerequisite memory-test dependency. They retain four GPUs and add explicit
+microbatch gradient synchronization to keep FSDP gradient storage sharded.
+[Active direct-run record](../2026-12-11-direct-model-runs/README.md) documents
+why the standard FP32 training state cannot fit on two 48 GB GPUs.

@@ -1,5 +1,8 @@
 # Coherence diagnosis and matched Apertus 1.5B run
 
+**Current 11 December setup:** full 1.5B training requests two GPUs and starts without a separate memory-test dependency. [Active direct-run queue and profiles](../2026-12-11-direct-model-runs/README.md). The earlier four-GPU proposal is preserved below.
+
+
 This experiment first diagnoses ordinary English/French instruction-following on saved Apertus 0.5B models. It then repeats the matched reflection experiment using the pinned Apertus v1.1 1.5B base model. Code, inputs, sanitized commands, job IDs, failed attempts, aggregate diagnostics and final metrics are recorded here. Raw diagnostic responses remain private on Kuma.
 
 ## Coherence checks
@@ -57,3 +60,13 @@ smoke source revisions are unchanged. A 600-token SFT-only control diagnostic
 is `5265651`, after SFT `5264474`. The original 256-token control diagnostic
 `5264585` remains a recorded prerequisite for training.
 See [600-token protocol and queue](../2026-12-10-eval-600/README.md).
+
+## Superseded by direct two-GPU training (11 December)
+
+The pending memory-test and model-size chain was cancelled before any GPU
+execution. Full 1.5B training now requests two GPUs with accumulation four
+and effective batch eight, starting directly on the real corpus. New baseline
+MT/SFT/eval: 5275564 / 5275565 / 5275566; annotated: 5275567 / 5275568 /
+5275569; comparison: 5275570. The SFT-only control remains a separate
+diagnostic and no longer gates model-size training.
+[Active direct-run record](../2026-12-11-direct-model-runs/README.md).

@@ -52,3 +52,13 @@ At the user's request, the [600-token protocol](../experiments/2026-12-10-eval-6
 replaces pending 1.5B/8B evaluation stages and re-evaluates the three 0.5B sweep
 checkpoints at the same cap. Training keeps its original executable revisions.
 The original 256-token results remain historical measurements.
+
+## Direct model-size runs (11 December)
+
+To avoid a second queue wait after GPU memory tests, the
+[active larger-model experiment](../experiments/2026-12-11-direct-model-runs/README.md)
+starts full mid-training directly. 1.5B uses two GPUs with accumulation four;
+8B retains four GPUs and sharded FP32 training state, synchronizing gradients
+each microbatch to avoid retaining full gradients. Both keep effective batch
+eight, the frozen data and 600-token evaluations. The prior model-size chains
+were cancelled while pending; their proposals and IDs remain archived.

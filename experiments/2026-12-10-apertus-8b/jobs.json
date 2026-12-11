@@ -1,71 +1,32 @@
 {
-  "code_sha": "8447ce09fd36ff321b035986dc53f1f82d6d0b7b",
-  "branch": "codex/apertus-8b-matched",
-  "verified_queued_at": "2026-12-10T16:00:00+01:00",
-  "account": "cs-433",
-  "qos": "academic",
-  "ssh_user": "dejean",
-  "checkout": "/scratch/dejean/apertus-8b-2026-12-10/attempt2/checkout",
-  "root": "/scratch/dejean/apertus-8b-2026-12-10/attempt2",
-  "run": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2",
+  "code_sha": "8fc1c267e82548e7fd556af80332f6fbdf2ee97b",
+  "branch": "codex/direct-model-runs",
+  "checkout": "/scratch/dejean/direct-model-runs-2026-12-11/checkout",
+  "run": "/scratch/dejean/runs/2026-12-11-direct-8b-seed42",
+  "model_dir": "/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b",
   "jobs": {
-    "smoke": 5265325,
-    "midtrain-baseline": 5265332,
-    "sft-baseline": 5265333,
-    "eval-baseline": 5265648,
-    "midtrain-annotated": 5265335,
-    "sft-annotated": 5265336,
-    "eval-annotated": 5265649,
-    "compare-pair": 5265650
+    "midtrain-baseline": 5275571,
+    "sft-baseline": 5275572,
+    "eval-baseline": 5275573,
+    "midtrain-annotated": 5275574,
+    "sft-annotated": 5275575,
+    "eval-annotated": 5275576,
+    "compare-pair": 5275577
   },
   "dependencies": {
-    "5265332": "afterok:5265325",
-    "5265333": "afterok:5265332",
-    "5265335": "afterok:5265325",
-    "5265336": "afterok:5265335",
-    "5265648": "afterok:5265333",
-    "5265649": "afterok:5265336",
-    "5265650": "afterok:5265648:5265649"
+    "5275571": null,
+    "5275572": "afterok:5275571",
+    "5275573": "afterok:5275572",
+    "5275574": null,
+    "5275575": "afterok:5275574",
+    "5275576": "afterok:5275575",
+    "5275577": "afterok:5275573:5275576"
   },
-  "resources": {
-    "smoke": {
-      "partition": "l40s",
-      "gpus": 4,
-      "cpus": 24,
-      "memory": "128G",
-      "time": "01:00:00"
-    },
-    "midtrain": {
-      "partition": "l40s",
-      "gpus": 4,
-      "cpus": 24,
-      "memory": "128G",
-      "time": "3-00:00:00"
-    },
-    "sft": {
-      "partition": "l40s",
-      "gpus": 4,
-      "cpus": 24,
-      "memory": "128G",
-      "time": "06:00:00"
-    },
-    "eval": {
-      "partition": "l40s",
-      "gpus": 1,
-      "cpus": 8,
-      "memory": "40G",
-      "time": "12:00:00"
-    },
-    "compare": {
-      "partition": "mig12gb",
-      "gpus": 1,
-      "cpus": 2,
-      "memory": "4G",
-      "time": "00:10:00"
-    }
-  },
-  "status": "Training/smoke remain queued; replacement 600-token evaluations depend on the original SFT jobs.",
-  "model_dir": "/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b",
+  "gpus_per_training_job": 4,
+  "effective_batch": 8,
+  "eval_max_new_tokens": 600,
+  "status": "Full MT queued with no memory-test dependency; four-GPU FSDP synchronizes gradients each microbatch.",
+  "active_record": "../2026-12-11-direct-model-runs/jobs.json",
   "previous_attempts": [
     {
       "code_sha": "7fcbb233a74ce0e739cbdcc829b4c1d10f70f722",
@@ -146,19 +107,92 @@
         "observed_pending_numcpus_field": 7
       },
       "superseded_reason": "Extend total-device memory sampling over MT, SFT and exports; encode larger eval allocation in the profile."
+    },
+    {
+      "code_sha": "8447ce09fd36ff321b035986dc53f1f82d6d0b7b",
+      "branch": "codex/apertus-8b-matched",
+      "verified_queued_at": "2026-12-10T16:00:00+01:00",
+      "account": "cs-433",
+      "qos": "academic",
+      "ssh_user": "dejean",
+      "checkout": "/scratch/dejean/apertus-8b-2026-12-10/attempt2/checkout",
+      "root": "/scratch/dejean/apertus-8b-2026-12-10/attempt2",
+      "run": "/scratch/dejean/runs/2026-12-10-matched-8b-seed42-attempt2",
+      "jobs": {
+        "smoke": 5265325,
+        "midtrain-baseline": 5265332,
+        "sft-baseline": 5265333,
+        "eval-baseline": 5265648,
+        "midtrain-annotated": 5265335,
+        "sft-annotated": 5265336,
+        "eval-annotated": 5265649,
+        "compare-pair": 5265650
+      },
+      "dependencies": {
+        "5265332": "afterok:5265325",
+        "5265333": "afterok:5265332",
+        "5265335": "afterok:5265325",
+        "5265336": "afterok:5265335",
+        "5265648": "afterok:5265333",
+        "5265649": "afterok:5265336",
+        "5265650": "afterok:5265648:5265649"
+      },
+      "resources": {
+        "smoke": {
+          "partition": "l40s",
+          "gpus": 4,
+          "cpus": 24,
+          "memory": "128G",
+          "time": "01:00:00"
+        },
+        "midtrain": {
+          "partition": "l40s",
+          "gpus": 4,
+          "cpus": 24,
+          "memory": "128G",
+          "time": "3-00:00:00"
+        },
+        "sft": {
+          "partition": "l40s",
+          "gpus": 4,
+          "cpus": 24,
+          "memory": "128G",
+          "time": "06:00:00"
+        },
+        "eval": {
+          "partition": "l40s",
+          "gpus": 1,
+          "cpus": 8,
+          "memory": "40G",
+          "time": "12:00:00"
+        },
+        "compare": {
+          "partition": "mig12gb",
+          "gpus": 1,
+          "cpus": 2,
+          "memory": "4G",
+          "time": "00:10:00"
+        }
+      },
+      "status": "Superseded before allocation; all remaining 8B jobs and memory smoke cancelled by 2026-12-11T10:04:56+01:00.",
+      "model_dir": "/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b",
+      "previous_evaluation_submission": {
+        "jobs": {
+          "eval-baseline": 5265334,
+          "eval-annotated": 5265337,
+          "compare-pair": 5265338
+        },
+        "code_sha": "8447ce09fd36ff321b035986dc53f1f82d6d0b7b",
+        "status": "Cancelled pending at 2026-12-10T16:46:30+01:00 to change generation cap from 256 to 600."
+      },
+      "evaluation_code_sha": "e984e9363a04781c4b7375881a63b97c482031ca",
+      "evaluation_checkout": "/scratch/dejean/eval-600-2026-12-10/checkout",
+      "evaluation_output": "/scratch/dejean/eval-600-2026-12-10/8b",
+      "evaluation_max_new_tokens": 600
     }
   ],
-  "previous_evaluation_submission": {
-    "jobs": {
-      "eval-baseline": 5265334,
-      "eval-annotated": 5265337,
-      "compare-pair": 5265338
-    },
-    "code_sha": "8447ce09fd36ff321b035986dc53f1f82d6d0b7b",
-    "status": "Cancelled pending at 2026-12-10T16:46:30+01:00 to change generation cap from 256 to 600."
-  },
-  "evaluation_code_sha": "e984e9363a04781c4b7375881a63b97c482031ca",
-  "evaluation_checkout": "/scratch/dejean/eval-600-2026-12-10/checkout",
-  "evaluation_output": "/scratch/dejean/eval-600-2026-12-10/8b",
-  "evaluation_max_new_tokens": 600
+  "account": "cs-433",
+  "qos": "academic",
+  "ssh_user": "dejean",
+  "root": "/scratch/dejean/direct-model-runs-2026-12-11"
 }

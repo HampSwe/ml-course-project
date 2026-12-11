@@ -165,3 +165,9 @@ Priority and neither large model has started training. Provisional scheduler
 estimates were 15:42 CET for 1.5B and 15:49 for 8B, preceded by the SFT-only
 control at 15:37. These estimates can move. Their 600-token evaluations remain
 queued behind their original SFT dependencies.
+
+The 1.5B/8B evaluation groups in this original queue were subsequently cancelled
+before allocation along with the old test-gated training chains. Active model-size
+training and 600-token evaluations are now recorded in the
+[11 December direct-run experiment](../2026-12-11-direct-model-runs/README.md).
+Completed sweep results and the separate SFT-only control are preserved.

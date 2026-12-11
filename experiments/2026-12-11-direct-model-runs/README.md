@@ -79,3 +79,35 @@ difference; [machine-readable result](gradient-sync-cpu.json). This validates
 communication/algebra and schedule grouping, not CUDA FSDP memory fit.
 Shell syntax and Ruff passed. Exact CPU distributed command:
 `PYTHONPATH=. OMP_NUM_THREADS=1 uv run torchrun --standalone --nproc_per_node=2 tests/fixtures/gradient_sync_cpu.py experiments/2026-12-11-direct-model-runs/gradient-sync-cpu.json`.
+
+## Verified direct submissions
+
+Clean execution revision `8fc1c267e82548e7fd556af80332f6fbdf2ee97b`, deployed
+at `/scratch/dejean/direct-model-runs-2026-12-11/checkout`. Both runs were
+submitted with no prerequisite job. Slurm confirms `Dependency=(null)` for
+all four full MT jobs; requests are 2 GPUs / 12 CPUs / 64 GiB for 1.5B and
+4 GPUs / 24 CPUs / 128 GiB for 8B. Each full MT has a 72-hour wall limit.
+
+| Model | Baseline MT / SFT / eval | Annotated MT / SFT / eval | Comparison |
+| --- | --- | --- | --- |
+| 1.5B | 5275564 / 5275565 / 5275566 | 5275567 / 5275568 / 5275569 | 5275570 |
+| 8B | 5275571 / 5275572 / 5275573 | 5275574 / 5275575 / 5275576 | 5275577 |
+
+Output roots are `/scratch/dejean/runs/2026-12-11-direct-1p5b-seed42` and
+`/scratch/dejean/runs/2026-12-11-direct-8b-seed42`. Private Slurm logs use
+`<run>/logs/%x-%j.out`. Exact model/profile paths and dependencies are in
+[jobs.json](jobs.json). Shared uv environment and corpus/cache/benchmark paths
+are unchanged from the predecessor records. Both submit commands used
+`MODEL_PROFILE=<checkout>/experiments/2026-12-11-direct-model-runs/<model>-profile.json`,
+`RUN=<output-root>`, `MODEL_DIR=<jobs.json model_dir>`,
+`JUDGE_KEY_FILE=<output-root>/.judge-key`, `PREREQUISITE_JOB=''`,
+and `bash scripts/kuma-matched.sh submit`.
+
+All sixteen superseded model-size test/training/evaluation jobs were checked
+pending, then confirmed cancelled without a start time by 10:04:56 CET on
+11 December. No real training progress was lost. The unrelated SFT-only
+control and its diagnostics remain queued; they no longer gate these full runs.
+At 10:05:35 CET the four full MT jobs were still waiting for the shared
+academic GPU quota. The scheduler provisionally estimated 12:36 CET for the
+1.5B jobs and 13:22 for 8B; these are not guaranteed simultaneous allocations
+and can move under the four-GPU per-user limit.

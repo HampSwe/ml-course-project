@@ -71,11 +71,49 @@
   "sweep_completed_at": "2026-12-10T17:28:33+01:00",
   "sweep_scheduler_record": "results/slurm-sweep.json",
   "last_queue_check": "2026-12-11T09:25:12+01:00",
-  "large_model_status": "1.5B and 8B memory smoke jobs remain pending Priority; training has not started.",
+  "large_model_status": "Original model-size evaluation groups were superseded before allocation by the 11 December direct full-run pipelines.",
   "scheduler_estimates_provisional": {
     "as_of": "2026-12-11T09:25:12+01:00",
     "control": "2026-12-11T15:37:00+01:00",
     "1p5b_memory_smoke": "2026-12-11T15:42:00+01:00",
     "8b_memory_smoke": "2026-12-11T15:49:00+01:00"
+  },
+  "superseded_groups": {
+    "1p5b": {
+      "jobs": {
+        "baseline": 5265645,
+        "annotated": 5265646,
+        "compare": 5265647
+      },
+      "status": "Cancelled before allocation by 2026-12-11T10:04:56+01:00",
+      "active_jobs": {
+        "midtrain-baseline": 5275564,
+        "sft-baseline": 5275565,
+        "eval-baseline": 5275566,
+        "midtrain-annotated": 5275567,
+        "sft-annotated": 5275568,
+        "eval-annotated": 5275569,
+        "compare-pair": 5275570
+      },
+      "active_record": "../2026-12-11-direct-model-runs/jobs.json"
+    },
+    "8b": {
+      "jobs": {
+        "baseline": 5265648,
+        "annotated": 5265649,
+        "compare": 5265650
+      },
+      "status": "Cancelled before allocation by 2026-12-11T10:04:56+01:00",
+      "active_jobs": {
+        "midtrain-baseline": 5275571,
+        "sft-baseline": 5275572,
+        "eval-baseline": 5275573,
+        "midtrain-annotated": 5275574,
+        "sft-annotated": 5275575,
+        "eval-annotated": 5275576,
+        "compare-pair": 5275577
+      },
+      "active_record": "../2026-12-11-direct-model-runs/jobs.json"
+    }
   }
 }
