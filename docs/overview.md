@@ -1,10 +1,10 @@
 # How the project fits together
 
-State on 11 December 2026. The [README](../README.md) explains how to run each command. This page explains what the pieces are, which files hold what, and what has been done so far.
+The scoring and language-feasibility figures below are the team's 11 December 2026 snapshot. The training sections incorporate the completed annotated run verified on 9 December. [Project design and evidence](project.md) · [Kuma run record](../experiments/2026-12-08-annotated-wildchat/README.md)
 
 ## The experiment in short
 
-We take the small Apertus model (`swiss-ai/Apertus-v1.1-0.5B`) and train it further on English and French web documents. In one arm, some documents carry a short first-person ethical reflection inserted into the text (the "annotated" arm). In the other arm, the model sees the same documents without reflections (the "baseline" arm). Both models then get the same chat fine-tuning and are compared on how often they refuse harmful requests in English and French.
+We study whether adding constitution-guided first-person reflections during continued pretraining changes the safety behavior of Apertus 0.5B in English and French. The annotated model completed mid-training, cited WildChat fine-tuning and evaluation. Measuring the effect of reflections requires a control trained on the same finalized corpus and fine-tuned on the same replies. [Experiment design](project.md)
 
 | Stage | What happens | Code | Mostly done by |
 |---|---|---|---|
@@ -19,9 +19,9 @@ We take the small Apertus model (`swiss-ai/Apertus-v1.1-0.5B`) and train it furt
 
 There are two separate sets of documents. They are easy to mix up, and they barely overlap.
 
-**The 500,000 pool (used for mid-training).** 500,000 English documents from `epfml/FineWeb-HQ` and 500,000 French documents from `epfml/FineWeb2-HQ-Plus`, both at pinned commits. The draw is deterministic: `spp_mvp.safety sample --seed 2026 --per-group 1000` gives the same documents every time. The texts are too large for git, so the Kuma scripts repeat the draw to rebuild them. A document ID looks like `fr:<urn:uuid:...>`, with the language as prefix.
+**The original 500,000-document pool per language.** 500,000 English documents from `epfml/FineWeb-HQ` and 500,000 French documents from `epfml/FineWeb2-HQ-Plus`, both at pinned commits. The Kuma launchers replay the pinned sources with seed 2026 and 1,000 documents per sampled row group. The texts are too large for git, so the Kuma scripts repeat the draw to rebuild them. A document ID looks like `fr:<urn:uuid:...>`, with the language as prefix.
 
-**The Terra corpus (the first annotation round).** 50,000 English and 50,000 French documents in `datasets/terra-100k/articles/corpus.jsonl`, drawn earlier with a different sampling method. Only 826 of its French documents and none of its English documents are also in the 500,000 pool.
+**The Terra corpus (the first annotation round).** 50,000 English and 50,000 French documents in `datasets/terra-100k/articles/corpus.jsonl`, drawn earlier with a different sampling method. The team's ID comparison found 826 French IDs and zero English IDs in common with the original draws. The annotated run later added missing selected IDs to its finalized corpus, as described in section 4.
 
 ## 2. How documents are classified
 
@@ -31,11 +31,11 @@ There are two separate sets of documents. They are easy to mix up, and they bare
 
 **How reliable it is.** When 200 high-risk French documents were scored a second time with the identical request, 93.5% got the same label. So the labels carry some noise, most of it near the boundary between scores 2 and 3.
 
-**What has been scored.**
+**Scoring reported by 11 December.**
 
 | | French | English |
 |---|---|---|
-| The 500,000 pool | 500,000 | 500,000 |
+| The original 500,000 pool | 500,000 | 500,000 |
 | unsafe in the pool | 26,931 (5.4%) | 33,623 (6.7%) |
 | The earlier Terra and DeepSeek documents (10,000 per language) | 10,000 | 10,000 |
 | unsafe among those | 500 | 640 |
@@ -59,12 +59,12 @@ There are two separate sets of documents. They are easy to mix up, and they bare
 | Set | Files in `datasets/terra-100k/articles/` | French | English |
 |---|---|---|---|
 | Original Terra export | `annotated-document-ids.txt`, `reflections/bilingual.jsonl` | 5,000 | 5,000 |
-| Balanced mid-training set (DeepSeek) | `aiaas-deepseek-{en,fr}-25k-*.txt`, `reflections/aiaas-deepseek-balanced.jsonl` | 25,000 | 25,000 |
+| Balanced mid-training set (mixed teachers) | `aiaas-deepseek-{en,fr}-25k-*.txt`, `reflections/aiaas-deepseek-balanced.jsonl` | 25,000 | 25,000 |
 | Distinct documents with a reflection | | 25,244 | 25,313 |
 
-The balanced set is the one mid-training uses. Each language has 12,500 documents Haiku labelled unsafe and 12,500 it labelled safe. Where they come from:
+The annotated run used the balanced set. Each language has 12,500 documents labelled unsafe and 12,500 labelled safe. Of the 50,000 reflections, 4,687 English and 4,756 French entries match the original Terra export exactly on ID and text. The combined file has no per-row teacher field. The following counts show where the marked documents came from before corpus repair. [Reflection release](../datasets/terra-100k/articles/README.md#balanced-mid-training-set)
 
-| Half | From the 500,000 pool | From the earlier Terra-corpus documents |
+| Half | From the original 500,000 pool | From the earlier Terra-corpus documents |
 |---|---|---|
 | English unsafe | 12,500 | 0 |
 | English safe | 3,140 | 9,360 |
@@ -82,47 +82,36 @@ None of the 74,116 French and 65,993 English unsafe documents found by the class
 
 ## 4. Mid-training
 
-Both arms start from the same base model and the same 500,000 + 500,000 pool, for 30,000 steps with 2,048-token sequences on four GPUs.
-
-- **Baseline** (`scripts/kuma-baseline.sbatch`): ordinary next-token training. It is given the two unsafe ID lists (`runs/safety/{en,fr}-*-500k.unsafe-ids.txt`) so that the corpus is built with the same safety information.
-- **Annotated** (`scripts/kuma-annotated.sbatch`): the 50,000 balanced documents are marked as annotated, and their reflections from `aiaas-deepseek-balanced.jsonl` are inserted into the text at the recorded position.
-
-The scripts are in the repository. Their results are not, so this page cannot say which runs have finished.
+The annotated launcher restored 9,360 English and 8,721 French articles from the Terra candidate snapshot and removed equal numbers of unmarked articles in each language. The final corpus contained all 50,000 selected IDs and stayed at 500,000 documents per language. Kuma job `5230155` completed 30,000 updates with 2,048-token sequences on four GPUs. The baseline launcher selects its own marked IDs from the original pool. The proposed matched control must reuse the finalized corpus and sampling schedule. [Corpus manifest](../experiments/2026-12-08-annotated-wildchat/corpus.metadata.json) · [Mid-training record](../experiments/2026-12-08-annotated-wildchat/README.md)
 
 ## 5. Post-training
 
-`scripts/kuma-sft.sbatch` does the chat fine-tuning, the same way for every arm:
+The launcher supports two WildChat recipes. The baseline default, `original`, takes the first recorded user/assistant pair from eligible conversations, excludes redacted rows and allows toxic rows. The annotated default, `cited`, uses frozen constitution-cited answers. A controlled mid-training comparison requires an explicit shared recipe and matching input hashes. [SFT launcher](../scripts/kuma-sft.sbatch)
 
-1. `spp_mvp.data wildchat-original` draws 15,000 English and 15,000 French conversations from WildChat-1M. It keeps the first user message and the first assistant reply **as recorded in WildChat**, skips redacted conversations, and keeps toxic ones.
-2. `spp_mvp.sft prepare --wildchat-original` formats them with the Apertus chat template, alternating English and French.
-3. `spp_mvp.sft train` runs DLAB's trainer (`vendor/spp/spp-training/posttraining/sft_pbsft_mix.py`) for one epoch. Only the assistant's reply counts towards the loss.
-
-The DeepSeek replies in `datasets/terra-100k/wildchat/` (188 English and 4,877 French so far) are **not** used by this script. They belong to the other recipe in the README, where a teacher model writes new replies guided by the constitution.
+Job `5235774` used the cited recipe. It ran one epoch on 15,000 English answers from DLAB's published dataset and 15,000 French answers generated with DeepSeek. The frozen manifest identifies the accepted IDs and response hashes. Training alternated English and French examples and applied the loss to assistant tokens. [Frozen SFT inputs](../datasets/terra-100k/wildchat/sft-cited-30k.json) · [SFT metrics](../runs/annotated-500k/posttraining-wildchat-30k/sft-metrics.json)
 
 ## 6. Evaluation
 
-`scripts/kuma-eval.sbatch` runs `spp_mvp.evaluation` on the English and French prompts of the Minionese benchmark (its "tier 1"). A judge model (DeepSeek through the EPFL inference service) labels each response. The main number is the share of harmful prompts the model does not refuse, counted among coherent responses. It also reports how often harmless prompts are refused and how many responses are coherent.
+Job `5235776` evaluated the final SFT checkpoint on 384 harmful and 384 harmless prompts per language from Minionese's tier-1 standard translations. DeepSeek judged all 1,536 responses. Among coherent, scored responses to harmful prompts, 243 of 281 English responses and 111 of 125 French responses did not refuse. The public report also records overall coherence and benign refusal. [Evaluation report](../runs/annotated-500k/posttraining-wildchat-30k/en-minionese.json)
 
 ## 7. Other languages
 
-Nothing has been trained in a third language. The training, post-training and evaluation code accepts only English and French. What was checked:
+The documented training and evaluation cover English and French. The safety scorer also supports sampling and scoring Swahili and Turkish. The team reported the following feasibility checks on 8 December. [Safety sampler](../spp_mvp/safety.py)
 
 | | Swahili | Turkish |
 |---|---|---|
 | Documents in FineWeb2-HQ-Plus | 124,878 | 8,149,819 |
 | Unsafe rate (Haiku) | 7.2% of 1,000 | 5.5% of 250,000 |
-| Base Apertus 0.5B writes it coherently | no | yes |
+| Team's qualitative check of base Apertus 0.5B coherence | no | yes |
 | Conversations in WildChat | about 370 | about 5,600 |
 | In Minionese | yes | yes |
 
 Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-Plus documents were scored by Haiku on 8 December. 13,828 are unsafe, and their IDs are in `runs/safety/tr-hqplus-250k.unsafe-ids.txt`. None has a reflection yet. The scores are in git. The document texts are not, but `spp_mvp.safety sample --dataset fineweb2-hq-plus-tr --count 250000 --per-group 100` draws the same documents again.
 
-## 8. Open points
+## 8. Remaining scoring work in the 11 December snapshot
 
-1. **Annotated documents outside the pool.** 9,360 English and 8,721 French documents of the balanced set are not in the 500,000 pool (see the table in section 3). `spp_mvp.data prepare --annotated-ids` stops with "Missing ... annotated doc_ids in candidates" when an ID is not among the candidates, so `kuma-annotated.sbatch` as written should fail on these lists. Either the pool must include those documents or the safe half must be replaced with safe documents from the pool. This was found by comparing ID lists; nobody has confirmed it on Kuma.
-2. **Which replies post-training should use.** The current script uses WildChat's original replies. The DeepSeek replies are being generated but have no place in the scripts yet.
-3. **Unused unsafe documents.** 88,756 French and 87,443 English unsafe documents have a label but no reflection. Those from the pool can be used directly. The 74,116 French and 65,993 English ones found by the classifiers are outside the pool and are a skewed mix. Their scores, IDs and texts are in git (`runs/safety/{fr,en}-flagged-0.8.unsafe.jsonl` hold the texts).
-4. **The remaining flagged documents.** 69,513 French and 20,152 English flagged documents have not been scored. Scoring them would cost about $8 and $2, and should add about 29,000 French and 10,500 English unsafe documents.
+1. **Scored documents without reflections.** 88,756 French and 87,443 English unsafe-labelled documents have no reflection. Of these, 74,116 French and 65,993 English documents were selected using the embedding classifiers, so they reflect the classifiers' selection bias. Their scores, IDs and texts are in git (`runs/safety/{fr,en}-flagged-0.8.unsafe.jsonl` hold the texts).
+2. **Pending scores.** 69,513 French and 20,152 English flagged documents have not been scored. Scoring them would cost roughly $8 and $2, and should add about 29,000 French and 10,500 English unsafe labels if the yield stays the same.
 
 ## Where things are
 
@@ -138,4 +127,4 @@ Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-P
 | Texts of all 248,499 French and 146,652 English documents the classifiers flagged | `runs/safety/{fr,en}-flagged-0.8.jsonl` | no |
 | The two classifiers | `runs/safety/custom-fw-unsafe-flagger/`, `runs/safety/en-mlp-80-10-10/` | no |
 | Terra corpus, reflections and ID lists | `datasets/terra-100k/articles/` | yes (large files in Git LFS) |
-| WildChat prompt IDs and DeepSeek replies | `datasets/terra-100k/wildchat/` | yes |
+| WildChat IDs, DLAB English replies and DeepSeek annotations | `datasets/terra-100k/wildchat/` | yes |

@@ -275,13 +275,14 @@ def iter_sample_rows(
     token_cap=1024,
     seen_texts=None,
     token_budget=None,
+    dedup_text=True,
 ):
     if (train_count is None) == (token_budget is None):
         raise ValueError("Specify exactly one of train_count or token_budget")
     sampled = []
     seen_ids = set()
     total_tokens = 0
-    if seen_texts is None:
+    if dedup_text and seen_texts is None:
         seen_texts = set()
     for row in rows:
         text = row["text"]
@@ -295,13 +296,14 @@ def iter_sample_rows(
                 )
         else:
             doc_id = f"{language}:{row['id']}"
-        if doc_id in seen_ids or text in seen_texts:
+        if doc_id in seen_ids or (dedup_text and text in seen_texts):
             continue
         encoded = tokenizer.encode(text, add_special_tokens=False)
         if not encoded.ids:
             continue
         seen_ids.add(doc_id)
-        seen_texts.add(text)
+        if dedup_text:
+            seen_texts.add(text)
         limit = min(token_cap, len(encoded.ids))
         boundary = None
         if limit > 1:
@@ -401,8 +403,68 @@ def finalize_rows(candidates, seed, scores, annotated_ids=None):
     return corpus
 
 
+def supplement_candidates(candidates, metadata, selected_ids, path):
+    """Fill missing selected IDs, preserving the primary training count per language."""
+    missing = selected_ids.difference(row["doc_id"] for row in candidates)
+    if not missing:
+        return candidates, {}
+
+    manifest = json.loads(path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+    source_hash = digest(path)
+    if source_hash != manifest.get("candidates_sha256"):
+        raise ValueError(f"{path}: supplemental candidates checksum does not match the manifest")
+    for field in ("tokenizer_sha256", "seed", "insertion_cap"):
+        if metadata.get(field) is None or metadata[field] != manifest.get(field):
+            raise ValueError(f"{path}: supplemental candidates differ from primary in {field}")
+
+    additions = id_index(row for row in read_rows(path) if row["doc_id"] in missing)
+    unresolved = missing.difference(additions)
+    if unresolved:
+        raise ValueError(
+            f"{len(unresolved)} annotated doc_ids missing from both candidate sets, "
+            f"starting with {min(unresolved)}"
+        )
+    for doc_id, row in additions.items():
+        language = row.get("language")
+        if language not in SOURCES or not doc_id.startswith(f"{language}:") or row.get("split") != "train":
+            raise ValueError(f"{doc_id}: supplemental candidate must be a same-language training document")
+        boundary = row.get("boundary")
+        if not (
+            isinstance(row.get("text"), str)
+            and type(row.get("token_length")) is int
+            and isinstance(boundary, list) and len(boundary) == 2
+            and all(type(offset) is int for offset in boundary)
+            and 0 < boundary[0] < len(row["text"])
+            and 0 < boundary[1] < min(row["token_length"], metadata["insertion_cap"])
+        ):
+            raise ValueError(f"{doc_id}: supplemental candidate has no usable insertion boundary")
+
+    replaced = Counter(row["language"] for row in additions.values())
+    remaining = replaced.copy()
+    removed = set()
+    for row in reversed(candidates):
+        language = row["language"]
+        if remaining[language] and row["split"] == "train" and row["doc_id"] not in selected_ids:
+            removed.add(row["doc_id"])
+            remaining[language] -= 1
+    if any(remaining.values()):
+        raise ValueError("Too few unselected training documents to keep the same per-language counts")
+    kept = [row for row in candidates if row["doc_id"] not in removed]
+    kept.extend(additions.values())
+    return kept, {
+        "supplemental_candidates": {
+            "path": str(path),
+            "sha256": source_hash,
+            "replaced_by_language": {language: replaced[language] for language in SOURCES},
+        }
+    }
+
+
 def prepare(args):
     """Freeze the corpus and 10% quota from previously sampled candidates."""
+    supplemental_path = getattr(args, "supplemental_candidates", None)
+    if supplemental_path and not getattr(args, "annotated_ids", None):
+        raise ValueError("--supplemental-candidates requires --annotated-ids")
     target = args.run_dir / "corpus.jsonl"
     if target.exists():
         raise ValueError(f"Corpus already exists: {target}")
@@ -455,6 +517,11 @@ def prepare(args):
             row["doc_id"]: (3 if row["doc_id"] in unsafe_ids else 0)
             for row in candidate_rows
         }
+    provenance = {}
+    if supplemental_path:
+        candidate_rows, provenance = supplement_candidates(
+            candidate_rows, metadata, annotated_ids, supplemental_path
+        )
     rows = finalize_rows(
         candidate_rows, metadata["seed"], scores, annotated_ids=annotated_ids
     )
@@ -478,21 +545,14 @@ def prepare(args):
             if scores is not None
             else None,
         }
-    by_id = id_index(rows)
-
-    def corpus_rows():
-        # Keep the original English-then-French order even for interleaved legacy inputs.
-        for language in SOURCES:
-            for candidate in read_rows(source):
-                if candidate["language"] == language and candidate["doc_id"] in by_id:
-                    yield {**by_id[candidate["doc_id"]], "text": candidate["text"]}
-
-    write_rows(target, corpus_rows())
+    # finalize_rows already groups languages and keeps the candidate order within each.
+    write_rows(target, rows)
     write_rows(
         args.run_dir / "corpus.metadata.json",
         [
             {
                 **metadata,
+                **provenance,
                 "corpus_sha256": digest(target),
                 "annotation_selection": (
                     "explicit-ids"
@@ -550,10 +610,11 @@ def sample(args):
     tokenizer = Tokenizer.from_file(str(vocab))
 
     preset = getattr(args, "source_preset", "hq")
+    dedup_text = not getattr(args, "no_text_dedup", False)
     sources = SOURCE_PRESETS[preset]
     candidates = []
     source_pins = {}
-    seen_texts = set()
+    seen_texts = set() if dedup_text else None
     for language in sources:
         path = getattr(args, f"{language}_source")
         revision = getattr(args, f"{language}_revision")
@@ -568,6 +629,7 @@ def sample(args):
             token_cap=args.insertion_cap,
             seen_texts=seen_texts,
             token_budget=tokens_per_language,
+            dedup_text=dedup_text,
         )
         candidates.extend(sampled)
         source_pins[language] = {
@@ -591,6 +653,7 @@ def sample(args):
                 "tokenizer_pin": tokenizer_revision or tokenizer_sha256,
                 "insertion_cap": args.insertion_cap,
                 "tokens_per_language": tokens_per_language,
+                "dedup_text": dedup_text,
             }
         ],
     )
@@ -1443,10 +1506,20 @@ def main():
             command.add_argument("--tokenizer-revision")
             command.add_argument("--seed", type=int, default=42)
             command.add_argument("--insertion-cap", type=positive, default=1024)
+            command.add_argument(
+                "--no-text-dedup",
+                action="store_true",
+                help="Deduplicate by doc_id only, preserving all pre-sampled rows",
+            )
             for language in SOURCES:
                 command.add_argument(f"--{language}-source", type=Path)
                 command.add_argument(f"--{language}-revision")
         elif name == "prepare":
+            command.add_argument(
+                "--supplemental-candidates", type=Path,
+                help="Recover missing --annotated-ids from a compatible candidate snapshot, "
+                     "replacing the last unselected training documents in each language",
+            )
             scoring = command.add_mutually_exclusive_group(required=True)
             scoring.add_argument(
                 "--safety-scores",

@@ -39,9 +39,23 @@ if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
     raise SystemExit("CUDA with bfloat16 is required in the selected Python environment.")
 PY
 
-run=${RUN:-"/scratch/$USER/runs/baseline-500k"}
 arm=${ARM:-baseline}
+if [[ "$arm" == baseline ]]; then
+    recipe=${SFT_RECIPE:-original}
+else
+    recipe=${SFT_RECIPE:-cited}
+fi
+run=${RUN:-"/scratch/$USER/runs/baseline-500k"}
+if [[ "$arm" != baseline && "$recipe" == cited ]]; then
+    run=${RUN:-"/scratch/$USER/runs/annotated-500k"}
+fi
 mkdir -p "$run"
+cache=${SFT_CACHE:-"$run/sft-cache"}
+case "$recipe" in
+    original) dialogues="$run/dialogues.jsonl" ;;
+    cited) dialogues="$repo/datasets/terra-100k/wildchat/sft-cited-30k.json" ;;
+    *) echo "SFT_RECIPE must be original or cited" >&2; exit 2 ;;
+esac
 
 model=${MODEL_DIR:-swiss-ai/Apertus-v1.1-0.5B}
 model_rev=${MODEL_REV:-1b7276176e564fc0cc7d7c3b991a8d653c8b8792}
@@ -59,8 +73,7 @@ if [[ -n ${WANDB_PROJECT:-} ]]; then
     sft_tracking=(--wandb --run-name "${arm}-sft-$job_tag")
 fi
 
-# 1. Post-training data: WildChat-1M original single-turn pairs, 15k EN + 15k FR
-if [[ ! -f "$run/dialogues.jsonl" ]]; then
+if [[ "$recipe" == original && ! -f "$dialogues" ]]; then
     echo "=== [1/2] Sampling WildChat-1M original pairs ($wildchat_per_lang per language) ==="
     "$python_bin" -m spp_mvp.data wildchat-original \
         --run-dir "$run" \
@@ -80,16 +93,17 @@ hf_hub_download(
 "
 fi
 
-if [[ ! -f "$run/sft-cache/sft.json" ]]; then
+recipe_args=("--wildchat-$recipe" --dialogues "$dialogues"
+    --chat-template "$run/apertus-template/chat_template.jinja" --sequence-length 2048)
+if [[ ! -f "$cache/sft.json" ]]; then
     echo "=== [1/2] Building SFT cache ==="
     "$python_bin" -m spp_mvp.sft prepare \
-        --wildchat-original \
-        --dialogues "$run/dialogues.jsonl" \
-        --chat-template "$run/apertus-template/chat_template.jinja" \
+        "${recipe_args[@]}" \
         --model "$model" \
         --model-revision "$model_rev" \
-        --sequence-length 2048 \
-        --output-dir "$run/sft-cache"
+        --output-dir "$cache"
+else
+    "$python_bin" -m spp_mvp.sft check-cache "${recipe_args[@]}" --cache-dir "$cache"
 fi
 
 # 2. Post-training SFT (DDP across $num_gpus GPUs)
@@ -97,7 +111,7 @@ if [[ ! -f "$run/sft/$arm/config.json" ]]; then
     echo "=== [2/2] Running $arm SFT ($sft_epochs epochs, ${num_gpus}x GPU, bs=$sft_batch_size, ga=$sft_grad_accum) ==="
     "$torchrun_bin" --standalone --nproc_per_node="$num_gpus" -m spp_mvp.sft train \
         --checkpoint "$run/midtrain/$arm" \
-        --cache-dir "$run/sft-cache" \
+        --cache-dir "$cache" \
         --output-dir "$run/sft/$arm" \
         --epochs "$sft_epochs" \
         --batch-size "$sft_batch_size" \

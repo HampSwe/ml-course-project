@@ -1,6 +1,7 @@
 """Run a matched next-token or Apertus SPP-MT training arm."""
 
 import argparse
+from array import array
 import hashlib
 import json
 import random
@@ -74,7 +75,7 @@ def verified_artifact(path, hash_field):
 
 @dataclass(frozen=True)
 class Sample:
-    tokens: list[int]
+    tokens: array | list[int]
     insertion: tuple[int, int] | None = None
 
 
@@ -116,27 +117,36 @@ def make_streams(
             "Corpus and checkpoint must use the same pinned Apertus tokenizer"
         )
 
-    corpus = list(read_jsonl(corpus_path))
-    doc_ids = {row["doc_id"] for row in corpus}
-    if len(doc_ids) != len(corpus):
-        raise ValueError("Corpus contains duplicate document IDs")
-    for row in corpus:
+    seen_ids = set()
+    train_counts = Counter()
+    annotated_counts = Counter()
+    expected_ids = set()
+    fr_annotated_ids = set()
+    for row in read_jsonl(corpus_path):
+        doc_id = row["doc_id"]
+        if doc_id in seen_ids:
+            raise ValueError("Corpus contains duplicate document IDs")
+        seen_ids.add(doc_id)
         if (
             row["language"] not in ("en", "fr")
             or row["split"] not in ("train", "validation")
             or type(row["annotated"]) is not bool
         ):
             raise ValueError(
-                f"{row['doc_id']}: invalid corpus language, split or annotation flag"
+                f"{doc_id}: invalid corpus language, split or annotation flag"
             )
         if row["split"] == "validation" and row["annotated"]:
             raise ValueError(
-                f"{row['doc_id']}: validation documents cannot be annotated"
+                f"{doc_id}: validation documents cannot be annotated"
             )
-    train = [row for row in corpus if row["split"] == "train"]
-    annotated = [row for row in train if row["annotated"]]
-    train_counts = Counter(row["language"] for row in train)
-    annotated_counts = Counter(row["language"] for row in annotated)
+        if row["split"] == "train":
+            train_counts[row["language"]] += 1
+            if row["annotated"]:
+                annotated_counts[row["language"]] += 1
+                expected_ids.add(doc_id)
+                if row["language"] == "fr":
+                    fr_annotated_ids.add(doc_id)
+    del seen_ids
     if set(train_counts) != {"en", "fr"} or any(
         not 0 < annotated_counts[language] <= total
         for language, total in train_counts.items()
@@ -148,7 +158,6 @@ def make_streams(
     input_hashes = {"corpus": corpus_metadata["corpus_sha256"]}
     reflections = {}
     if arm != "baseline":
-        expected_ids = {row["doc_id"] for row in annotated}
         if reflections_path is not None:
             reflections_path = Path(reflections_path)
             input_hashes["reflections"] = file_hash(reflections_path)
@@ -181,11 +190,7 @@ def make_streams(
                 input_hashes["variant_reflections"] = variant_metadata["output_sha256"]
                 variant = reflection_records(variant_path, expected_ids)
                 reflections.update(
-                    {
-                        row["doc_id"]: variant[row["doc_id"]]
-                        for row in annotated
-                        if row["language"] == "fr"
-                    }
+                    {doc_id: variant[doc_id] for doc_id in fr_annotated_ids}
                 )
 
     marked = []
@@ -193,7 +198,9 @@ def make_streams(
     packed = []
     content_limit = sequence_length - reflection_budget - 1
     reserved_ids = {*tokenizer.all_special_ids, ASSISTANT_START_ID, ASSISTANT_END_ID}
-    for row in train:
+    for row in read_jsonl(corpus_path):
+        if row["split"] != "train":
+            continue
         doc_id = row["doc_id"]
         document = tokenizer.encode(row["text"], add_special_tokens=False)
         if not document:
@@ -202,7 +209,7 @@ def make_streams(
             packed.extend(document)
             packed.append(tokenizer.eos_token_id)
             while len(packed) >= sequence_length + 1:
-                compact.append(Sample(packed[: sequence_length + 1]))
+                compact.append(Sample(array("I", packed[: sequence_length + 1])))
                 del packed[:sequence_length]
             continue
 
@@ -222,7 +229,7 @@ def make_streams(
             )
         document.append(tokenizer.eos_token_id)
         if arm == "baseline":
-            marked.append(Sample(document))
+            marked.append(Sample(array("I", document)))
             continue
         reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
         if not reflection or not reserved_ids.isdisjoint(reflection):
@@ -232,13 +239,13 @@ def make_streams(
         insertion = [ASSISTANT_START_ID, *reflection[: reflection_budget - 1]]
         marked.append(
             Sample(
-                document[:position] + insertion + document[position:],
+                array("I", document[:position] + insertion + document[position:]),
                 (position, position + len(insertion)),
             )
         )
 
     if len(packed) > 1:
-        compact.append(Sample(packed))
+        compact.append(Sample(array("I", packed)))
     if not compact:
         raise ValueError("The ordinary document stream has no next-token samples")
     return marked, compact, input_hashes
