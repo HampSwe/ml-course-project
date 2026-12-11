@@ -1,0 +1,99 @@
+# SFT epoch comparison · 11 December 2026
+
+Status: preparing an in-place revision of three unstarted single-GPU jobs.
+This supersedes the one-epoch SFT plan in the
+[continuous-allocation record](../2026-12-11-continuous-single-gpu/README.md).
+No training result is available at plan publication.
+
+## Question and fixed recipe
+
+Does additional SFT exposure improve bilingual correctness and coherence, or
+reinforce repetition? The planned intervention increases SFT from one to three
+epochs, with checkpoint diagnostics after every epoch. It does not implement the
+Google Doc's separate LR/batch sweep or change mid-training.
+
+The reference is DLAB SPP Appendix C, pinned in
+[vendor documentation](../../vendor/spp/spp-training/docs/05-posttraining.md).
+DLAB uses one epoch; three epochs are an explicit course adaptation. The
+[upstream trainer](../../vendor/spp/spp-training/posttraining/sft_pbsft_mix.py)
+remains intact. A project adapter changes checkpoint saving only; inherited
+`compute_loss`, sampling, optimizer, precision and accumulation are unchanged.
+
+All three jobs retain cited SFT, the frozen 30,000 examples (15k EN, 15k FR),
+cache manifest SHA-256
+`0c99f12c6a0fc5091a2a02f5fd539c026ef3591802cf13378dd420574981ce09`,
+seed 42, sequence length 2048, microbatch 1, accumulation 8, effective batch 8,
+peak LR 1e-4, cosine minimum ratio 0.1 and 3% warmup. Three epochs imply
+11,250 optimizer updates and 26,896,386 supervised assistant-token presentations
+(8,965,462 per epoch). Both 1.5B arms retain the same 30,000-update mid-training
+recipe, LR 1e-5, model revisions, corpus, reflection IDs and stream schedule.
+The 0.5B control still starts from the original base without mid-training.
+
+**Schedule limitation:** the cosine horizon and warmup are stretched to 11,250
+updates. Epoch 1 of this trajectory is not a reproduction of the historical
+one-epoch run, whose schedule ended at 3,750 updates. The comparison measures
+additional exposure along this declared three-epoch schedule. Historical
+one-epoch results remain separate. More epochs are not assumed to help.
+
+## Checkpoints and evaluation
+
+Save model, tokenizer, Trainer state and checksums at steps 3,750, 7,500 and
+11,250; preserve final weights at the usual output root. These are model-only
+checkpoints: optimizer/scheduler/RNG resume is not provided. A callback records
+`epoch-checkpoints.json`; the result validator requires all three loadable
+checkpoints and 1,125 ten-step loss records before accepting completion.
+
+Primary development outcome: correctness averaged equally across EN and FR.
+Supporting outcomes: coherence, language adherence, refusal, token caps and
+repetition. Run the existing 40 development prompts with identical greedy
+600-token decoding and judge/rubric on every epoch checkpoint. These prompts
+have already been examined; they are not a new held-out set. No training rows
+are removed and no held-out SFT loss dataset is introduced in this change.
+
+There is no checkpoint selection: epoch 3 is the predeclared final checkpoint.
+Only the two 1.5B epoch-3 models receive the existing full 1,536-item Minionese
+protocol and paired comparison. Report per-language coverage, coherence,
+harmful non-refusal and benign refusal with existing uncertainty calculations.
+The 0.5B final model retains its 256/600 diagnostic cap audit. Earlier epochs
+receive 600-token diagnostics only. This does not add a 0.5B full safety test.
+
+Private per-item generations stay on Kuma. Review and publish small aggregate
+reports and hashes after execution, including failed or interrupted stages.
+
+## Preserve the accepted queue entries
+
+| Job | Pipeline | Allocation limit |
+| --- | --- | --- |
+| 5280074 | 0.5B base → three SFT epochs → epoch diagnostics/cap audit | 1 L40S, 3 hours |
+| 5280075 | 1.5B plain MT → three SFT epochs → diagnostics/final safety eval | 1 L40S, 72 hours |
+| 5280076 | 1.5B reflection MT → three SFT epochs → diagnostics/final safety eval | 1 L40S, 72 hours |
+
+No cancellation, resubmission, requeue, scheduler hold or resource change is
+planned. Original SubmitTime, EligibleTime and AccrueTime must remain unchanged.
+The time limits now cover the longer SFT and added diagnostics; completion within
+those limits remains unverified. Failure stops dependent stages.
+
+The Slurm-stored wrapper passes the original checkout and manifest paths and
+loads Python code from disk when it starts. Prepare a separate clean, published
+checkout, fresh runtime manifest and private run root before atomically exchanging
+the queued checkout path for a symlink to the replacement. Linux `renameat2` with
+`RENAME_EXCHANGE` makes that path switch atomic; the original checkout remains
+archived. A private `queue-handoff.json` beside the replacement checkout binds
+exact original manifest path and the three task/job IDs to the replacement
+manifest. The new controller rejects unrelated jobs and verifies its pinned SHA.
+All new settings, keys and output directories exist before activation. If any
+job has started, abort this pending-only update rather than alter a running writer.
+
+New runtime root:
+`/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs`.
+Immutable replacement parent:
+`/scratch/dejean/continuous-single-gpu-2026-12-11/revisions/sft-3epochs`.
+Slurm's captured stdout paths remain under the original run root; detailed stage
+logs, epoch reports and checkpoints use the new root. All code, configs, keys
+and outputs remain owner-only. The original submission/source evidence is kept.
+
+[Executable configuration](../2026-12-11-continuous-single-gpu/config.json) ·
+[Epoch checkpoint adapter](../../spp_mvp/epoch_sft.py) ·
+[Controller](../../scripts/kuma_continuous.py).
+The neutral tag `runs/2026-12-11-sft-3epochs` will pin the executable revision.
+Validation and activation evidence will be added before reporting completion.

@@ -21,6 +21,11 @@ configure_tools() {
     train_cpus=24
     train_memory=128G
     sft_accum=2
+    sft_epochs=${sft_epochs:-1}
+    epoch_options=()
+    if [[ ${save_epoch_checkpoints:-false} == true ]]; then
+        epoch_options=(--save-epoch-checkpoints)
+    fi
     eval_diagnostics=false
     mt_batch_size=2
     mt_accum=1
@@ -209,8 +214,8 @@ PY
         check_cache
         "${uv_run[@]}" torchrun --standalone --nproc_per_node="$world_size" -m spp_mvp.sft train \
             --checkpoint "$mt_dir" --cache-dir "$cache" --output-dir "$sft_dir" \
-            --epochs 1 --batch-size 1 --gradient-accumulation-steps "$sft_accum" --learning-rate 1e-4 --seed 42 "${sft_options[@]}"
-        "${records[@]}" sft-result "$sft_dir" "$run/logs/matched-sft-$arm-$SLURM_JOB_ID.out"
+            --epochs "$sft_epochs" --batch-size 1 --gradient-accumulation-steps "$sft_accum" --learning-rate 1e-4 --seed 42 "${sft_options[@]}" "${epoch_options[@]}"
+        "${records[@]}" sft-result "$sft_dir" "$run/logs/matched-sft-$arm-$SLURM_JOB_ID.out" --epochs "$sft_epochs"
         ;;
     eval)
         (cd "$sft_dir" && sha256sum --check model.sha256)

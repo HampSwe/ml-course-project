@@ -1,0 +1,37 @@
+{
+  "status": "passed",
+  "command": "PYTHONPATH=/home/wli/coding/epfl/ml/ml-course-project uv run --no-sync python /tmp/sft-epochs-validation.py",
+  "temporary_check_source_published": false,
+  "checks": [
+    "Real intact upstream SFT main trained a tiny Apertus on CPU for three epochs",
+    "All three saved model/tokenizer checkpoints loaded successfully",
+    "Model-only checkpoints contain no optimizer/scheduler state",
+    "Final and epoch-3 weight files match",
+    "Final CPU tensors with versus without epoch saving match bit for bit",
+    "Both inherited compute_loss methods unchanged",
+    "Result validator accepts 11250 updates / 1125 log points / 26896386 supervised tokens and rejects wrong epoch budget",
+    "Controller writes 3-epoch settings and configures epoch-1/2 diagnostics on correct checkpoint paths",
+    "Epoch summary verifies shared diagnostic protocol and all 40 labels",
+    "Queued handoff accepts exact submitted manifest/task/job and rejects unrelated task"
+  ],
+  "other_checks": [
+    "uv run --no-sync python -m compileall -q spp_mvp/epoch_sft.py spp_mvp/sft.py scripts/kuma_continuous.py scripts/kuma_matched_records.py experiments/2026-12-11-sft-epoch-comparison/activate.py",
+    "uv tool run ruff check spp_mvp/epoch_sft.py scripts/kuma_continuous.py scripts/kuma_matched_records.py experiments/2026-12-11-sft-epoch-comparison/activate.py",
+    "bash -n scripts/kuma-matched.sh",
+    "bash -n scripts/kuma-continuous.sbatch",
+    "git diff --check"
+  ],
+  "unchanged_files_sha256": {
+    "spp_mvp/training.py": "272ca5a24e6251dc29bc06cef39bd40e0f96245b4b254eb1911948cad651dea5",
+    "vendor/spp/spp-training/posttraining/sft_pbsft_mix.py": "96eb15f2d9f5709786412f3ae7783832b96b83b864eeb1b245a248a9c4b566e5",
+    "vendor/spp/spp-training/posttraining/sft_common.py": "0a2f18c9dd5417d2b9ca5cc87e797e2ba896303e9df502e5a94df308c9716077",
+    "experiments/2026-12-11-single-gpu-alternatives/1p5b-profile.json": "1ed7c1a384bb4f0c93192007f381cc059bfb02c43e3102009eeaaf2ce0b910e7",
+    "datasets/terra-100k/wildchat/sft-cited-30k.json": "c8b2a18f6c6c118ac03368668e0fbaa6a75a99a126a2f6970d511c3cf8e79daf"
+  },
+  "limitations": [
+    "CPU smoke uses a tiny fixture and CPU precision overrides; it does not establish real GPU memory fit or runtime",
+    "No real judge calls or Minionese runs in pre-dispatch validation",
+    "Three-epoch schedule differs from historical one-epoch schedule",
+    "Checkpoint model weights only; no optimizer-state resume"
+  ]
+}

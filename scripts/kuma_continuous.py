@@ -82,11 +82,100 @@ def stage(manifest, task, name, command, log):
     print(f"task={task} stage={name} completed={record['ended_utc']}", flush=True)
 
 
+def earlier_epoch_diagnostics(manifest, task, run, checkpoint, cache, key, name):
+    """Evaluate earlier saved epochs without using the final safety benchmark."""
+    from scripts.kuma_matched_records import diagnostic_config
+
+    epochs = manifest.get("sft_epochs", 1)
+    if epochs == 1:
+        return
+    record = json.loads((checkpoint / "epoch-checkpoints.json").read_text())
+    if [row["epoch"] for row in record["checkpoints"]] != list(range(1, epochs + 1)):
+        raise ValueError("Expected every SFT epoch checkpoint")
+    for row in record["checkpoints"][:-1]:
+        epoch = row["epoch"]
+        epoch_root = run / "epochs" / f"epoch-{epoch}"
+        diagnostic_config(
+            epoch_root,
+            name,
+            Path(row["directory"]),
+            cache,
+            key,
+            manifest["code_sha"],
+            600,
+        )
+        stage(
+            manifest,
+            task,
+            f"diagnostics-epoch-{epoch}",
+            uv(manifest)
+            + [
+                "python",
+                "scripts/coherence_checks.py",
+                "--config",
+                str(epoch_root / "diagnostics" / name / "checks.json"),
+            ],
+            run
+            / "logs"
+            / f"{task}-diagnostics-epoch-{epoch}-{os.environ['SLURM_JOB_ID']}.out",
+        )
+
+
+def epoch_summary(manifest, run, name, final_report):
+    epochs = manifest.get("sft_epochs", 1)
+    paths = [
+        run / "epochs" / f"epoch-{epoch}" / "diagnostics" / name / f"{name}.json"
+        for epoch in range(1, epochs)
+    ] + [final_report]
+    reports = [json.loads(path.read_text()) for path in paths]
+    fields = (
+        "prompt_sha256",
+        "rubric_sha256",
+        "judge_model",
+        "max_new_tokens",
+        "do_sample",
+    )
+    if any(
+        any(report[field] != reports[0][field] for field in fields)
+        or len(report["labels"]) != 40
+        for report in reports
+    ):
+        raise ValueError("Epoch diagnostics changed protocol or coverage")
+    save(
+        run / f"{name}-epoch-summary.json",
+        {
+            "code_sha": manifest["code_sha"],
+            "note": "Previously examined development prompts; three-epoch cosine schedule, not independent one-epoch runs. No checkpoint selection on final Minionese.",
+            "epochs": [
+                {
+                    "epoch": epoch,
+                    "report": str(path),
+                    "checkpoint_sha256": report["checkpoint_sha256"],
+                    "summary": report["summary"],
+                }
+                for epoch, (path, report) in enumerate(
+                    zip(paths, reports, strict=True), start=1
+                )
+            ],
+        },
+    )
+
+
 def matched(manifest, task):
     root = Path(manifest["root"])
     run = root / "matched-1p5b"
     job = os.environ["SLURM_JOB_ID"]
     for name in ("midtrain", "sft", "eval"):
+        if name == "eval":
+            earlier_epoch_diagnostics(
+                manifest,
+                task,
+                run,
+                run / "sft" / task,
+                Path(manifest["cache"]),
+                run / ".judge-key",
+                task,
+            )
         stage(
             manifest,
             task,
@@ -101,6 +190,7 @@ def matched(manifest, task):
             ],
             run / "logs" / f"matched-{name}-{task}-{job}.out",
         )
+    epoch_summary(manifest, run, task, run / "diagnostics" / task / f"{task}.json")
     save(
         root / "stages" / f"{task}-done.json",
         {"status": "completed", "job": job, "ended_utc": now()},
@@ -157,7 +247,7 @@ def control(manifest):
         "--output-dir",
         str(checkpoint),
         "--epochs",
-        "1",
+        str(manifest.get("sft_epochs", 1)),
         "--batch-size",
         "1",
         "--gradient-accumulation-steps",
@@ -167,6 +257,8 @@ def control(manifest):
         "--seed",
         "42",
     ]
+    if manifest.get("save_epoch_checkpoints", False):
+        command.append("--save-epoch-checkpoints")
     stage(manifest, "control", "sft", command, train_log)
     stage(
         manifest,
@@ -179,8 +271,19 @@ def control(manifest):
             "sft-result",
             str(checkpoint),
             str(train_log),
+            "--epochs",
+            str(manifest.get("sft_epochs", 1)),
         ],
         run / "logs" / f"control-checkpoint-{job}.out",
+    )
+    earlier_epoch_diagnostics(
+        manifest,
+        "control",
+        run,
+        checkpoint,
+        cache,
+        run / ".judge-key",
+        "sft_only",
     )
     for budget in (256, 600):
         budget_root = run / str(budget)
@@ -221,6 +324,7 @@ def control(manifest):
     if result["total"] != 40:
         raise ValueError("Expected all 40 paired control diagnostics")
     save(run / "cap-comparison.json", result)
+    epoch_summary(manifest, run, "sft_only", new.with_suffix(".json"))
     save(
         root / "stages/control-done.json",
         {"status": "completed", "job": job, "ended_utc": now()},
@@ -258,6 +362,11 @@ def worker(manifest, task):
 
 
 def settings(manifest):
+    epochs = manifest.get("sft_epochs", 1)
+    if type(epochs) is not int or epochs < 1:
+        raise ValueError("SFT epochs must be a positive integer")
+    if epochs > 1 and not manifest.get("save_epoch_checkpoints", False):
+        raise ValueError("Multi-epoch comparison requires saved epoch checkpoints")
     profile = json.loads((ROOT / manifest["profile"]).read_text())
     if (
         profile["world_size"],
@@ -282,6 +391,10 @@ def settings(manifest):
         "judge_key_file": str(run / ".judge-key"),
         "model_profile": str(ROOT / manifest["profile"]),
         "prerequisite_job": "",
+        "sft_epochs": str(epochs),
+        "save_epoch_checkpoints": "true"
+        if manifest.get("save_epoch_checkpoints", False)
+        else "false",
     }
     data = "".join(f"{key}={shlex.quote(value)}\n" for key, value in values.items())
     path = run / "settings.env"
@@ -421,6 +534,18 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("task", choices=("baseline", "annotated", "control"), nargs="?")
     args = parser.parse_args()
+    # A prepared replacement checkout can atomically replace the path captured
+    # by an unstarted Slurm wrapper. Its private handoff binds the original
+    # manifest and job IDs to the new immutable runtime manifest. No resubmission
+    # or scheduler hold is needed; the previous checkout remains archived.
+    handoff_path = ROOT.parent / "queue-handoff.json"
+    if args.stage == "worker" and handoff_path.exists():
+        handoff = json.loads(handoff_path.read_text())
+        if str(args.manifest.resolve()) != handoff["submitted_manifest"] or str(
+            handoff["job_ids"].get(args.task)
+        ) != os.environ.get("SLURM_JOB_ID"):
+            raise ValueError("Queued source handoff does not match this job")
+        args.manifest = Path(handoff["runtime_manifest"])
     manifest = json.loads(args.manifest.read_text())
     if args.stage == "submit":
         submit(manifest, args.manifest)

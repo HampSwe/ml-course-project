@@ -1,5 +1,7 @@
 {
-  "root": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu",
+  "root": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs",
+  "sft_epochs": 3,
+  "save_epoch_checkpoints": true,
   "corpus": "/scratch/dejean/runs/annotated-500k",
   "cache": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache",
   "benchmark": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/eval-tools/dataset",

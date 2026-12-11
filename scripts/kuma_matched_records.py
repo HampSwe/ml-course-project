@@ -131,7 +131,10 @@ def midtrain_result(directory, arm):
     save_checkpoint_digest(directory)
 
 
-def sft_result(directory, log_path):
+def sft_result(directory, log_path, epochs=1):
+    if type(epochs) is not int or epochs < 1:
+        raise ValueError("Expected a positive integer epoch budget")
+    steps = 3750 * epochs
     log = log_path.read_text(errors="replace")
     # DLAB's Trainer prints Python dictionaries to stdout at ten-step intervals.
     points = [
@@ -141,15 +144,33 @@ def sft_result(directory, log_path):
         ast.literal_eval(row)
         for row in re.findall(r"\{'train_runtime':[^\r\n{}]*\}", log)
     ]
-    if len(points) != 375 or not summaries or summaries[-1]["epoch"] != 1.0:
+    if (
+        len(points) != steps // 10
+        or not summaries
+        or summaries[-1]["epoch"] != float(epochs)
+    ):
         raise ValueError(
-            "Expected 375 ten-step intervals and a complete epoch in the Slurm log"
+            f"Expected {steps // 10} ten-step intervals and {epochs} complete epochs"
         )
+    if epochs > 1:
+        checkpoints = read_json(directory / "epoch-checkpoints.json")
+        rows = checkpoints["checkpoints"]
+        if checkpoints["epochs_planned"] != epochs or [
+            (row["epoch"], row["global_step"]) for row in rows
+        ] != [(epoch, epoch * 3750) for epoch in range(1, epochs + 1)]:
+            raise ValueError("Missing or unexpected epoch checkpoints")
+        for row in rows:
+            checkpoint = directory / f"checkpoint-{row['global_step']}"
+            save_checkpoint_digest(checkpoint)
+            if (checkpoint / "model.sha256").read_text() != row["weights_sha256"]:
+                raise ValueError("Epoch checkpoint weights changed")
     save_checkpoint_digest(directory)
     metrics = {
         "slurm_job_id": os.environ["SLURM_JOB_ID"],
-        "supervised_assistant_tokens": 8965462,
-        "optimizer_steps": 3750,
+        "epochs": epochs,
+        "supervised_assistant_tokens_per_epoch": 8965462,
+        "supervised_assistant_tokens": 8965462 * epochs,
+        "optimizer_steps": steps,
         "log_interval_steps": 10,
         "summary": summaries[-1],
         "history": [dict(step=i * 10, **row) for i, row in enumerate(points, start=1)],
@@ -206,6 +227,8 @@ if __name__ == "__main__":
     ):
         command = commands.add_parser(name)
         command.set_defaults(function=function)
+        if name == "sft-result":
+            command.add_argument("--epochs", type=int, default=1)
         for parameter in parameters:
             command.add_argument(
                 parameter,

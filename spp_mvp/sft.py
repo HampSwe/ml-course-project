@@ -339,7 +339,11 @@ def train(args):
         "--attn-implementation",
         "sdpa",
     ]
-    if getattr(args, "fsdp", False):
+    if getattr(args, "save_epoch_checkpoints", False):
+        if getattr(args, "fsdp", False):
+            raise ValueError("Epoch checkpoint adapter currently requires single-GPU SFT")
+        command[1:1] = ["-m", "spp_mvp.epoch_sft"]
+    elif getattr(args, "fsdp", False):
         command[1:1] = ["-m", "spp_mvp.fsdp_sft"]
     if args.wandb:
         run_name = args.run_name or args.output_dir.name
@@ -409,6 +413,7 @@ def main():
     train_parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     train_parser.add_argument("--seed", default=42, type=int)
     train_parser.add_argument("--fsdp", action="store_true")
+    train_parser.add_argument("--save-epoch-checkpoints", action="store_true")
     train_parser.add_argument(
         "--wandb", action="store_true", help="Log to WANDB_PROJECT"
     )

@@ -137,3 +137,15 @@ retires all 25 old jobs. Only the three continuous single-GPU jobs remain queued
 The source checkout and run root remain owner-only (`2700`); the runtime manifest
 and separate judge-key files are mode `600`. Tests: **22 focused CPU checks passed**;
 Ruff and shell syntax passed. [Validation and unchanged numerical-code hashes](validation.json)
+
+## Pending-job SFT length revision
+
+The user subsequently requested an epoch comparison. The
+[three-epoch amendment](../2026-12-11-sft-epoch-comparison/README.md) increases
+SFT to three epochs for these same three job IDs, saves each epoch and adds
+matched 600-token development diagnostics. Mid-training, frozen data, effective
+batch, peak LR and scheduler resources are unchanged. Earlier one-epoch commands
+and publication evidence above describe the original submission. The linked
+configuration now represents the amended plan; see its record for activation,
+source SHA and scheduler-age verification. Historical executable `f7d79e0` remains
+archived and must not be described as the amended source.
