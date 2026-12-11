@@ -5,8 +5,8 @@
 #SBATCH --qos=academic
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=18
-#SBATCH --mem=96G
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=90G
 #SBATCH --gres=gpu:2
 #SBATCH --time=20:00:00
 #SBATCH --output=runs/slurm/%x-%j.out
