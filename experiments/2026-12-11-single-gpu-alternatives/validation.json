@@ -1,0 +1,56 @@
+{
+  "verified_at_utc": "2026-12-11T14:32:20.973479+00:00",
+  "reference_execution_sha": "8fc1c267e82548e7fd556af80332f6fbdf2ee97b",
+  "byte_identical_executable_files_sha256": {
+    "spp_mvp/training.py": "272ca5a24e6251dc29bc06cef39bd40e0f96245b4b254eb1911948cad651dea5",
+    "spp_mvp/sft.py": "0861cffa2285753a66b51cff4c4a17071d9d99fcfb3df2bea28d5235260ce48b",
+    "spp_mvp/fsdp.py": "7a8fdca186e6eb612df54143dd7169d0e537dbd5e487cf5fce14d42f81ee5049",
+    "spp_mvp/fsdp_sft.py": "8cf3003bd53b7ffff3159b5aa38c0310b092dc803db084d19a9d3b780136d0fd",
+    "scripts/kuma-matched.sh": "eb7362fc2a9b9580198f88da9a70af1f4929413847923c01dd347099196169dd"
+  },
+  "profile_changes": {
+    "sft_cpus": {
+      "previous": 12,
+      "new": 6
+    },
+    "world_size": {
+      "previous": 2,
+      "new": 1
+    },
+    "sft_gradient_accumulation_steps": {
+      "previous": 4,
+      "new": 8
+    },
+    "sft_memory": {
+      "previous": "64G",
+      "new": "32G"
+    },
+    "train_cpus": {
+      "previous": 12,
+      "new": 6
+    },
+    "midtrain_gradient_accumulation_steps": {
+      "previous": 4,
+      "new": 8
+    },
+    "train_memory": {
+      "previous": "64G",
+      "new": "32G"
+    }
+  },
+  "profile_sha256": "1ed7c1a384bb4f0c93192007f381cc059bfb02c43e3102009eeaaf2ce0b910e7",
+  "uv_lock_sha256": "91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058",
+  "effective_batch": {
+    "midtrain": 8,
+    "sft": 8
+  },
+  "focused_tests": {
+    "command": "uv run --no-sync --with pytest python -m pytest -q tests/test_direct_profiles.py tests/test_training.py tests/test_fsdp_artifacts.py",
+    "result": "13 passed"
+  },
+  "other_checks": [
+    "bash -n scripts/kuma-matched.sh passed",
+    "Ruff tests/test_direct_profiles.py passed"
+  ],
+  "cuda_fit_observed": false
+}
