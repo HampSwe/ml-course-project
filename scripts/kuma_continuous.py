@@ -534,10 +534,9 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("task", choices=("baseline", "annotated", "control"), nargs="?")
     args = parser.parse_args()
-    # A prepared replacement checkout can atomically replace the path captured
-    # by an unstarted Slurm wrapper. Its private handoff binds the original
-    # manifest and job IDs to the new immutable runtime manifest. No resubmission
-    # or scheduler hold is needed; the previous checkout remains archived.
+    # A published queue-entry dispatcher redirects an unstarted Slurm wrapper
+    # to this clean replacement checkout. The private handoff binds the original
+    # manifest and job IDs to the new runtime manifest, without resubmission.
     handoff_path = ROOT.parent / "queue-handoff.json"
     if args.stage == "worker" and handoff_path.exists():
         handoff = json.loads(handoff_path.read_text())

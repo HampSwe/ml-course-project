@@ -73,21 +73,29 @@ planned. Original SubmitTime, EligibleTime and AccrueTime must remain unchanged.
 The time limits now cover the longer SFT and added diagnostics; completion within
 those limits remains unverified. Failure stops dependent stages.
 
-The Slurm-stored wrapper passes the original checkout and manifest paths and
-loads Python code from disk when it starts. Prepare a separate clean, published
-checkout, fresh runtime manifest and private run root before atomically exchanging
-the queued checkout path for a symlink to the replacement. Linux `renameat2` with
-`RENAME_EXCHANGE` makes that path switch atomic; the original checkout remains
-archived. A private `queue-handoff.json` beside the replacement checkout binds
-exact original manifest path and the three task/job IDs to the replacement
-manifest. The new controller rejects unrelated jobs and verifies its pinned SHA.
-All new settings, keys and output directories exist before activation. If any
-job has started, abort this pending-only update rather than alter a running writer.
+The Slurm-stored wrapper loads its Python queue entry from disk when it starts.
+Prepare a separate clean, published checkout, fresh runtime manifest and private
+run root, and archive the complete original checkout. Atomically replace only
+`scripts/kuma_continuous.py` in the original submission checkout with the
+[published dispatcher](queued_dispatch.py), using ordinary `os.replace`.
+That checkout intentionally records this one dispatcher modification; it is not
+used for training. The dispatcher binds the original manifest and exact task/job
+IDs to the replacement source, resets working directory and `PYTHONPATH`, and
+executes uv. The replacement controller validates a second private handoff and
+its clean pinned SHA before starting a stage. All training uses the clean
+replacement checkout. No scheduler hold, cancellation or resubmission is used.
+If a job has started, abort this pending-only update.
+
+The first activation preparation used source `334aa0d169fcbd086caf5b5faa4a6e16c4f6f76f`
+and attempted a filesystem probe for atomic directory exchange. Kuma returned
+`EINVAL` for `renameat2(RENAME_EXCHANGE)` before any queued path or job changed.
+That prepared source/config/run root is retained as an unactivated attempt. The
+second attempt uses the portable atomic file replacement above and a fresh root.
 
 New runtime root:
-`/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs`.
+`/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch`.
 Immutable replacement parent:
-`/scratch/dejean/continuous-single-gpu-2026-12-11/revisions/sft-3epochs`.
+`/scratch/dejean/continuous-single-gpu-2026-12-11/revisions/sft-3epochs-dispatch`.
 Slurm's captured stdout paths remain under the original run root; detailed stage
 logs, epoch reports and checkpoints use the new root. All code, configs, keys
 and outputs remain owner-only. The original submission/source evidence is kept.
@@ -95,5 +103,5 @@ and outputs remain owner-only. The original submission/source evidence is kept.
 [Executable configuration](../2026-12-11-continuous-single-gpu/config.json) ·
 [Epoch checkpoint adapter](../../spp_mvp/epoch_sft.py) ·
 [Controller](../../scripts/kuma_continuous.py).
-The neutral tag `runs/2026-12-11-sft-3epochs` will pin the executable revision.
+The neutral tag `runs/2026-12-11-sft-3epochs-dispatch` will pin the executable revision.
 Validation and activation evidence will be added before reporting completion.

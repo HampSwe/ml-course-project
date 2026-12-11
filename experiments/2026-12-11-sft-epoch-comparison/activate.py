@@ -1,16 +1,14 @@
 """Activate the published epoch revision for the three still-pending Kuma jobs.
 
 Run only from the prepared immutable replacement checkout on Kuma. No scheduler
-mutation is issued. All runtime files are prepared before one atomic path swap.
+mutation is issued. All runtime files are prepared before one atomic dispatcher-file replacement.
 """
 
-import ctypes
 import json
 import os
 import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from scripts import kuma_continuous as controller
@@ -58,21 +56,6 @@ def snapshot():
             )
         result[task] = fields
     return result
-
-
-def exchange(first, second):
-    libc = ctypes.CDLL(None, use_errno=True)
-    rename = libc.renameat2
-    rename.argtypes = [
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_uint,
-    ]
-    rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(first), -100, os.fsencode(second), 2):
-        raise OSError(ctypes.get_errno(), "Atomic RENAME_EXCHANGE failed")
 
 
 def main():
@@ -187,16 +170,43 @@ def main():
         Path(directory).chmod(0o2700)
         for name in files:
             (Path(directory) / name).chmod(0o600)
-    # Verify atomic exchange on the same filesystem before touching queued paths.
-    with tempfile.TemporaryDirectory(
-        prefix=".exchange-probe-", dir=SUBMITTED.parent
-    ) as temporary:
-        a, b = Path(temporary) / "a", Path(temporary) / "b"
-        a.mkdir()
-        b.symlink_to(ROOT, target_is_directory=True)
-        exchange(a, b)
-        if not a.is_symlink() or not b.is_dir() or b.is_symlink():
-            raise ValueError("Atomic path exchange probe failed")
+    # Preserve the complete original source before changing its queue entry.
+    subprocess.run(
+        [
+            "git",
+            "clone",
+            "--no-hardlinks",
+            "--no-checkout",
+            str(SUBMITTED),
+            str(ARCHIVE),
+        ],
+        env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"),
+        check=True,
+    )
+    subprocess.run(
+        ["git", "checkout", "--detach", OLD_SHA],
+        cwd=ARCHIVE,
+        env=dict(os.environ, GIT_LFS_SKIP_SMUDGE="1"),
+        check=True,
+    )
+    for directory, _, files in os.walk(ARCHIVE):
+        Path(directory).chmod(0o2700)
+        for name in files:
+            path = Path(directory) / name
+            if not path.is_symlink():
+                path.chmod(0o700 if path.stat().st_mode & 0o111 else 0o600)
+    controller.save(
+        SUBMITTED.parent / "queued-sft-epochs.json",
+        {
+            "submitted_manifest": str(ORIGINAL_MANIFEST),
+            "checkout": str(ROOT),
+            "job_ids": JOBS,
+            "code_sha": source,
+            "uv_bin": manifest["uv_bin"],
+            "venv": manifest["venv"],
+        },
+    )
+    dispatcher = ROOT / "experiments/2026-12-11-sft-epoch-comparison/queued_dispatch.py"
     if snapshot() != before:
         raise ValueError("Scheduler state/age/resources changed during preparation")
     evidence = {
@@ -209,23 +219,25 @@ def main():
         "runtime_manifest_sha256": records.digest(runtime),
         "before": before,
         "activated_utc": controller.now(),
-        "method": "renameat2 RENAME_EXCHANGE; no Slurm mutations",
+        "method": "os.replace of published queue dispatcher; no Slurm mutations",
+        "dispatcher_sha256": records.digest(dispatcher),
+        "queued_dispatch_config_sha256": records.digest(
+            SUBMITTED.parent / "queued-sft-epochs.json"
+        ),
     }
     controller.save(new_root / "activation-prepared.json", evidence)
-    ARCHIVE.symlink_to(ROOT, target_is_directory=True)
-    try:
-        exchange(SUBMITTED, ARCHIVE)
-    except BaseException:
-        ARCHIVE.unlink()
-        raise
+    target = SUBMITTED / "scripts/kuma_continuous.py"
+    temporary = target.with_suffix(".pending")
+    shutil.copyfile(dispatcher, temporary)
+    temporary.chmod(0o600)
+    os.replace(temporary, target)
     if (
-        SUBMITTED.resolve() != ROOT
+        records.digest(target) != records.digest(dispatcher)
         or subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ARCHIVE, text=True
+            ["git", "status", "--porcelain"], cwd=ARCHIVE, text=True
         ).strip()
-        != OLD_SHA
     ):
-        raise ValueError("Unexpected activated or archived checkout")
+        raise ValueError("Unexpected queue dispatcher or archived source")
     after = snapshot()
     if before != after:
         raise ValueError(

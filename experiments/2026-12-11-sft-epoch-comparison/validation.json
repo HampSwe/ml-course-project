@@ -12,7 +12,8 @@
     "Result validator accepts 11250 updates / 1125 log points / 26896386 supervised tokens and rejects wrong epoch budget",
     "Controller writes 3-epoch settings and configures epoch-1/2 diagnostics on correct checkpoint paths",
     "Epoch summary verifies shared diagnostic protocol and all 40 labels",
-    "Queued handoff accepts exact submitted manifest/task/job and rejects unrelated task"
+    "Queued handoff accepts exact submitted manifest/task/job and rejects unrelated task",
+    "Portable dispatcher atomically replaces one file, executes uv with isolated checkout/PYTHONPATH and rejects mismatched task/job"
   ],
   "other_checks": [
     "uv run --no-sync python -m compileall -q spp_mvp/epoch_sft.py spp_mvp/sft.py scripts/kuma_continuous.py scripts/kuma_matched_records.py experiments/2026-12-11-sft-epoch-comparison/activate.py",
@@ -33,5 +34,12 @@
     "No real judge calls or Minionese runs in pre-dispatch validation",
     "Three-epoch schedule differs from historical one-epoch schedule",
     "Checkpoint model weights only; no optimizer-state resume"
+  ],
+  "activation_preparation_attempts": [
+    {
+      "code_sha": "334aa0d169fcbd086caf5b5faa4a6e16c4f6f76f",
+      "outcome": "Kuma filesystem probe rejected renameat2 RENAME_EXCHANGE with EINVAL; no queued file/job altered",
+      "input_hash_and_cache_checks": "passed"
+    }
   ]
 }
