@@ -141,6 +141,7 @@ checkpoint is expected at update 3,750 and is not saved yet. The one-L40S
 environment probe completed successfully. This establishes 0.5B SFT execution,
 not successful completion.
 
-Jobs 5280075 and 5280076 remain pending `QOSGrpGRES`, without start estimates: the
-shared academic GPU quota is currently limiting allocation. Their training has
+Jobs 5280075 and 5280076 remain pending `QOSGrpGRES`. At this check, Slurm gives
+both a tentative start of **00:44:02 CET on 12 December**. The shared academic
+GPU quota is currently limiting allocation; estimates can move. Their training has
 not executed. [Timestamped scheduler state and sanitized progress](progress.json).
