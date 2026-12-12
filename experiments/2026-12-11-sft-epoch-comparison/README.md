@@ -611,3 +611,10 @@ passed overlap hash checks and added 32 new responses. The snapshot judge exited
 safety rates have been inspected. The snapshot was retained in the owner-only
 local recovery directory; the restricted merged responses, labels and audit
 remain at `/scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch3-safety-batch4`.
+
+Snapshot 4 (private SHA-256
+`66851d0cba2c250b1b64162768437c47e0a3fa89a72a83b854cbc9b1df9653a5`)
+verified the 100 overlapping response hashes, added 52 and completed judging
+with 152/152 valid labels; the judge process exited 0. No interim safety rates
+were inspected. The same published merge-and-judge invocation was used with
+`safety-snapshot-0004` substituted for `safety-snapshot-0002`.
