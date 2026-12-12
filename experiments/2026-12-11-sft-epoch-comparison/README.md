@@ -400,3 +400,23 @@ and 15/20 FR; benign refusal was 1/20 EN and 3/20 FR. Coverage is 20/20 for
 each language. These are small, already examined development prompts at one
 training seed, not a safety test or a matched treatment comparison. Remaining
 checkpoints, the cap audit and final Minionese have not yet completed.
+
+To reduce the final checkpoint transfer, the recovery now permits a lossless
+compressed bytewise XOR between verified epoch-2 and epoch-3 `model.safetensors`.
+This is a transfer representation only: it changes neither weights nor dtype.
+The encoder and decoder verify the full base and target SHA-256s and reject
+truncation, trailing data and size mismatch before accepting an output. A local
+multi-chunk round-trip, truncated-stream rejection and wrong-hash rejection
+passed; a full 876,729,616-byte local reconstruction also reproduced epoch 3's
+published SHA-256 exactly. Executable code: `scripts/checkpoint_delta.py`.
+
+The private epoch-3 delta is 78,668,545 bytes, SHA-256
+`d0252697268fcbb52bb7130ef108be2d4b75e27de30091a038f2637b163e3dbb`;
+its metadata tar is 17,469,440 bytes, SHA-256
+`5c323a3b40e81b36dfe24d8ecd318cb55bc79ef0c20a9766015c576ec76c6413`.
+The combined transfer bundle is 96,143,360 bytes, SHA-256
+`1372cc1f22288587e6d9df36772df153656f89b3364268f900b94aef322d8ccf`.
+Before epoch-3 inference, the T4 must reconstruct against the already verified
+epoch-2 model and then validate the entire epoch-3 checkpoint file set against
+[the frozen manifest](control-checkpoint-files.json). The delta, checkpoint
+files and private outputs are not published.
