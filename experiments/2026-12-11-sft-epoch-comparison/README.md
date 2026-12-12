@@ -688,3 +688,9 @@ An intentional live-writer guard check on the running T4 exited 1 with
 worker and changed no outputs. A real resume would also require independently
 confirming the previous runtime/writer stopped, backing up its latest snapshot,
 and checking growth and duplicates after restart.
+
+Snapshot 13 (private SHA-256
+`4607818cef79a7588ea2fb1101ef94c9e41e8f364bb238e5db0a7d64db49698b`)
+verified 432 overlapping responses, added 52 and completed judging with 484/484
+valid labels; exit 0. The same merge-and-judge command used
+`safety-snapshot-0013`. No interim safety rates were inspected.
