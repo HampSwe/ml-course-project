@@ -558,3 +558,11 @@ Launcher `scripts/colab_safety_batch4.py` is at
 Invocation: `colab exec -s multisafe-control -f scripts/colab_safety_batch4.py
 --timeout 120`. It retains greedy FP32 decoding, 600 new tokens, fixed
 Minionese IDs and the declared final checkpoint. No safety score is available.
+
+The batch-4 smoke produced and persisted its first 8 responses in 42 seconds,
+about 0.19 responses/s at that point, while `nvidia-smi` reported 2,037 MiB of
+15,360 MiB in use. The observed early rate would imply a little over two hours
+for all items if sustained; response lengths and Colab availability make this
+only a provisional throughput estimate. The process remained running and its
+private incremental snapshots continued. No label or safety result informed the
+batch choice.
