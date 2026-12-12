@@ -1,6 +1,6 @@
 # Apertus 1.5B matched reflection experiment
 
-**Status: implemented locally, pending GPU preflight.** The reference is the 0.5B configuration on GitHub branch `baseline-midtrain-no-text-dedup`, pinned at `af3550bd7d5e2af5e9c0e35d86a3d27cc2ea673a`. Commit `d226444` introduced the sweep. The launcher defines the reference settings. No completed sweep ranking or 0.5B winner was verified for this revision. The older December 10 learning-rate-only experiment used a different protocol. [0.5B mid-training launcher][mt] · [SFT sweep launcher][sft] · [Validation evaluator][dev]
+**Status on 12 December.** Both Kuma jobs are queued. The reference is the 0.5B configuration on GitHub branch `baseline-midtrain-no-text-dedup`, pinned at `af3550bd7d5e2af5e9c0e35d86a3d27cc2ea673a`. Commit `d226444` introduced the sweep. The launcher defines the reference settings. No completed sweep ranking or 0.5B winner was verified for this revision. The older December 10 learning-rate-only experiment used a different protocol. [0.5B mid-training launcher][mt] · [SFT sweep launcher][sft] · [Validation evaluator][dev]
 
 ## Research question and arms
 
@@ -86,6 +86,25 @@ uv run --no-sync python -m scripts.kuma_matched_1p5b compare "$RUN/manifest.json
 MT checkpoints use native Hugging Face training state sealed with a hash receipt. The runner verifies the latest full state before resuming. A corrupt sealed save needs explicit recovery. An MT interruption before the first verified checkpoint requires a fresh attempt from the initial weights. For SFT, the existing `epoch-checkpoints.json` records the step and model digest for each saved epoch. An interrupted SFT directory is archived beside the next attempt. W&B writes private offline files under `$RUN/wandb/`. Sync them to the private project after checking each attempt.
 
 MT retains the pinned sweep's packed-window split and its source-document overlap caveat. For later SFT scoring, run `spp_mvp.sft_eval eval` from a checkout of the [pinned sweep evaluator][dev], using `$RUN/cache` and each arm's saved weights. Verify the checkpoint digest and record it with the report. The final Minionese stages retain private per-item generation and label progress across a retry. Publish the label-only reports and paired summary after coverage and checksum verification.
+
+## Kuma submission on 12 December 2026
+
+The execution checkout pins `8144ff3143d017d8ab1b17b30437a3c5c81125e8`. Both arms were submitted at 20:13 CET from the clean checkout `/scratch/dejean/ml-course-project-apertus-1p5b-8144ff3`, with private run root `/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match`.
+
+| Arm | Slurm job ID | State after submission |
+| --- | ---: | --- |
+| Plain mid-training → cited SFT | 5286856 | Pending |
+| Reflection mid-training → cited SFT | 5286857 | Pending |
+
+Both jobs chain mid-training, SFT and final Minionese in one allocation. Each requests one L40S, eight CPUs, 46 GiB of host RAM and a 72-hour wall limit under `cs-433` with `academic` QoS. Slurm rejected 64 GiB at eight CPUs on its memory-per-core limit and rejected 12 CPUs on its eight-cores-per-GPU limit. The accepted runtime manifest overrides only the planned host memory among the scientific profile's resource settings. `squeue --start` returned no estimate and the reason `QOSGrpGRES`.
+
+```bash
+export UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv
+RUN=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match
+/home/dejean/.local/bin/uv run --no-sync python -m scripts.kuma_matched_1p5b submit "$RUN/manifest.json"
+```
+
+Preparation verified the frozen corpus, base model, cited replies, Minionese inputs and built the shared SFT cache on Kuma. The finalized corpus SHA-256 is `fa6f58a8464f3f1a141ba4a76ca2048e936ed1defad182772ab708c491feb996`. The prepared SFT cache manifest SHA-256 is `a6a9d640326f2e91ccad3a9f41fad94fb94ed80c6a6bc6f0eaab9476fb15aeb5`, with the ordered ID checksum recorded below. W&B writes offline under the `safemulti` project label. GPU fit and checkpoint sizes will be measured once workers start.
 
 ## Local verification
 
