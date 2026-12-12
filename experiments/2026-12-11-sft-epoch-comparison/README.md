@@ -294,3 +294,18 @@ size 2,682,398,720 bytes, local mode 600 in a mode 700 directory. The verified
 archive is being copied to the replacement T4; remote verification and the
 first GPU smoke are pending. The prior sentence describing the smoke as in
 progress refers to preparation, not model execution.
+
+Colab transfer attempts: the first replacement-T4 stream of the combined
+archive was intentionally stopped (local exit 143) after testing showed that
+concurrent large uploads timed out. Its remote writer was confirmed stopped and
+its partial checkpoint directory removed. A fresh per-checkpoint transfer is
+under way, beginning with epoch 1; each transfer must exit successfully and
+its entire checkpoint file set and hashes must validate before inference. The
+published epoch-1 launcher is `scripts/colab_control_epoch1.py` at
+`cf8caf72fa302359735373e05f2ef24788cb146e`; its SHA-256 is
+`89af30ce17d350f3c5dec672d60ce276aad504347e7891b07021b95f2fdbf2ed`.
+The epoch-1 transfer archive SHA-256 is
+`3ce70cbe530eb0a77b2c0086872762c4b7fa1035cbc22f7d8f8713f5631f0a00`;
+the file-hash manifest SHA-256 is
+`ba103378514e5082558dbe33d3b5ef38c882b9f1e675957c93b2c32dc0f32969`.
+No evaluation was launched during these transfers.
