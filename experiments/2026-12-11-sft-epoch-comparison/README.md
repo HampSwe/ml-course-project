@@ -217,3 +217,44 @@ retraining; a matched 0.5B comparison would require the same SFT schedule in bot
 SFT-only and mid-trained arms.
 
 [Derived epoch summaries, checkpoint hashes, planned metrics and limitations](control-analysis.json).
+
+## 0.5B evaluation recovery · 12 December
+
+**Plan, not results.** Recover the failed diagnostic without training again. The
+historical failed stage remains unchanged. Generate the same 40 previously
+examined development prompts, greedy at 600 new tokens, for all three saved
+checkpoints; also generate epoch 3 at 256 for a paired cap audit. Add the omitted
+full Minionese standard-translation tier-1 evaluation (384 harmful and 384
+harmless items per language) for the **predeclared final epoch 3 only**. No epoch
+will be selected using final safety scores. Report coverage and per-language
+numerators, denominators and uncertainty, separately from development results.
+No results from this recovery are asserted yet.
+
+The recovered evaluation retains the existing rubrics, judge model, strict JSON
+boolean validation, 160/128 judge-token budgets, greedy decoding, saved chat
+format and stopping tokens. Generation now persists each batch before judging;
+valid labels are saved per ID, with malformed output and finish/usage metadata
+in an access-controlled audit. Resume requires matching checkpoint, item,
+template, executable revision, decoding and judge fingerprints; a writer lock
+prevents concurrent writes to the same attempt. Invalid labels remain missing,
+not coerced. Restricted generations and judge audit stay out of Git. T4 lacks
+native BF16, so the existing evaluator uses FP32: this differs from Kuma's BF16
+and can affect generated text and comparisons. Batch size is initially one;
+measured speed and memory will determine duration. Checkpoint SHA-256s are in
+[control analysis](control-analysis.json); benchmark hashes and revision are
+pinned in the evaluator. The free Colab standard T4 and Kuma CPU judging are
+planned; no paid GPU or new training is authorized. Log actual commands,
+environment, checksums, attempts and incomplete coverage as they occur.
+
+Focused local validation: `uv run --no-sync python -m compileall -q
+scripts/recover_control_eval.py spp_mvp/evaluation.py`; temporary mocked CPU
+check (`/tmp/check_recovery.py`) passed strict invalid-label retry and audit,
+valid-label resume, changed-response rejection, and duplicate-ID rejection. A
+normal-entry GPU smoke and end-to-end checks remain required before a result.
+
+The two running 1.5B jobs still use the old diagnostic judge path and may fail
+similarly after training. A safe remedy is a separate, published recovery stage
+against verified saved checkpoints after the original writer stops; do not
+modify their pinned running checkout or claim a changed evaluator executed inside
+their original jobs. Their risk and the unknown cause of the original judge
+failure remain open.

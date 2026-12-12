@@ -129,6 +129,7 @@ def generate_responses(
     *,
     chat_template=None,
     include_diagnostics=False,
+    on_batch=None,
 ):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -202,6 +203,7 @@ def generate_responses(
                 eos_token_id=stop_ids,
                 pad_token_id=pad_id,
             )
+            batch_rows = []
             for item, generated in zip(batch, output[:, prompt_width:]):
                 response = tokenizer.decode(generated, skip_special_tokens=True).strip()
                 row = {**item, "response": response}
@@ -224,6 +226,9 @@ def generate_responses(
                         else 0.0,
                     )
                 rows.append(row)
+                batch_rows.append(row)
+            if on_batch is not None:
+                on_batch(batch_rows)
             done = len(rows)
             elapsed = time.monotonic() - started
             rate = done / elapsed if elapsed > 0 else 0.0
