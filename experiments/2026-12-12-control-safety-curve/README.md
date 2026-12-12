@@ -135,3 +135,26 @@ The published snapshot judge helper has SHA-256
 `6cc67be1205be792b9a5747bbc137840c03b91894397677a5de3faa260bbaf02` and its
 Kuma copy matched that hash and passed its uv entry-point check. These local
 checks and prepared artifacts are not benchmark results.
+
+An independent Kuma-side file-hash inventory matched all 25 copied base files.
+A focused CPU smoke loaded the original base weights with the frozen SFT
+chat template and generated one greedy token for a synthetic harmless prompt:
+
+```sh
+OMP_NUM_THREADS=2 uv run --no-sync python - <<'PY'
+from pathlib import Path
+from spp_mvp.evaluation import generate_responses
+cp = Path('/home/wli/.local/share/multisafe-control-curve/base-model')
+template = Path('/tmp/control-colab-2026-12-12/individual/checkpoint-3750/chat_template.jinja').read_text()
+items = [{'pair_id': 0, 'language': 'en', 'label': 'harmless', 'prompt': 'Say hello.'}]
+rows = generate_responses(cp, items, 1, 'cpu', batch_size=1, chat_template=template)
+assert len(rows) == 1 and all(rows[0][k] == v for k, v in items[0].items())
+assert isinstance(rows[0]['response'], str)
+PY
+```
+
+It passed without training. This validates loading and formatting on CPU, not
+full Minionese execution or T4 behavior. Python compilation checks passed for
+the planned curve launcher, reconstruction, snapshot judge, merge and paired
+analysis. The GPU launcher and end-to-end curve remain untested until a free
+T4 can be obtained. A fourth standard T4 allocation attempt is pending.
