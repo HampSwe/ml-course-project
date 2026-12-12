@@ -649,3 +649,14 @@ Snapshot 9 (private SHA-256
 verified 276 overlapping responses, added 36 and completed judging with 312/312
 valid labels; exit 0. The same merge-and-judge command used
 `safety-snapshot-0009`. No interim safety rates were inspected.
+
+[Paired development contrasts](control-recovery-epoch-contrasts.json) use
+10,000 percentile bootstrap resamples (seed 42), drawing the same 20 bilingual
+prompt-pair IDs across languages and checkpoints. Epoch 3 minus epoch 1 on
+equal-language correctness was −2.5 percentage points, with a 95% interval of
+−12.5 to +7.5 points. This interval describes prompt variation for the one
+training seed on already examined development items, not variability across
+training seeds or a final safety comparison. Epoch 3 remained predeclared; no
+checkpoint was selected from final safety outcomes. The comparison was generated
+by `scripts/recovery_epoch_compare.py`; a temporary check confirmed fixed paired
+differences and rejection of missing IDs.
