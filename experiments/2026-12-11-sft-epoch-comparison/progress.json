@@ -1,26 +1,71 @@
 {
-  "checked_utc": "2026-12-11T23:20:24.874644+00:00",
+  "checked_utc": "2026-12-12T09:35:03.919674+00:00",
   "scheduler_time_zone": "Europe/Zurich",
   "executable_sha": "2f64ee7dcd1ac2c1c881855e33e88749ddc446e5",
-  "accounting": "JobID|State|Start|End|Elapsed|ExitCode\n5280074|RUNNING|2026-12-12T00:12:02|Unknown|00:08:22|0:0\n5280075|PENDING|Unknown|Unknown|00:00:00|0:0\n5280076|PENDING|Unknown|Unknown|00:00:00|0:0",
-  "pending_queue_estimates": "5280075|PENDING|2026-12-12T00:44:02|(QOSGrpGRES)\n5280076|PENDING|2026-12-12T00:44:02|(QOSGrpGRES)",
-  "control": {
-    "stage": "sft",
-    "planned_epochs": 3,
-    "planned_optimizer_steps": 11250,
-    "latest_progress_step": 958,
-    "latest_logged_step": 950,
-    "latest_metrics": {
-      "loss": 2.4616,
-      "grad_norm": 4.40625,
-      "learning_rate": 9.930555830655223e-05,
-      "epoch": 0.25
+  "accounting": "JobID|State|Start|End|Elapsed|ExitCode\n5280074|FAILED|2026-12-12T00:12:02|2026-12-12T01:45:28|01:33:26|1:0\n5280075|RUNNING|2026-12-12T04:25:46|Unknown|06:09:17|0:0\n5280076|RUNNING|2026-12-12T04:31:47|Unknown|06:03:16|0:0",
+  "midtraining": {
+    "baseline": {
+      "job_id": 5280075,
+      "stage": "midtrain",
+      "step": 3510,
+      "planned_steps": 30000,
+      "progress_timing": "5:43:37<43:06:34,  5.86s/it",
+      "latest_metrics": {
+        "loss": 2.3145,
+        "grad_norm": 3.96875,
+        "learning_rate": 8.830333333333334e-06,
+        "epoch": 0.12
+      },
+      "log_bytes": 947295,
+      "detected_errors": [],
+      "log_locator": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/matched-1p5b/logs/matched-midtrain-baseline-5280075.out"
     },
-    "log_bytes": 73985,
-    "log_locator": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/logs/control-sft-5280074.out",
-    "detected_errors": [],
-    "error_scan": "Traceback, CUDA OOM, ChildFailedError, RuntimeError, ValueError, Error prefixes",
-    "saved_epoch_manifest_exists": false
+    "annotated": {
+      "job_id": 5280076,
+      "stage": "midtrain",
+      "step": 3469,
+      "planned_steps": 30000,
+      "progress_timing": "5:36:29<42:52:05,  5.82s/it",
+      "latest_metrics": {
+        "loss": 2.0937,
+        "grad_norm": 12.625,
+        "learning_rate": 8.844e-06,
+        "epoch": 0.12
+      },
+      "log_bytes": 933058,
+      "detected_errors": [],
+      "log_locator": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/matched-1p5b/logs/matched-midtrain-annotated-5280076.out"
+    }
+  },
+  "control": {
+    "job_id": 5280074,
+    "training": "completed",
+    "epochs": 3,
+    "optimizer_steps": 11250,
+    "mean_train_loss": 2.1054225964016386,
+    "checkpoint_validation": [
+      {
+        "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only",
+        "weights_sha256_verified": true
+      },
+      {
+        "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-3750",
+        "weights_sha256_verified": true
+      },
+      {
+        "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-7500",
+        "weights_sha256_verified": true
+      },
+      {
+        "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-11250",
+        "weights_sha256_verified": true
+      }
+    ],
+    "pipeline": "failed",
+    "failed_stage": "diagnostics-epoch-1",
+    "error": "Judge returned invalid diagnostic labels",
+    "all_40_responses_generated_before_judge_failure": true,
+    "checkpoint_stage_exit_code": 0
   },
   "completion_claimed": false
 }

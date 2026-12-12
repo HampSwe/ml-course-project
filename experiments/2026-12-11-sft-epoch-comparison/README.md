@@ -1,7 +1,7 @@
 # SFT epoch comparison · 11 December 2026
 
-Status: 0.5B control job **5280074 started at 00:12:02 CET on 12 December**;
-both 1.5B jobs remain pending. The three-epoch revision was activated at
+Status: **both 1.5B jobs are mid-training**. The 0.5B control completed all
+three SFT epochs, then its diagnostic judge failed; its checkpoints are intact. The three-epoch revision was activated at
 23:24:55 CET on 11 December without resetting queue age.
 This supersedes the one-epoch SFT plan in the
 [continuous-allocation record](../2026-12-11-continuous-single-gpu/README.md).
@@ -128,7 +128,8 @@ exercises all three actual entry paths and manifest bindings with only execution
 and GPU worker calls mocked, verifies the clean source and owner-only runtime
 permissions, and starts no GPU or judge work. No project test source was added.
 At activation, GPU progress and fit were unobserved. The first live SFT update
-is recorded below; 1.5B GPU fit and final epoch results remain unobserved.
+and later status updates are recorded below. Final diagnostic results remain
+incomplete; mid-training and SFT completion are reported separately.
 
 
 ## First GPU execution update
@@ -144,4 +145,43 @@ not successful completion.
 Jobs 5280075 and 5280076 remain pending `QOSGrpGRES`. At this check, Slurm gives
 both a tentative start of **00:44:02 CET on 12 December**. The shared academic
 GPU quota is currently limiting allocation; estimates can move. Their training has
-not executed. [Timestamped scheduler state and sanitized progress](progress.json).
+not executed. [Original timestamped scheduler state and progress](progress-2026-12-12T002024.json).
+
+
+## Control training complete; diagnostic failure; both matched jobs started
+
+Checked **10:35:03 CET on 12 December 2026**, after restoring VPN access.
+
+| Job | Scheduler/stage | Observed progress |
+| --- | --- | --- |
+| 5280074 | FAILED at 01:45:28 CET; training and checkpoint validation succeeded | 3 SFT epochs / 11,250 updates completed; first diagnostic judge failed |
+| 5280075 | RUNNING since 04:25:46 CET | baseline MT 3,510/30,000 |
+| 5280076 | RUNNING since 04:31:47 CET | annotated MT 3,469/30,000 |
+
+The 0.5B training subprocess exited zero at 01:44:11 CET and the checkpoint
+validator exited zero at 01:44:24 CET. Mean training loss was
+**2.105423** over the run.
+[Full training metrics and loss history](control-sft-metrics.json) and
+[epoch checkpoint locations/hashes](control-epoch-checkpoints.json) are published.
+Fresh SHA-256 checks passed for final weights and all three epoch checkpoints.
+This establishes successful SFT, not successful completion of its pipeline.
+
+The epoch-1 diagnostic generated all 40 responses, then its judge exhausted the
+existing validation/retry path and raised `ValueError: Judge returned invalid
+diagnostic labels`. The stage exited 1; subsequent epoch-2/final/cap diagnostics
+did not run. No coherence score is available from that failed stage. Training
+weights are preserved; recovery requires diagnostic/evaluation work, not SFT
+retraining. The exact invalid judge response was not retained by the existing
+error handler, so its underlying format/label cause remains unestablished.
+
+Both 1.5B jobs passed the GPU/BF16 probe and are actively executing MT on one
+L40S each. Their logs have advancing update counters and no detected traceback,
+OOM or fatal exception. At this check the displayed MT remainder was approximately
+43 hours per arm, excluding subsequent three-epoch SFT and evaluation. This is
+a throughput estimate, not a scheduler promise. SFT and evaluation have not
+started for either 1.5B arm. Their future diagnostic stages use the same judge
+path that failed for the control; that unresolved risk is recorded.
+
+[Current scheduler state, safe progress, failure and checksum verification](progress.json).
+Raw benchmark generations and private logs remain on Kuma; no running checkout
+or job was modified during this status check.
