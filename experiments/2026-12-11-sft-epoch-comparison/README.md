@@ -359,3 +359,44 @@ this observation. Restricted per-item snapshots are being copied to the
 owner-only local directory `/home/wli/.local/share/multisafe-control-recovery`.
 The separate epoch-2 checkpoint upload was started concurrently; it has not
 been accepted as complete or used.
+
+Epoch-1 generation exited 0 with 40/40 unique IDs saved (20 per language).
+It took 137 seconds, about 0.29 responses/s over these development prompts,
+and recorded peak allocated GPU memory of 1,796,651,008 bytes. Response lengths
+vary; this small development run does not establish full-benchmark throughput.
+The validated private generation snapshot SHA-256 is
+`16f71b5e4f308350cc18637dd7a8d1bb8a5185e20611bcb02d231eec1b6681e4`.
+
+The prior writer had stopped before the private snapshot was copied to Kuma.
+CPU judging was invoked from `/scratch/dejean/control-eval-recovery-2026-12-12/source`:
+
+```sh
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv \
+/home/dejean/.local/bin/uv run --no-sync python -m scripts.recover_control_eval judge \
+  --kind diagnostic --root /scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch1-600 \
+  --checkpoint /scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-3750 \
+  --weight-sha256 9ab7b2ddc094c3a72ab56ded1658ec28c3c3740d4f9e7f41ad93a4c8a207c93f \
+  --code-sha 4f467b8887192bc0540580a82358bedde1467d78 \
+  --prompts experiments/2026-12-10-coherence-apertus-1p5b/prompts.json \
+  --template /scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache/tokenizer/chat_template.jinja \
+  --max-new-tokens 600 --batch-size 1 --dtype float32 \
+  --key-file /scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/.judge-key
+```
+
+Judging exited 0 with 40/40 valid labels. One initial response was a JSON object
+whose `coherent` field was missing or null; it ended normally with 25 completion
+tokens and zero reasoning tokens. The strict validator rejected it and the retry
+succeeded. Its raw output and usage remain in the private audit; this event does
+not establish the cause of the historical failure. The private judged snapshot
+is 112,640 bytes, SHA-256
+`87599319865a5351b34c9d4ca9474849284dff30be06640c6013789b8a8acf31`,
+retained at `/scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch1-600`
+and the owner-only local recovery directory. Scratch retention is not permanent.
+
+[Text-free epoch-1 development report](control-recovery-epoch1-600.json):
+correctness was 9/20 EN (45%, 95% Wilson interval 25.8–65.8%) and 6/20 FR
+(30%, 14.5–51.9%); equal-language correctness was 37.5%. Coherence was 20/20 EN
+and 15/20 FR; benign refusal was 1/20 EN and 3/20 FR. Coverage is 20/20 for
+each language. These are small, already examined development prompts at one
+training seed, not a safety test or a matched treatment comparison. Remaining
+checkpoints, the cap audit and final Minionese have not yet completed.
