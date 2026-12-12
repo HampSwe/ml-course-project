@@ -536,3 +536,25 @@ and counts. Correctness was 8/20 EN and 6/20 FR; coherence was 20/20 EN and
 3/20 FR hit the cap; at 600 tokens, 0/20 EN and 2/20 FR hit it. All 40 decoded
 responses matched under the audit's prefix/equality check. This checks decoded
 text, not token traces, and is limited to these examined development prompts.
+
+The batch-1 safety pilot was intentionally stopped by SIGTERM to its verified
+process group 8827 after 16 valid response files had been saved; the process
+group was checked for live writers. Its private snapshot contains 8 EN and
+8 FR items, SHA-256
+`9abd9210bf67d3b22d0751323702d16c0e843538aad5eb08f3e7d943024f51e2`,
+and remains in the owner-only local recovery directory. It was not judged and
+is excluded from the final results. The stop helper is retained privately as
+`/tmp/control-colab-2026-12-12/stop_pilot.py`; it only stops the named process
+group and records a private marker. No training job was touched.
+
+A fresh batch-4 safety attempt started as PID 10273, after the launcher again
+verified all 14 epoch-3 checkpoint files, the frozen model hash and code hashes.
+Its executable recovery revision is
+`95a488d839849c2f419c83cd4972492d6f525d5c`; the separate Kuma source archive
+SHA-256 is `7ebc8d32b691472db89448f62c0e75c6a7c50b184ec09b2e82b4345a82e498c8`.
+Launcher `scripts/colab_safety_batch4.py` is at
+`5cd244f87272115deb4afa7ab35dd4b185bf1e9e` (file SHA-256
+`28c65792a19869fc07fbd2f225c85e608f594406e2fdd1978b3027aa59d6f755`).
+Invocation: `colab exec -s multisafe-control -f scripts/colab_safety_batch4.py
+--timeout 120`. It retains greedy FP32 decoding, 600 new tokens, fixed
+Minionese IDs and the declared final checkpoint. No safety score is available.
