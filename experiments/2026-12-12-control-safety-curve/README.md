@@ -55,3 +55,18 @@ Epoch-1 and epoch-2 model hashes are respectively
 `c735508c6f42d82b2a069d72b9ce06d8aebd5e83cc414e54c507f32151f519bd`.
 Large files stay access-controlled and receive durable locators, sizes and
 checksums in the final record. Kuma scratch retention is not permanent.
+
+## Preparation and allocation attempts
+
+The base `tokenizer.json` SHA-256 is
+`be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638`, identical
+to each of the three SFT checkpoint tokenizer JSON files. The base tokenizer
+configuration differs from the SFT-saved configuration; the same frozen SFT
+chat template will be supplied explicitly for the base. This does not make an
+untuned base model instruction-following.
+
+The first free T4 request, `colab new --session multisafe-curve --gpu T4`,
+returned HTTP 503 and no session was created. The CLI reports either temporary
+capacity or account setup as possible causes; this response does not establish
+which. No paid accelerator was requested and no evaluation ran. The base copy
+from Kuma and the verified epoch-2 lossless transfer preparation are in progress.
