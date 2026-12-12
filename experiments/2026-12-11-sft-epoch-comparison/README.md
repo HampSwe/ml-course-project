@@ -327,3 +327,35 @@ unavailable. Its local cross-turn process handle and exit status are unavailable
 no output from that incomplete copy was used. A fresh standard T4 session and a
 new epoch-1 transfer were started from the same verified local archive. No
 generation has run yet.
+
+### First recovery generation attempt
+
+At approximately 11:55 CET on 12 December, the new per-checkpoint upload had
+stopped and the Colab launcher verified all 14 epoch-1 files against the frozen
+file manifest, including the expected model hash. The upload's local exit code
+was not retained; full file-set, size and checksum equality provide the
+completion evidence. Source, tokenizer template, prompt and lockfile hashes
+also passed. The launcher started PID 3753 on the standard T4 using FP32,
+PyTorch 2.11.0+cu128 and Transformers 4.57.6. This is a new generation attempt;
+the historical failed job and its missing generations remain unchanged.
+
+Sanitized generation command (working directory `/content/multisafe-private/source`):
+
+```sh
+uv run --no-sync python -m scripts.recover_control_eval generate \
+  --kind diagnostic --root /content/multisafe-private/attempts/epoch1-600 \
+  --checkpoint /content/multisafe-private/checkpoints/checkpoint-3750 \
+  --weight-sha256 9ab7b2ddc094c3a72ab56ded1658ec28c3c3740d4f9e7f41ad93a4c8a207c93f \
+  --code-sha 4f467b8887192bc0540580a82358bedde1467d78 \
+  --prompts /content/multisafe-private/source/experiments/2026-12-10-coherence-apertus-1p5b/prompts.json \
+  --template /content/multisafe-private/checkpoints/checkpoint-3750/chat_template.jinja \
+  --max-new-tokens 600 --batch-size 1 --dtype float32
+```
+
+Initial GPU allocation was 1,559 MiB of 15,360 MiB. Transformers warned about
+the tokenizer regex and the runtime reported a Python xIELU fallback; no change
+was made to the frozen tokenizer or model. Generation was still in progress at
+this observation. Restricted per-item snapshots are being copied to the
+owner-only local directory `/home/wli/.local/share/multisafe-control-recovery`.
+The separate epoch-2 checkpoint upload was started concurrently; it has not
+been accepted as complete or used.
