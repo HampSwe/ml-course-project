@@ -420,3 +420,23 @@ Before epoch-3 inference, the T4 must reconstruct against the already verified
 epoch-2 model and then validate the entire epoch-3 checkpoint file set against
 [the frozen manifest](control-checkpoint-files.json). The delta, checkpoint
 files and private outputs are not published.
+
+### Epoch-2 generation and epoch-3 transfer
+
+The epoch-2 archive upload exited 0. At launch the T4 validated all 14 files
+against the published manifest, including model SHA-256
+`c735508c6f42d82b2a069d72b9ce06d8aebd5e83cc414e54c507f32151f519bd`,
+then started diagnostic PID 7135 from source revision
+`4f467b8887192bc0540580a82358bedde1467d78` using FP32, batch 1 and 600 tokens.
+The published launcher was invoked as:
+
+```sh
+colab exec -s multisafe-control --env RECOVERY_STAGE=epoch2-600 \
+  -f scripts/colab_control_next.py --timeout 120
+```
+
+Generation is in progress. The private epoch-3 lossless bundle is transferring
+concurrently; it must exit successfully and pass reconstruction and full
+checkpoint verification before use. The reconstruction launcher is
+`scripts/colab_reconstruct_epoch3.py` at
+`042fa8fbcd55d9b35c7676fdbe2af15f117f1236`.
