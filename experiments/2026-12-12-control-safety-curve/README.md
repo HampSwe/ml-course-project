@@ -80,3 +80,24 @@ model and a lossless delta and matched its published SHA-256; the 205,834,240-by
 transfer bundle SHA-256 is
 `614e1f2440af8a3b9c22695a96332455ff2ec44621d0f2224999d639f8d80ce2`.
 The base checkpoint copy remains in progress and has not yet been validated.
+
+A third `colab new --session multisafe-curve --gpu T4` request also ended with
+HTTP 503, with no runtime and no evaluation. A read-only
+`colab --public-api sessions` check returned HTTP 403 Forbidden; no authentication
+or permissions were changed. Google documents that free GPU availability and
+usage limits fluctuate, but neither response establishes the specific cause or
+when a T4 will become available.
+
+The published launcher `scripts/colab_safety_curve.py` verifies the checkpoint
+file manifest, model and tokenizer hashes, effective frozen template and
+pinned executable before starting a single writer. The base condition passes
+the template explicitly; the SFT conditions use their identically hashed saved
+template. `scripts/colab_reconstruct_curve.py` and `scripts/checkpoint_delta.py`
+prepare a lossless, fully hash-verified checkpoint from epoch-1 bytes.
+`scripts/judge_curve_snapshot.py` and `scripts/sync_curve_snapshot.py` keep
+frozen ID validation, strict per-item labels and overlap checks, with partial
+outputs private. Temporary CPU checks passed base-template and saved-ID
+selection, snapshot overlap rejection, paired comparison and duplicate-ID
+rejection. `scripts/compare_safety_curve.py` is prepared to compute paired
+prompt-bootstrap contrasts only after all four complete reports are available;
+its synthetic check passed. All of these are preparation, not measured results.
