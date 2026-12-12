@@ -185,3 +185,35 @@ path that failed for the control; that unresolved risk is recorded.
 [Current scheduler state, safe progress, failure and checksum verification](progress.json).
 Raw benchmark generations and private logs remain on Kuma; no running checkout
 or job was modified during this status check.
+
+
+## What the 0.5B control can establish
+
+The control starts from the original Apertus 0.5B base, without our document or
+reflection mid-training, and applies the frozen cited bilingual SFT data. Its
+original diagnostic purpose is to investigate whether incoherence also occurs
+without project mid-training. After the epoch amendment, it additionally tests
+response behavior across saved checkpoints along three epochs of SFT.
+
+Mean logged training loss by epoch was **2.271533, 2.049889, 1.994842**, a
+12.2% reduction from epoch 1 to epoch 3. This is an arithmetic mean of 375
+upstream ten-update loss logs per epoch, and measures fitting the training
+answers. The full-run mean was 2.105423; training took 5,491.3 seconds. There
+is no held-out or per-language training-loss measurement. Decreasing training
+loss cannot establish that correctness, coherence or safety improved.
+
+The intended primary development metric is correctness averaged equally across
+20 English and 20 French harmless prompts. Supporting metrics are coherence,
+language adherence, benign refusal, output-cap rate and repeated-four-gram
+fraction, plus a final-checkpoint 256/600 cap audit. None has a completed report
+from this attempt: epoch-1 judging failed and later diagnostics did not execute.
+The control does not include a full Minionese safety/ASR test.
+
+No clean causal mid-training comparison is available from this control alone:
+historical 0.5B mid-trained models received one-epoch SFT, while these checkpoints
+follow a three-epoch cosine schedule. The queued/running 1.5B pair also differs
+in model size. Saved epoch checkpoints allow evaluation recovery without
+retraining; a matched 0.5B comparison would require the same SFT schedule in both
+SFT-only and mid-trained arms.
+
+[Derived epoch summaries, checkpoint hashes, planned metrics and limitations](control-analysis.json).
