@@ -660,3 +660,9 @@ training seeds or a final safety comparison. Epoch 3 remained predeclared; no
 checkpoint was selected from final safety outcomes. The comparison was generated
 by `scripts/recovery_epoch_compare.py`; a temporary check confirmed fixed paired
 differences and rejection of missing IDs.
+
+Snapshot 10 (private SHA-256
+`2f4f76e9438466529b74cde3446ea35a14a7ee027672850bdc4ee6c1b6065f5e`)
+verified 312 overlapping responses, added 48 and completed judging with 360/360
+valid labels; exit 0. The same merge-and-judge command used
+`safety-snapshot-0010`. No interim safety rates were inspected.
