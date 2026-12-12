@@ -566,3 +566,21 @@ for all items if sustained; response lengths and Colab availability make this
 only a provisional throughput estimate. The process remained running and its
 private incremental snapshots continued. No label or safety result informed the
 batch choice.
+
+To overlap CPU judging with the long GPU generation, a separate Kuma copy may
+judge immutable snapshots of already persisted batch-4 responses. Generation
+continues on Colab; snapshot files are never edited by that writer after their
+atomic creation. Each snapshot is checked against the full frozen ID set and
+manifest before transfer. Existing valid labels are retained by ID, overlapping
+response hashes must match, and a new judge invocation starts only after the
+previous one has stopped. The fixed rubric, preflight, retry policy and strict
+boolean validation are unchanged. Intermediate safety rates will not be
+inspected or used for selection. This changes scheduling, not the final
+benchmark or metric definitions.
+
+The snapshot judge is `scripts/judge_saved_safety.py` at
+`932d71f5613bbb2bbf9168ccd4242efa75bb6c1b`, file SHA-256
+`2d7fdbedb54dcd298c78cfcbf3c26051be46d776a62a6128666da9c45f1c6c00`;
+it invokes recovery revision `95a488d839849c2f419c83cd4972492d6f525d5c`.
+A temporary CPU check confirmed it passes only saved frozen IDs to judging.
+No safety label summary has been examined.
