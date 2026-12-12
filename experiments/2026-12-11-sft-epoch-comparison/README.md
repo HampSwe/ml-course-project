@@ -268,3 +268,17 @@ before this correction. `uv sync --locked --extra cu128` completed on the T4;
 Python 3.13.18, PyTorch 2.11.0+cu128, Transformers 4.57.6, CUDA driver 580.82.07.
 The initial report builder passed temporary checks for partial coverage,
 denominators, Wilson input and omission of private text.
+
+Recovery execution code is pinned to commit
+`4f467b8887192bc0540580a82358bedde1467d78`; its selected source archive has
+SHA-256 `8067064ca0852c3d4041938f547018adf1a59cb50317f38dc20c4d3c0e6cadd0`.
+The private benchmark archive has SHA-256
+`b3eef2ddd211f5eafc1338e3c78c033794cecaba3ed6a1b8774f7e35a0bc67da` and
+its four source CSVs passed the pinned hashes on Colab. The tokenizer template
+in the first checkpoint matches the original SFT cache (SHA-256
+`4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19`).
+The safety preflight's strict retries and private invalid-output capture passed
+a temporary mocked CPU check. The cap-audit reporting code is separately pinned
+to `5ec92f40d7769aca49530e6e4872ac5ea7120c5d`; a temporary paired test verified
+fingerprint checking and absence of private text. These are code validations,
+not evaluation outcomes. The checkpoint copy and GPU smoke remain in progress.
