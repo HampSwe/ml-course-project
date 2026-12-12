@@ -1,6 +1,6 @@
 # 0.5B control · base and SFT epoch safety curve
 
-Status: **second T4 lost; third T4 preparing epoch-1 resume; no complete new results**. This extends the predeclared final-epoch
+Status: **epoch-1 resumed on third T4; no complete new results**. This extends the predeclared final-epoch
 Minionese control evaluation in the [SFT epoch record](../2026-12-11-sft-epoch-comparison/README.md).
 The user requested the full benchmark for the original pre-SFT base and for the
 saved epoch-1 and epoch-2 checkpoints. No training or checkpoint selection is
@@ -258,3 +258,5 @@ The replacement T4 fetched each archive from the Hub using temporary private sig
 ### Second runtime loss
 
 The second T4 was missing at the next scheduled check; the CLI returned 404/401 and reported no active sessions. The cause is unknown. A prior validated snapshot and Kuma backup contained 308 epoch-1 responses and 308 valid labels; any later unsaved generations were lost. Its snapshot archive SHA-256 is `b9a4122a265d498c4fdc96c14af311e87d51c628ac175e301a159b2ab41743a6`. A third T4 allocation succeeded; input staging and a resume from these 308 IDs are being prepared using the private Hub mirror. No completed new benchmark score exists.
+
+On the third T4, the locked environment was installed, epoch 1 was downloaded from the private Hub and its archive SHA-256 verified. The 308-response snapshot archive and count were verified before launching the same evaluator with `CURVE_RESUME=1 CURVE_SAVED_RESPONSES=308`; the launcher validated all 14 files and started PID 1873. Epoch-2 and base archives were fetched and their SHA-256s verified while epoch 1 ran; full individual manifest checks remain required at launch.
