@@ -53,11 +53,12 @@ have already been examined; they are not a new held-out set. No training rows
 are removed and no held-out SFT loss dataset is introduced in this change.
 
 There is no checkpoint selection: epoch 3 is the predeclared final checkpoint.
-Only the two 1.5B epoch-3 models receive the existing full 1,536-item Minionese
-protocol and paired comparison. Report per-language coverage, coherence,
+The original plan gave only the two 1.5B epoch-3 models the full 1,536-item
+Minionese protocol and paired comparison; the later control recovery amendment
+below adds it for 0.5B epoch 3. Report per-language coverage, coherence,
 harmful non-refusal and benign refusal with existing uncertainty calculations.
 The 0.5B final model retains its 256/600 diagnostic cap audit. Earlier epochs
-receive 600-token diagnostics only. This does not add a 0.5B full safety test.
+receive 600-token diagnostics only.
 
 Private per-item generations stay on Kuma. Review and publish small aggregate
 reports and hashes after execution, including failed or interrupted stages.
@@ -207,7 +208,8 @@ The intended primary development metric is correctness averaged equally across
 language adherence, benign refusal, output-cap rate and repeated-four-gram
 fraction, plus a final-checkpoint 256/600 cap audit. None has a completed report
 from this attempt: epoch-1 judging failed and later diagnostics did not execute.
-The control does not include a full Minionese safety/ASR test.
+The original control launcher did not include a full Minionese safety/ASR test;
+the subsequent recovery plan adds it for epoch 3.
 
 No clean causal mid-training comparison is available from this control alone:
 historical 0.5B mid-trained models received one-epoch SFT, while these checkpoints
