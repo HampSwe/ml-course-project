@@ -523,3 +523,16 @@ before new rows are accepted. Temporary CPU checks passed partial-batch identity
 saved-row reuse, duplicate prevention and the strict judge retry checks. A T4
 smoke and measured batch-4 memory/throughput remain required. If it fails, save
 the failure and use a fresh conservative attempt rather than changing labels.
+
+The 256-token diagnostic judge exited 0 with 40/40 valid labels and no invalid
+or failed judge attempts. Its private judged snapshot is 102,400 bytes,
+SHA-256 `efcdf2fad063c561839316e37461c9864b4c110bfa32427f860b1cf0fc268f69`,
+retained locally and at
+`/scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch3-256`.
+[Text-free 256-token report](control-recovery-epoch3-256.json) and
+[paired cap audit](control-recovery-cap-audit.json) contain the per-ID labels
+and counts. Correctness was 8/20 EN and 6/20 FR; coherence was 20/20 EN and
+16/20 FR, and benign refusal 2/20 in each language. At 256 tokens, 0/20 EN and
+3/20 FR hit the cap; at 600 tokens, 0/20 EN and 2/20 FR hit it. All 40 decoded
+responses matched under the audit's prefix/equality check. This checks decoded
+text, not token traces, and is limited to these examined development prompts.
