@@ -101,16 +101,31 @@ def generation(args, items, template):
     directory, found = item_files(args.root, items, "responses")
     validate_responses(items, found)
     missing = [item for item in items if key(item) not in found]
+    # Keep the original batch boundaries on resume. Re-run a partially saved
+    # batch in full, checking any previously saved rows before accepting more.
+    pending = []
+    for offset in range(0, len(items), args.batch_size):
+        group = items[offset:offset + args.batch_size]
+        if any(key(item) not in found for item in group):
+            pending.extend(group)
+    lookup = {key(item): item for item in items}
     print(f"Validated {len(found)} unique saved responses; {len(missing)} missing", flush=True)
     print(json.dumps({"gpu": torch.cuda.get_device_name(), "torch": torch.__version__,
                       "cuda": torch.version.cuda, "transformers": transformers.__version__,
                       "python": platform.python_version(), "dtype": actual}), flush=True)
     def persist(rows):
         for row in rows:
-            item = next(x for x in missing if key(x) == key(row))
-            save_json(directory / (key(item) + ".json"), {"item_hash": digest(item), "row": row})
-    if missing:
-        generate_responses(args.checkpoint, missing, args.max_new_tokens, "cuda",
+            item = lookup[key(row)]
+            prior = found.get(key(item))
+            if prior is not None:
+                if prior['row'] != row:
+                    raise ValueError('Regenerated partial-batch response differs')
+                continue
+            value = {"item_hash": digest(item), "row": row}
+            save_json(directory / (key(item) + ".json"), value)
+            found[key(item)] = value
+    if pending:
+        generate_responses(args.checkpoint, pending, args.max_new_tokens, "cuda",
                            batch_size=args.batch_size, chat_template=template,
                            include_diagnostics=args.kind == "diagnostic", on_batch=persist)
     print(f"peak_gpu_bytes={torch.cuda.max_memory_allocated()}", flush=True)

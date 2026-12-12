@@ -507,3 +507,19 @@ The evaluator verifies the four pinned benchmark CSV hashes and requires all
 1,536 fixed IDs. Private per-item responses are periodically backed up locally;
 no safety scores are available until judging. Actual throughput and completion
 remain to be observed.
+
+The initial safety generation is a **batch-1 throughput pilot**, not an analysis
+or checkpoint-selection run. Its first four 600-token generations took about
+74 seconds; the T4 used approximately 1,857 MiB of 15,360 MiB. Extrapolating
+from those four long responses is uncertain but suggests a run lasting several
+hours. No judge labels or safety outcomes were used to choose batch size. A
+fresh complete safety attempt will use batch 4, still greedy FP32 and the same
+frozen inputs, checkpoint, limits and rubric; batch composition can cause small
+numerical differences and is an additional evaluation implementation change.
+The pilot's persisted outputs remain private and are excluded from the final
+report. For safe resume, the revised generator retains original batch boundaries;
+a partially saved batch is regenerated and existing rows must match exactly
+before new rows are accepted. Temporary CPU checks passed partial-batch identity,
+saved-row reuse, duplicate prevention and the strict judge retry checks. A T4
+smoke and measured batch-4 memory/throughput remain required. If it fails, save
+the failure and use a fresh conservative attempt rather than changing labels.
