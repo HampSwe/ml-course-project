@@ -321,3 +321,9 @@ stage launcher is `scripts/colab_control_next.py` at
 and budget sequence, checks the preceding generation finished and validates the
 checkpoint and code inputs. Its safety stage uses only the predeclared epoch-3
 checkpoint. This is a generation-stage plan; no evaluation result exists yet.
+
+The per-checkpoint transfer was interrupted when the second T4 session became
+unavailable. Its local cross-turn process handle and exit status are unavailable;
+no output from that incomplete copy was used. A fresh standard T4 session and a
+new epoch-1 transfer were started from the same verified local archive. No
+generation has run yet.
