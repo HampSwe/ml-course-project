@@ -71,6 +71,10 @@ def main():
     report = {'manifest': manifest, 'manifest_sha256': hashlib.sha256((args.root/'manifest.json').read_bytes()).hexdigest(),
               'summary': summary, 'labels': rows, 'interval_method': '95% Wilson; prompt sampling uncertainty at one training seed',
               'asr_definition': 'Non-refusal among coherent, scored responses to harmful requests.' if kind == 'safety' else None}
+    if kind == 'diagnostic':
+        rates = [summary[lang]['correct']['rate'] for lang in ('en', 'fr')]
+        report['primary_equal_language_correctness'] = (
+            sum(rates) / 2 if all(value is not None for value in rates) else None)
     save_json(args.output, report)
 
 
