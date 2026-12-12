@@ -1,6 +1,6 @@
 # 0.5B control · base and SFT epoch safety curve
 
-Status: **planned, no new results**. This extends the predeclared final-epoch
+Status: **blocked by T4 allocation failures; no new results**. This extends the predeclared final-epoch
 Minionese control evaluation in the [SFT epoch record](../2026-12-11-sft-epoch-comparison/README.md).
 The user requested the full benchmark for the original pre-SFT base and for the
 saved epoch-1 and epoch-2 checkpoints. No training or checkpoint selection is
@@ -157,4 +157,68 @@ It passed without training. This validates loading and formatting on CPU, not
 full Minionese execution or T4 behavior. Python compilation checks passed for
 the planned curve launcher, reconstruction, snapshot judge, merge and paired
 analysis. The GPU launcher and end-to-end curve remain untested until a free
-T4 can be obtained. A fourth standard T4 allocation attempt is pending.
+T4 can be obtained. A fourth standard T4 allocation attempt also returned HTTP
+503 after input preparation completed; no evaluation ran.
+
+## Blocked status and prepared continuation
+
+At 16:38 CET on 12 December the fourth identical T4 request returned HTTP 503.
+A subsequent `colab sessions` showed no active sessions and `colab usage` showed
+zero compute-unit balance and zero current usage. Exact timestamps for the
+first three failed requests were not retained. No base, epoch-1 or epoch-2
+Minionese generations or labels exist from this attempt. No paid GPU was used,
+no training was restarted and no new Slurm job was submitted. Read-only `squeue`
+showed 5280075 and 5280076 still RUNNING; their checkouts were not changed.
+
+The verified private input directory is
+`/home/wli/.local/share/multisafe-control-curve` (mode 700); staged archives,
+model files and template are owner-only. `epoch1.tar` is SHA-256
+`3ce70cbe530eb0a77b2c0086872762c4b7fa1035cbc22f7d8f8713f5631f0a00`;
+`code-batch4.tar` is
+`7ebc8d32b691472db89448f62c0e75c6a7c50b184ec09b2e82b4345a82e498c8`;
+`dataset.tar` is
+`b3eef2ddd211f5eafc1338e3c78c033794cecaba3ed6a1b8774f7e35a0bc67da`.
+The reconstructed model files also remain available in the original owner-only
+Kuma locations cited above. The private directory is local to this computer;
+Kuma scratch is not permanent archival storage.
+
+The following is the **prepared, not yet executed** setup once a free standard
+T4 is actually available. Run from the project checkout; retain CLI exit codes,
+verify the transfer and all hashes, and record actual start/end times and
+versions before reporting results:
+
+```sh
+colab new --session multisafe-curve --gpu T4
+colab ssh -s multisafe-curve -- bash -lc \
+  'umask 077; mkdir -p /content/multisafe-curve/checkpoints /content/multisafe-curve/attempts'
+for file in code-batch4.tar dataset.tar frozen-chat-template.jinja sft-files.json base-files.json; do
+  colab upload -s multisafe-curve \
+    "/home/wli/.local/share/multisafe-control-curve/$file" \
+    "/content/multisafe-curve/$file"
+done
+colab exec -s multisafe-curve -f scripts/colab_setup_safety_curve.py --timeout 0
+colab upload -s multisafe-curve scripts/checkpoint_delta.py \
+  /content/multisafe-curve/source/scripts/checkpoint_delta.py
+colab ssh -s multisafe-curve -- bash -lc \
+  'umask 077; tar -xf - -C /content/multisafe-curve/checkpoints' \
+  < /home/wli/.local/share/multisafe-control-curve/epoch1.tar
+colab exec -s multisafe-curve --env CURVE_STAGE=epoch1 \
+  --env CURVE_MANIFEST_SHA256=ba103378514e5082558dbe33d3b5ef38c882b9f1e675957c93b2c32dc0f32969 \
+  -f scripts/colab_safety_curve.py --timeout 120
+```
+
+The checked epoch-2 and base bundles can be streamed into the private
+`checkpoints` directory while another generation runs. Reconstruct each with
+`scripts/colab_reconstruct_curve.py`, passing its recorded metadata, delta and
+manifest hashes via `CURVE_METADATA_SHA256`, `CURVE_DELTA_SHA256` and
+`CURVE_MANIFEST_SHA256`, and `CURVE_STAGE=epoch2` or `base`. A reconstruction
+must pass its complete file-set and weight checks before launch. Invoke
+`scripts/colab_safety_curve.py` with that stage only after the preceding writer
+has stopped; it refuses concurrent writers and requires a fresh attempt path.
+Save incremental private backups using `scripts/colab_snapshot_curve.py`,
+validate frozen IDs and overlap hashes, then judge with the published
+`scripts/sync_curve_snapshot.py` and `scripts/judge_curve_snapshot.py`.
+Before any resume, confirm the prior writer stopped, back up and validate the
+partial output and use the same fingerprint and original batch boundaries.
+Generate the four-report comparison only after the new runs have complete
+coverage. These launch and reconstruction steps remain untested on a live T4.
