@@ -222,3 +222,15 @@ Before any resume, confirm the prior writer stopped, back up and validate the
 partial output and use the same fingerprint and original batch boundaries.
 Generate the four-report comparison only after the new runs have complete
 coverage. These launch and reconstruction steps remain untested on a live T4.
+
+### User-requested retry
+
+At approximately 17:49 CET on 12 December, a fresh
+`colab new --session multisafe-curve --gpu T4` request again returned HTTP 503
+and exited 1. `colab sessions` reported no active sessions; `colab usage`
+reported zero compute units, zero usage rate and zero active assignments.
+This was the fifth standard T4 allocation attempt in this record. The backend
+still did not identify whether the failure was capacity, quota or a temporary
+service problem. No paid GPU was requested, and no base, epoch-1 or epoch-2
+benchmark generation or judging started. The verified owner-only input bundles
+and published launchers remain staged for a later retry.
