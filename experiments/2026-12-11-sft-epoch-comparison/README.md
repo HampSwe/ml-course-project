@@ -678,3 +678,13 @@ Snapshot 12 (private SHA-256
 verified 400 overlapping responses, added 32 and completed judging with 432/432
 valid labels; exit 0. The same merge-and-judge command used
 `safety-snapshot-0012`. No interim safety rates were inspected.
+
+The prepared resume launcher `scripts/colab_resume_safety.py` is at
+`3ded234aead8d2be0f5434f1842580b9b239ca3a`. It requires a pre-resume snapshot
+hash, checks for a live writer, revalidates the checkpoint, code and frozen IDs,
+and records a distinct resume log before starting the same batch-4 fingerprint.
+An intentional live-writer guard check on the running T4 exited 1 with
+`A previous generation writer is still running`; it started no additional
+worker and changed no outputs. A real resume would also require independently
+confirming the previous runtime/writer stopped, backing up its latest snapshot,
+and checking growth and duplicates after restart.
