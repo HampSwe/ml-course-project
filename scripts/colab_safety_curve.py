@@ -40,14 +40,21 @@ if stage!='base': assert digest(cp/'chat_template.jinja')==digest(template)
 ps=subprocess.run(['ps','-eo','stat,args'],capture_output=True,text=True,check=True).stdout.splitlines()
 if any('scripts.recover_control_eval generate' in line and not line.lstrip().startswith('Z') for line in ps):
  raise RuntimeError('A generation writer is already running')
-root=base/'attempts'/f'{stage}-safety'; root.mkdir(mode=0o700,parents=True,exist_ok=False)
+root=base/'attempts'/f'{stage}-safety'
+resume=os.environ.get('CURVE_RESUME')=='1'
+if resume:
+ if not root.is_dir() or not (root/'manifest.json').is_file(): raise ValueError('Missing restored attempt')
+ expected_count=int(os.environ['CURVE_SAVED_RESPONSES'])
+ if len(list((root/'responses').glob('*.json')))!=expected_count: raise ValueError('Restored response count differs')
+else:
+ root.mkdir(mode=0o700,parents=True,exist_ok=False)
 cmd=['uv','run','--no-sync','python','-m','scripts.recover_control_eval','generate','--kind','safety',
  '--root',str(root),'--checkpoint',str(cp),'--weight-sha256',weights,
  '--code-sha','95a488d839849c2f419c83cd4972492d6f525d5c',
  '--max-new-tokens','600','--batch-size','4','--dtype','float32','--dataset',str(base/'dataset')]
 if stage=='base': cmd+=['--template',str(template)]
 shell=' '.join(map(shlex.quote,cmd))+'; rc=$?; printf "%s\\n" "$rc" > '+shlex.quote(str(root/'exit-code'))+'; exit "$rc"'
-log=(root/'worker.log').open('w'); os.chmod(root/'worker.log',0o600)
+log=(root/('worker-resume.log' if resume else 'worker.log')).open('x'); os.chmod(root/('worker-resume.log' if resume else 'worker.log'),0o600)
 p=subprocess.Popen(['bash','-lc',shell],cwd=source,stdin=subprocess.DEVNULL,stdout=log,
  stderr=subprocess.STDOUT,start_new_session=True,env={**os.environ,'PYTHONUNBUFFERED':'1'})
 print('stage',stage,'validated files',len(expected),'PID',p.pid,'command',shlex.join(cmd))

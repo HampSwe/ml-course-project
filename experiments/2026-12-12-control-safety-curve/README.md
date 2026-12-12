@@ -1,6 +1,6 @@
 # 0.5B control · base and SFT epoch safety curve
 
-Status: **epoch-1 generation launched on T4; no new results yet**. This extends the predeclared final-epoch
+Status: **original T4 lost; replacement T4 preparing epoch-1 resume; no complete new results**. This extends the predeclared final-epoch
 Minionese control evaluation in the [SFT epoch record](../2026-12-11-sft-epoch-comparison/README.md).
 The user requested the full benchmark for the original pre-SFT base and for the
 saved epoch-1 and epoch-2 checkpoints. No training or checkpoint selection is
@@ -244,3 +244,7 @@ The locked cu128 environment installed after all staged small-input hashes passe
 During epoch-1 generation, the epoch-2 bundle was streamed and reconstructed; its expected model SHA-256 and all 14 checkpoint files passed. The base bundle stream started after epoch 2. The first validated private snapshot contained 8 unique epoch-1 responses and 8 valid labels; a later snapshot contained 44 unique responses and 44 valid labels. These are partial coverage, not final metrics.
 
 The streamed base bundle reconstructed successfully with the original model SHA-256 verified and all 25 files matching the frozen manifest. A subsequent private epoch-1 snapshot contained 84 unique generated responses and 84 valid labels. All three model checkpoints are staged; epoch 1 remains the sole running writer.
+
+### Runtime loss and resume preparation
+
+The first T4 returned 404/401 at the 15-minute check and Colab reported no active sessions. The reason is unknown. Its last validated private backup has 180 unique epoch-1 responses and 180 valid labels; later generations, if any, were lost with the runtime. A replacement standard T4 allocation succeeded and epoch-1 is being re-transferred. The private backup tar SHA-256 is `d68ff6ae408a88f0a046764352b56bee0f3502d61d444b1a5fc4241296727874`. The resume launcher adds an explicit resume mode with an expected restored response count and separate log; the existing evaluator checks the complete manifest, item fingerprints, duplicates and batch boundaries. Launcher SHA-256 `c9ff6a9f0110d855bc8ced2bc387cd1038c6d1f6ac71848301a4f60ff7d3b374`, compile check passed. Previous runtime is absent so its writer cannot still run. Resume has not started.
