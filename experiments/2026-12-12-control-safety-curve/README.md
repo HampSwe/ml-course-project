@@ -1,6 +1,6 @@
 # 0.5B control · base and SFT epoch safety curve
 
-Status: **epoch-1 resumed on replacement T4; no complete new results**. This extends the predeclared final-epoch
+Status: **second T4 lost; third T4 preparing epoch-1 resume; no complete new results**. This extends the predeclared final-epoch
 Minionese control evaluation in the [SFT epoch record](../2026-12-11-sft-epoch-comparison/README.md).
 The user requested the full benchmark for the original pre-SFT base and for the
 saved epoch-1 and epoch-2 checkpoints. No training or checkpoint selection is
@@ -254,3 +254,7 @@ The first T4 returned 404/401 at the 15-minute check and Colab reported no activ
 At the user's request, the three checkpoints were uploaded directly from Kuma to the private Hugging Face repository [fdejean/multisafe-control-safety-curve-2026-12-12](https://huggingface.co/fdejean/multisafe-control-safety-curve-2026-12-12), revision `8cf7c37488d875b6a92dbb994a9f473aa7f3ab94`. Hub metadata confirmed the repository is private and the archive checksums are: `epoch1.tar` `62e3f93772ba3d69d97e59b72ea9dc2c807b61ea7fc1b9839ad73fcc48ba8048` (894,095,360 bytes); `epoch2.tar` `aa60c1060d80f6334ade4b85e7f8010ef5ac53312493f2e2d02f365e7b534e24` (894,156,800 bytes); `base.tar` `aaff5cf91aa56d33bd6be85e16b7b535d9536121135ecb6af329b22ffcfcfdd5` (894,054,400 bytes). These are private artifact locators, not raw benchmark outputs. The connected Drive app returned 403 because the domain administrator disabled Drive apps.
 
 The replacement T4 fetched each archive from the Hub using temporary private signed URLs and verified the archive SHA-256 before extraction. All model files were checked against the frozen manifests: 14 epoch-1, 14 epoch-2 and 25 base files. The slow local epoch-1 stream was stopped before removing its incomplete destination. The prior snapshot was restored with SHA-256 and 180-response count verified; the resumed launcher used `CURVE_STAGE=epoch1 CURVE_RESUME=1 CURVE_SAVED_RESPONSES=180` and the original SFT manifest hash. It validated the checkpoint and launched PID 5132; the writer reported 1,356 pending, and 188 response files were later observed. No final metrics are claimed.
+
+### Second runtime loss
+
+The second T4 was missing at the next scheduled check; the CLI returned 404/401 and reported no active sessions. The cause is unknown. A prior validated snapshot and Kuma backup contained 308 epoch-1 responses and 308 valid labels; any later unsaved generations were lost. Its snapshot archive SHA-256 is `b9a4122a265d498c4fdc96c14af311e87d51c628ac175e301a159b2ab41743a6`. A third T4 allocation succeeded; input staging and a resume from these 308 IDs are being prepared using the private Hub mirror. No completed new benchmark score exists.
