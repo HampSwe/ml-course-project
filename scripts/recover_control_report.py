@@ -73,8 +73,9 @@ def main():
               'asr_definition': 'Non-refusal among coherent, scored responses to harmful requests.' if kind == 'safety' else None}
     if kind == 'diagnostic':
         rates = [summary[lang]['correct']['rate'] for lang in ('en', 'fr')]
+        complete = all(summary[lang]['correct']['scored'] == summary[lang]['correct']['total'] for lang in ('en', 'fr'))
         report['primary_equal_language_correctness'] = (
-            sum(rates) / 2 if all(value is not None for value in rates) else None)
+            sum(rates) / 2 if complete and all(value is not None for value in rates) else None)
     save_json(args.output, report)
 
 
