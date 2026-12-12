@@ -603,3 +603,11 @@ uv run --no-sync python -m scripts.sync_judge_safety \
   --snapshot /home/wli/.local/share/multisafe-control-recovery/safety-snapshot-0002/attempts/epoch3-safety-batch4 \
   --dataset /home/wli/.local/share/multisafe-control-recovery/dataset
 ```
+
+A third snapshot, SHA-256
+`7a004f201f4df8db5f88bc6a23a2c2a2e36fec627d152dccf7398d3e48b2de6e`,
+passed overlap hash checks and added 32 new responses. The snapshot judge exited
+0 with 100/100 valid labels saved. The GPU generation continues and no interim
+safety rates have been inspected. The snapshot was retained in the owner-only
+local recovery directory; the restricted merged responses, labels and audit
+remain at `/scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch3-safety-batch4`.
