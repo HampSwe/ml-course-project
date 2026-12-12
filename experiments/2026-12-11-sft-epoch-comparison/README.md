@@ -309,3 +309,13 @@ The epoch-1 transfer archive SHA-256 is
 the file-hash manifest SHA-256 is
 `ba103378514e5082558dbe33d3b5ef38c882b9f1e675957c93b2c32dc0f32969`.
 No evaluation was launched during these transfers.
+
+Epoch 2 and 3 transfer archives are staged privately with SHA-256s
+`4beb9f9bf81f76b8481bd43f6c72377e2d5753d018149e119ec311a1ee22300b`
+and `9dc20782e66272021023517e48d6b22e2e384a18cb165b71605c212e333516be`,
+respectively; their weights again match the published model hashes. The later
+stage launcher is `scripts/colab_control_next.py` at
+`de369008fad4288221eb0558c8429905d280fb61`. It allows only the declared epoch
+and budget sequence, checks the preceding generation finished and validates the
+checkpoint and code inputs. Its safety stage uses only the predeclared epoch-3
+checkpoint. This is a generation-stage plan; no evaluation result exists yet.
