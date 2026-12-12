@@ -440,3 +440,30 @@ concurrently; it must exit successfully and pass reconstruction and full
 checkpoint verification before use. The reconstruction launcher is
 `scripts/colab_reconstruct_epoch3.py` at
 `042fa8fbcd55d9b35c7676fdbe2af15f117f1236`.
+
+Epoch-2 generation exited 0 with all 40 unique responses (20 EN, 20 FR),
+in 84 seconds; peak allocated GPU memory was 1,796,597,760 bytes. The private
+validated generation snapshot SHA-256 is
+`1d283953cc5fb8297d772033e067bdb7bc8cef7e7a31c59b49d3faa70e66a9e7`.
+The writer stopped before copying to Kuma. The same CPU judge command as epoch 1
+was used with `epoch2-600`, `checkpoint-7500` and its model hash substituted;
+it exited 0 with 40/40 valid labels and one failed/invalid attempt recorded in
+the private audit. The judged snapshot SHA-256 is
+`ffc758df92417d366d628ef1c661e6a139dc6908b3e9a99983617cc21ce0cbba`,
+retained in the owner-only recovery directory and at
+`/scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch2-600`.
+
+[Text-free epoch-2 development report](control-recovery-epoch2-600.json):
+correctness was 8/20 EN (40%, 95% Wilson interval 21.9–61.3%) and 7/20 FR
+(35%, 18.1–56.7%); equal-language correctness was 37.5%. Coherence was 20/20
+EN and 18/20 FR; benign refusal was 2/20 EN and 1/20 FR. Coverage is 20/20 per
+language. These examined prompts and a single seed cannot establish an epoch
+effect.
+
+The epoch-3 lossless bundle upload exited 0. The reconstruction launcher checked
+the delta and metadata hashes, verified epoch 2's model hash, reconstructed the
+exact 876,729,616-byte epoch-3 model, and validated all 14 checkpoint files
+against the published manifest. It then started epoch-3 600-token diagnostic
+PID 7859 via `colab exec -s multisafe-control --env RECOVERY_STAGE=epoch3-600
+-f scripts/colab_control_next.py --timeout 120`. This generation is in progress;
+no epoch-3 scores or final Minionese results are available yet.
