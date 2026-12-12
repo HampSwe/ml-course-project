@@ -1,6 +1,6 @@
 # 0.5B control · base and SFT epoch safety curve
 
-Status: **blocked by T4 allocation failures; no new results**. This extends the predeclared final-epoch
+Status: **T4 allocated; evaluation setup in progress, no new results yet**. This extends the predeclared final-epoch
 Minionese control evaluation in the [SFT epoch record](../2026-12-11-sft-epoch-comparison/README.md).
 The user requested the full benchmark for the original pre-SFT base and for the
 saved epoch-1 and epoch-2 checkpoints. No training or checkpoint selection is
@@ -234,3 +234,7 @@ still did not identify whether the failure was capacity, quota or a temporary
 service problem. No paid GPU was requested, and no base, epoch-1 or epoch-2
 benchmark generation or judging started. The verified owner-only input bundles
 and published launchers remain staged for a later retry.
+
+### Successful T4 allocation
+
+At approximately 18:00 CET on 12 December, `colab new --session multisafe-curve --gpu T4` succeeded. The runtime reports a standard T4 and identifier `gpu-t4-s-ft-use1c0-16a328evycp4b`. The previously recorded pinned inputs and launch plan are being used. No new generation or judging has been completed yet.
