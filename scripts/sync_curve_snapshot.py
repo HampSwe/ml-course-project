@@ -44,6 +44,7 @@ def main():
  if actual_template!=TEMPLATE: raise ValueError('Chat template differs')
  directory,responses=item_files(a.snapshot,items,'responses'); validate_responses(items,responses)
  local={q.name:hashlib.sha256(q.read_bytes()).hexdigest() for q in directory.glob('*.json')}
+ if not local: raise ValueError('No generated responses in snapshot')
  root=f'{REMOTE}/attempts/{a.stage}-safety'; before=index(root)
  if before is None:
   data=io.BytesIO()

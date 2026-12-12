@@ -70,3 +70,13 @@ returned HTTP 503 and no session was created. The CLI reports either temporary
 capacity or account setup as possible causes; this response does not establish
 which. No paid accelerator was requested and no evaluation ran. The base copy
 from Kuma and the verified epoch-2 lossless transfer preparation are in progress.
+
+A second identical free T4 allocation also returned HTTP 503; no runtime was
+created and no evaluation ran. Account usage showed zero compute units and no
+active assignments before this attempt. The backend response still does not
+identify whether free capacity, quota or service availability caused the
+failure. The full epoch-2 checkpoint was reconstructed locally from the epoch-1
+model and a lossless delta and matched its published SHA-256; the 205,834,240-byte
+transfer bundle SHA-256 is
+`614e1f2440af8a3b9c22695a96332455ff2ec44621d0f2224999d639f8d80ce2`.
+The base checkpoint copy remains in progress and has not yet been validated.
