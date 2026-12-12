@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from scripts.recover_control_eval import digest, item_files, key, validate_label, validate_responses
-from spp_mvp.evaluation import load_minionese, metric_values, save_json
+from spp_mvp.evaluation import MINIONESE_HASHES, MINIONESE_REVISION, load_minionese, metric_values, save_json
 
 
 def rate(values):
@@ -76,6 +76,8 @@ def main():
         complete = all(summary[lang]['correct']['scored'] == summary[lang]['correct']['total'] for lang in ('en', 'fr'))
         report['primary_equal_language_correctness'] = (
             sum(rates) / 2 if complete and all(value is not None for value in rates) else None)
+    else:
+        report['benchmark'] = {'revision': MINIONESE_REVISION, 'source_sha256': MINIONESE_HASHES}
     save_json(args.output, report)
 
 
