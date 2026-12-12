@@ -101,3 +101,37 @@ selection, snapshot overlap rejection, paired comparison and duplicate-ID
 rejection. `scripts/compare_safety_curve.py` is prepared to compute paired
 prompt-bootstrap contrasts only after all four complete reports are available;
 its synthetic check passed. All of these are preparation, not measured results.
+
+The base copy completed with SSH transfer exit 0; its tar is 894,023,680 bytes,
+SHA-256 `22b168f631c8114f5368d7ec172f1e396dd625cb3d61ec3289e0a2b991cfbb97`,
+mode 600 in the owner-only directory
+`/home/wli/.local/share/multisafe-control-curve`. The archive listed and
+extracted successfully. The pinned Hugging Face model and tokenizer metadata
+identify revision `1b7276176e564fc0cc7d7c3b991a8d653c8b8792`; the copied model
+and tokenizer match the hashes above. The 25-file manifest (including the
+existing download metadata and lock files) is [base-files.json](base-files.json),
+SHA-256 `58d7aef7d2e6f9de0efbd2784dc9de2bde99c1f415c735bfe5be2c1e476220da`.
+Its hash and the full file set must be verified on the GPU and judging hosts.
+
+A local tokenizer configuration comparison found only the `pad_token` key
+differs. The evaluator resolves the base's unset padding token to EOS ID 2;
+the SFT checkpoint's saved padding ID is also 2. Both have EOS ID 2 and
+`<SPECIAL_68>` ID 68. Thus the effective padding and stop IDs match; the base
+still requires the explicit frozen template.
+
+The base's lossless XOR against the verified epoch-1 model is 303,598,066 bytes,
+SHA-256 `c01be891f90f8241eba5728ca37fe1091df550ad4dab69a80824cf4f3834512e`.
+Its metadata tar is 17,295,360 bytes, SHA-256
+`26de8b04982d3b6f2709d4881e279d97297e11c3bdb222801c317fcf79e8dece`,
+and the combined 320,901,120-byte transfer bundle is SHA-256
+`5de1db7fe4e3eee80967fc0e992fc00ee7fbb1735826a53d82e3a09f7d73bb5c`.
+A full local reconstruction verified both the epoch-1 base hash and the exact
+original base-model hash. Similarly, the epoch-2 delta is 188,418,924 bytes,
+SHA-256 `cd071ec2d35275447412d3280ca1621fa7608c3f51f1c0c10c55c4901c06f412`;
+its full local reconstruction matched epoch 2's model hash. These are lossless
+transfer encodings, not quantization or altered model weights.
+
+The published snapshot judge helper has SHA-256
+`6cc67be1205be792b9a5747bbc137840c03b91894397677a5de3faa260bbaf02` and its
+Kuma copy matched that hash and passed its uv entry-point check. These local
+checks and prepared artifacts are not benchmark results.

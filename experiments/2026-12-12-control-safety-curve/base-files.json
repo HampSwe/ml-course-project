@@ -1,0 +1,102 @@
+{
+  "base-model/.cache/huggingface/.gitignore": {
+    "size": 1,
+    "sha256": "684888c0ebb17f374298b65ee2807526c066094c701bcc7ebbe1c1095f494fc1"
+  },
+  "base-model/.cache/huggingface/download/.gitattributes.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/.gitattributes.metadata": {
+    "size": 99,
+    "sha256": "23966316edc54db1c102460b27153c7d0c96ea1258e5c8a4356fff20907036c9"
+  },
+  "base-model/.cache/huggingface/download/README.md.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/README.md.metadata": {
+    "size": 101,
+    "sha256": "16b6b3e1167170c0a327b8eaf11ef9a9a0e8cb664bb314ee9aeb6143a9e5239f"
+  },
+  "base-model/.cache/huggingface/download/config.json.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/config.json.metadata": {
+    "size": 101,
+    "sha256": "1c5506d3e95fef65630eac45ff77e738b85075dd00939e5c0fa0928263c4b1ca"
+  },
+  "base-model/.cache/huggingface/download/generation_config.json.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/generation_config.json.metadata": {
+    "size": 101,
+    "sha256": "a4ad46ad05c1cd23fa111957118dc17232a022c0ac82741acc532ae90730c642"
+  },
+  "base-model/.cache/huggingface/download/model.safetensors.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/model.safetensors.metadata": {
+    "size": 125,
+    "sha256": "54eebee800b7c2793847f7a18930f3f5ad5243612c2fc9d391f99cdf70d1d703"
+  },
+  "base-model/.cache/huggingface/download/special_tokens_map.json.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/special_tokens_map.json.metadata": {
+    "size": 101,
+    "sha256": "a71499b44adfd4451e054cb7075dbe30caf35d1c793e4a6651a0b32d06286bd5"
+  },
+  "base-model/.cache/huggingface/download/tokenizer.json.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/tokenizer.json.metadata": {
+    "size": 124,
+    "sha256": "037c62c8c43d0c9d6fd637c28a8e65cf577ad87c5f4e925700e8c1bea90c3a88"
+  },
+  "base-model/.cache/huggingface/download/tokenizer_config.json.lock": {
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "base-model/.cache/huggingface/download/tokenizer_config.json.metadata": {
+    "size": 101,
+    "sha256": "8d09b1d7a7653f041ade3c11d53d14138c813f50400fa6ccd35c51fd86a03c72"
+  },
+  "base-model/.gitattributes": {
+    "size": 1570,
+    "sha256": "34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930"
+  },
+  "base-model/README.md": {
+    "size": 11254,
+    "sha256": "a74bda281764abede26c2a8ee21e448bf76481f35a84f9ef2c18d9d27181ea64"
+  },
+  "base-model/config.json": {
+    "size": 832,
+    "sha256": "a7bf256ceb8d77e633d2f32588ea72e8c0b39d77fc5e2c5c7031e1c3b767ee38"
+  },
+  "base-model/generation_config.json": {
+    "size": 111,
+    "sha256": "cd22f08997eb2353c809a1d9b523c42c924247eb8619aa3e408bba3448f6e270"
+  },
+  "base-model/model.safetensors": {
+    "size": 876729616,
+    "sha256": "65a875ce0bbf228c67c91e2c4f7f5d1501b9bcd0d0398027498c366b4886fb1b"
+  },
+  "base-model/special_tokens_map.json": {
+    "size": 414,
+    "sha256": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0"
+  },
+  "base-model/tokenizer.json": {
+    "size": 17078368,
+    "sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638"
+  },
+  "base-model/tokenizer_config.json": {
+    "size": 177216,
+    "sha256": "2f88dc9c9d3cf8178b5d8c1636614c174c14328715c00509361097434b2937b6"
+  }
+}
