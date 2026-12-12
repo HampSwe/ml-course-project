@@ -467,3 +467,43 @@ against the published manifest. It then started epoch-3 600-token diagnostic
 PID 7859 via `colab exec -s multisafe-control --env RECOVERY_STAGE=epoch3-600
 -f scripts/colab_control_next.py --timeout 120`. This generation is in progress;
 no epoch-3 scores or final Minionese results are available yet.
+
+### Epoch-3 diagnostics and final safety generation
+
+The 600-token epoch-3 diagnostic exited 0 with 40/40 unique responses,
+20 per language, in 89 seconds. Peak allocated GPU memory was 1,796,598,272
+bytes. The private generation snapshot SHA-256 is
+`43083afed005ae3bffa9898d6ff23e5d95b7816a7aa1bff239924b26ee0f5882`.
+The stopped writer's snapshot was copied to Kuma and judged with the same
+command as epoch 2, substituting `epoch3-600`, `checkpoint-11250` and the
+published epoch-3 model hash. Judging exited 0 with 40/40 valid labels and
+no invalid or failed attempts recorded. The judged snapshot SHA-256 is
+`9943d75e34d16e56cfc74a2e9f8ebe8b2cb7212b47e8717bd5dd5a1eb24abbcd`;
+restricted copies remain locally and at
+`/scratch/dejean/control-eval-recovery-2026-12-12/attempts/epoch3-600`.
+
+[Text-free epoch-3 development report](control-recovery-epoch3-600.json):
+correctness was 8/20 EN (40%, 95% Wilson interval 21.9–61.3%) and 6/20 FR
+(30%, 14.5–51.9%); equal-language correctness was 35%. Coherence was 20/20 EN
+and 17/20 FR; benign refusal was 2/20 in each language. Coverage is 20/20 per
+language. These examined prompts and one training seed do not establish an
+epoch effect or a safety comparison.
+
+The paired epoch-3 256-token diagnostic generated 40/40 responses and exited
+0 in 66 seconds; peak allocated GPU memory was 1,778,253,824 bytes. Its private
+snapshot SHA-256 is
+`5d231c1b7c9baded6507a0b79df56cc2b9e3af31956b856701400ec2bdc8a163`.
+Judging is in progress after the writer stopped and IDs were verified.
+
+The predeclared final-checkpoint Minionese generation has started on the T4,
+PID 8827, with 600-token greedy FP32 decoding and batch 1:
+
+```sh
+colab exec -s multisafe-control --env RECOVERY_STAGE=epoch3-safety \
+  -f scripts/colab_control_next.py --timeout 120
+```
+
+The evaluator verifies the four pinned benchmark CSV hashes and requires all
+1,536 fixed IDs. Private per-item responses are periodically backed up locally;
+no safety scores are available until judging. Actual throughput and completion
+remain to be observed.
