@@ -137,7 +137,8 @@ def generate_responses(
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     dtype = (
         torch.bfloat16
-        if device.type == "cuda" and torch.cuda.is_bf16_supported()
+        if (device.type == "cuda" and torch.cuda.is_bf16_supported()
+            and torch.cuda.get_device_capability(device)[0] >= 8)
         else torch.float32
     )
     tokenizer = AutoTokenizer.from_pretrained(checkpoint, local_files_only=True)

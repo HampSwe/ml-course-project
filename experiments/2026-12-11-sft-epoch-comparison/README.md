@@ -258,3 +258,13 @@ against verified saved checkpoints after the original writer stops; do not
 modify their pinned running checkout or claim a changed evaluator executed inside
 their original jobs. Their risk and the unknown cause of the original judge
 failure remain open.
+
+At environment setup the standard T4 reported compute capability 7.5, while
+PyTorch 2.11's `is_bf16_supported()` returned true (including emulation). The
+previous check therefore would not reliably choose FP32 on this runtime. The
+recovery revision explicitly requires compute capability 8.0 or newer before
+selecting BF16, and logs the actual FP32 choice. No generation had started
+before this correction. `uv sync --locked --extra cu128` completed on the T4;
+Python 3.13.18, PyTorch 2.11.0+cu128, Transformers 4.57.6, CUDA driver 580.82.07.
+The initial report builder passed temporary checks for partial coverage,
+denominators, Wilson input and omission of private text.

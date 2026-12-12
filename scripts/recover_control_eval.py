@@ -94,7 +94,8 @@ def setup(args):
 def generation(args, items, template):
     import torch
     import transformers
-    actual = "bfloat16" if torch.cuda.is_bf16_supported() else "float32"
+    actual = ("bfloat16" if torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+              and torch.cuda.get_device_capability()[0] >= 8 else "float32")
     if not torch.cuda.is_available() or actual != args.dtype:
         raise ValueError(f"Unexpected device or precision: {actual}")
     directory, found = item_files(args.root, items, "responses")
