@@ -1,8 +1,10 @@
 # SFT epoch comparison · 11 December 2026
 
-Status: **both 1.5B jobs are mid-training**. The 0.5B control completed all
-three SFT epochs, then its diagnostic judge failed; its checkpoints are intact. The three-epoch revision was activated at
-23:24:55 CET on 11 December without resetting queue age.
+Status: **the two 1.5B jobs were cancelled at the user's request at 18:43:57 CET
+on 12 December**. Their allocations are released and no replacement jobs were
+submitted. The 0.5B control's three trained checkpoints remain intact; its separate
+evaluation recovery is unaffected. The three-epoch revision was originally
+activated at 23:24:55 CET on 11 December without resetting queue age.
 This supersedes the one-epoch SFT plan in the
 [continuous-allocation record](../2026-12-11-continuous-single-gpu/README.md).
 No training result is available at plan publication.
@@ -941,3 +943,23 @@ After final checkpoint, writer, snapshot, label and archive verification, the
 local snapshot loop stopped and the recovery's `multisafe-control` T4 session
 was terminated; the CLI then reported no active sessions. No training was
 restarted and no new Slurm evaluation job was submitted.
+
+
+## User-requested cancellation · 12 December, 18:43:57 CET
+
+The user explicitly instructed: “cancel the jobs.” Executed
+`scancel 5280075 5280076`. Both allocations left the queue; accounting records
+CANCELLED for each job, ended batch processes at 18:43:58 CET, and completed
+allocation cleanup at 18:43:59 CET. Subsequent node logins were refused by
+`pam_slurm_adopt` because this account no longer had active allocations there.
+No cancellation, restart or other change was made to the separate 0.5B
+evaluation recovery. No replacement training jobs were submitted.
+
+- **5280075 baseline**: last observed update 8,514/30,000; no saved model-weight checkpoint.
+- **5280076 annotated**: last observed update 8,514/30,000; no saved model-weight checkpoint.
+
+These incomplete mid-training attempts cannot be resumed. Logs and their
+SHA-256 digests are retained; no final training or safety result is claimed.
+Runtime stage journals were marked cancelled only after scheduler cleanup was
+verified, with their previous contents preserved under `stages/archive`.
+[Cancellation command, accounting, final progress and log hashes](cancellations-2026-12-12.json).

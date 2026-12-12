@@ -1,0 +1,53 @@
+{
+  "checked_utc": "2026-12-12T17:45:55.184099+00:00",
+  "scheduler_time_zone": "Europe/Zurich",
+  "user_instruction": "cancel the jobs",
+  "command": [
+    "scancel",
+    "5280075",
+    "5280076"
+  ],
+  "cancelled_at_scheduler_local": "2026-12-12T18:43:57+01:00",
+  "accounting_including_steps": "JobID|State|Start|End|Elapsed|ExitCode\n5280075|CANCELLED by 230957|2026-12-12T04:25:46|2026-12-12T18:43:57|14:18:11|0:0\n5280075.batch|FAILED|2026-12-12T04:25:46|2026-12-12T18:43:58|14:18:12|15:0\n5280075.extern|COMPLETED|2026-12-12T04:25:46|2026-12-12T18:43:59|14:18:13|0:0\n5280076|CANCELLED by 230957|2026-12-12T04:31:47|2026-12-12T18:43:57|14:12:10|0:0\n5280076.batch|FAILED|2026-12-12T04:31:47|2026-12-12T18:43:58|14:12:11|15:0\n5280076.extern|COMPLETED|2026-12-12T04:31:47|2026-12-12T18:43:59|14:12:12|0:0",
+  "remaining_queue_entries": "",
+  "allocation_cleanup_verified": true,
+  "node_access_after_release": "pam_slurm_adopt denies login to both nodes because there are no active jobs for this user",
+  "jobs": [
+    {
+      "job_id": 5280075,
+      "arm": "baseline",
+      "node": "kl011",
+      "last_step": 8514,
+      "planned_steps": 30000,
+      "last_metrics": {
+        "loss": 2.4351,
+        "grad_norm": 4.375,
+        "learning_rate": 7.162333333333334e-06,
+        "epoch": 0.28
+      },
+      "log_locator": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/matched-1p5b/logs/matched-midtrain-baseline-5280075.out",
+      "log_sha256": "98b6a53dd3f5730bd7ad663d3334e267f542554ad2820e66a9b74ed3cc44e8b1",
+      "model_weight_checkpoint_present": false
+    },
+    {
+      "job_id": 5280076,
+      "arm": "annotated",
+      "node": "kl012",
+      "last_step": 8514,
+      "planned_steps": 30000,
+      "last_metrics": {
+        "loss": 2.0987,
+        "grad_norm": 21.5,
+        "learning_rate": 7.162333333333334e-06,
+        "epoch": 0.28
+      },
+      "log_locator": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/matched-1p5b/logs/matched-midtrain-annotated-5280076.out",
+      "log_sha256": "880bb4ac271af07edadae0b3b7d9d8b9d6a09f25ae4680dbbeba45a7befc7477",
+      "model_weight_checkpoint_present": false
+    }
+  ],
+  "training_source_sha": "2f64ee7dcd1ac2c1c881855e33e88749ddc446e5",
+  "resume_possible": false,
+  "replacement_jobs_submitted": false,
+  "scope": "The two 1.5B cluster jobs only; separate 0.5B evaluation recovery is unaffected"
+}
