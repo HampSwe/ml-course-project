@@ -282,3 +282,15 @@ a temporary mocked CPU check. The cap-audit reporting code is separately pinned
 to `5ec92f40d7769aca49530e6e4872ac5ea7120c5d`; a temporary paired test verified
 fingerprint checking and absence of private text. These are code validations,
 not evaluation outcomes. The checkpoint copy and GPU smoke remain in progress.
+
+The first standard T4 was reclaimed while waiting for the checkpoint copy;
+no generation ran on it and its ephemeral environment was lost. A second
+standard T4 was provisioned through the authenticated Colab CLI. The original
+Kuma-to-local transfer process ended, but its cross-chat exit status is no
+longer available. The complete archive lists successfully and its three
+`model.safetensors` hashes match the recorded checkpoint values. Archive
+SHA-256: `6c07df6ab755546fa0f0bdc9bd91821bf6a946abe5e793684f8bb5b0249476b2`,
+size 2,682,398,720 bytes, local mode 600 in a mode 700 directory. The verified
+archive is being copied to the replacement T4; remote verification and the
+first GPU smoke are pending. The prior sentence describing the smoke as in
+progress refers to preparation, not model execution.
