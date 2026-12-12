@@ -1,6 +1,6 @@
 # 0.5B control · base and SFT epoch safety curve
 
-Status: **T4 allocated; evaluation setup in progress, no new results yet**. This extends the predeclared final-epoch
+Status: **epoch-1 generation launched on T4; no new results yet**. This extends the predeclared final-epoch
 Minionese control evaluation in the [SFT epoch record](../2026-12-11-sft-epoch-comparison/README.md).
 The user requested the full benchmark for the original pre-SFT base and for the
 saved epoch-1 and epoch-2 checkpoints. No training or checkpoint selection is
@@ -238,3 +238,5 @@ and published launchers remain staged for a later retry.
 ### Successful T4 allocation
 
 At approximately 18:00 CET on 12 December, `colab new --session multisafe-curve --gpu T4` succeeded. The runtime reports a standard T4 and identifier `gpu-t4-s-ft-use1c0-16a328evycp4b`. The previously recorded pinned inputs and launch plan are being used. No new generation or judging has been completed yet.
+
+The locked cu128 environment installed after all staged small-input hashes passed. The direct `colab upload` of `epoch2-transfer.tar` timed out; its incomplete remote file was not used. The 894,074,880-byte epoch-1 tar streamed successfully by SSH, though the GPU was idle during this roughly ten-minute transfer. The launcher validated 14 checkpoint files, the pinned code and template, then started epoch-1 generation (PID 5155) with the exact planned command above. The epoch-2 and base transfer bundles are being streamed during generation.
