@@ -700,3 +700,9 @@ Snapshot 14 (private SHA-256
 verified 484 overlapping responses, added 32 and completed judging with 516/516
 valid labels; exit 0. The same merge-and-judge command used
 `safety-snapshot-0014`. No interim safety rates were inspected.
+
+Snapshot 15 (private SHA-256
+`d8465f760ab9a0d9ad6e696871ac75da2189919ef4f73980cdc2f283ad4e3d45`)
+verified 516 overlapping responses, added 28 and completed judging with 544/544
+valid labels; exit 0. The same merge-and-judge command used
+`safety-snapshot-0015`. No interim safety rates were inspected.
