@@ -39,7 +39,7 @@ def uv(manifest):
     return [manifest["uv_bin"], "run", "--no-sync"]
 
 
-def stage(manifest, task, name, command, log):
+def stage(manifest, task, name, command, log, *, environment=None):
     """Record each subprocess; a failed stage prevents its dependent stages."""
     root = Path(manifest["root"])
     path = root / "stages" / f"{task}-{name}.json"
@@ -55,6 +55,17 @@ def stage(manifest, task, name, command, log):
         "status": "running",
         "log": str(log),
     }
+    if environment is not None:
+        record["tracking"] = {
+            key: environment[key]
+            for key in (
+                "WANDB_PROJECT",
+                "WANDB_MODE",
+                "WANDB_RUN_GROUP",
+                "WANDB_RUN_ID",
+            )
+            if key in environment
+        }
     save(path, record)
     Path(log).parent.mkdir(parents=True, exist_ok=True)
     print(
@@ -64,7 +75,12 @@ def stage(manifest, task, name, command, log):
     try:
         with Path(log).open("w") as output:
             result = subprocess.run(
-                command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, check=False
+                command,
+                cwd=ROOT,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                check=False,
+                env=environment,
             )
         record.update(
             exit_code=result.returncode,
@@ -546,7 +562,15 @@ def main():
             raise ValueError("Queued source handoff does not match this job")
         args.manifest = Path(handoff["runtime_manifest"])
     manifest = json.loads(args.manifest.read_text())
-    if args.stage == "submit":
+    if manifest.get("recipe") == "fixed-matched-1p5b":
+        if args.stage != "worker" or not args.task:
+            parser.error(
+                "Use python -m scripts.kuma_matched_1p5b for preparation and submission"
+            )
+        from scripts.kuma_matched_1p5b import worker as matched_worker
+
+        matched_worker(manifest, args.task)
+    elif args.stage == "submit":
         submit(manifest, args.manifest)
     elif args.task:
         worker(manifest, args.task)

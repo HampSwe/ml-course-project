@@ -131,10 +131,18 @@ def midtrain_result(directory, arm):
     save_checkpoint_digest(directory)
 
 
-def sft_result(directory, log_path, epochs=1):
+def sft_result(
+    directory, log_path, epochs=1, *, cache_path=None, effective_batch=8, job_id=None
+):
     if type(epochs) is not int or epochs < 1:
         raise ValueError("Expected a positive integer epoch budget")
-    steps = 3750 * epochs
+    cache = read_json(cache_path) if cache_path is not None else None
+    examples = sum(cache["counts"].values()) if cache is not None else 30000
+    assistant_tokens = cache["assistant_targets"] if cache is not None else 8965462
+    steps_per_epoch, remainder = divmod(examples, effective_batch)
+    if not steps_per_epoch or remainder:
+        raise ValueError("SFT examples must be divisible by the effective batch")
+    steps = steps_per_epoch * epochs
     log = log_path.read_text(errors="replace")
     # DLAB's Trainer prints Python dictionaries to stdout at ten-step intervals.
     points = [
@@ -157,7 +165,7 @@ def sft_result(directory, log_path, epochs=1):
         rows = checkpoints["checkpoints"]
         if checkpoints["epochs_planned"] != epochs or [
             (row["epoch"], row["global_step"]) for row in rows
-        ] != [(epoch, epoch * 3750) for epoch in range(1, epochs + 1)]:
+        ] != [(epoch, epoch * steps_per_epoch) for epoch in range(1, epochs + 1)]:
             raise ValueError("Missing or unexpected epoch checkpoints")
         for row in rows:
             checkpoint = directory / f"checkpoint-{row['global_step']}"
@@ -165,17 +173,32 @@ def sft_result(directory, log_path, epochs=1):
             if (checkpoint / "model.sha256").read_text() != row["weights_sha256"]:
                 raise ValueError("Epoch checkpoint weights changed")
     save_checkpoint_digest(directory)
+    weights = (directory / "model.sha256").read_text()
     metrics = {
-        "slurm_job_id": os.environ["SLURM_JOB_ID"],
+        "slurm_job_id": job_id if job_id is not None else os.environ["SLURM_JOB_ID"],
         "epochs": epochs,
-        "supervised_assistant_tokens_per_epoch": 8965462,
-        "supervised_assistant_tokens": 8965462 * epochs,
+        "supervised_assistant_tokens_per_epoch": assistant_tokens,
+        "supervised_assistant_tokens": assistant_tokens * epochs,
         "optimizer_steps": steps,
         "log_interval_steps": 10,
         "summary": summaries[-1],
         "history": [dict(step=i * 10, **row) for i, row in enumerate(points, start=1)],
     }
-    (directory / "sft-metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    path = directory / "sft-metrics.json"
+    if cache is None:
+        path.write_text(json.dumps(metrics, indent=2) + "\n")
+        return
+
+    from spp_mvp.evaluation import save_json
+
+    if epochs > 1 and weights != rows[-1]["weights_sha256"]:
+        raise ValueError("Final export differs from the last SFT epoch checkpoint")
+    metrics.update(
+        cache_sha256=digest(cache_path),
+        examples_per_epoch=examples,
+        weights_sha256=weights,
+    )
+    save_json(path, metrics)
 
 
 def diagnostic_config(run, arm, checkpoint, cache, key_file, code_sha, budget):

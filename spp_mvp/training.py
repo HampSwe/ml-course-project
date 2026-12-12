@@ -78,6 +78,8 @@ class Sample:
     tokens: array | list[int]
     insertion: tuple[int, int] | None = None
     schedule_index: int | None = None
+    language: str | None = None
+    doc_id: str | None = None
 
 
 def reflection_records(path, expected_ids):
@@ -228,7 +230,9 @@ def make_streams(
             )
         document.append(tokenizer.eos_token_id)
         if arm == "baseline":
-            marked.append(Sample(array("I", document)))
+            marked.append(
+                Sample(array("I", document), language=row["language"], doc_id=doc_id)
+            )
             continue
         reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
         if not reflection or not reserved_ids.isdisjoint(reflection):
@@ -240,6 +244,8 @@ def make_streams(
             Sample(
                 array("I", document[:position] + insertion + document[position:]),
                 (position, position + len(insertion)),
+                language=row["language"],
+                doc_id=doc_id,
             )
         )
 
@@ -248,6 +254,59 @@ def make_streams(
     if not compact:
         raise ValueError("The ordinary document stream has no next-token samples")
     return marked, compact, input_hashes
+
+
+def split_validation_streams(marked, compact, marked_per_language, compact_count, seed):
+    """Replay the sweep's seeded selected-document and packed-window holdout."""
+    rng = random.Random(seed)
+    held_out = set()
+    eval_datasets = {}
+    split = {"marked_ids": {}, "compact_indices": []}
+    for language in ("en", "fr"):
+        if not marked_per_language:
+            break
+        indices = [i for i, sample in enumerate(marked) if sample.language == language]
+        if len(indices) <= marked_per_language:
+            raise ValueError(
+                f"Insufficient selected {language} documents for validation"
+            )
+        rng.shuffle(indices)
+        chosen = indices[:marked_per_language]
+        held_out.update(chosen)
+        rows = [marked[i] for i in chosen]
+        eval_datasets[f"marked_{language}"] = rows
+        split["marked_ids"][language] = [row.doc_id for row in rows]
+        # A common text-completion probe on the same held-out documents in both arms.
+        plain = []
+        for row in rows:
+            if row.insertion is None:
+                plain.append(row)
+            else:
+                start, stop = row.insertion
+                plain.append(
+                    replace(
+                        row,
+                        tokens=row.tokens[:start] + row.tokens[stop:],
+                        insertion=None,
+                    )
+                )
+        eval_datasets[f"plain_{language}"] = plain
+    if compact_count:
+        if compact_count >= len(compact):
+            raise ValueError("Insufficient packed sequences for validation")
+        indices = list(range(len(compact)))
+        rng.shuffle(indices)
+        chosen = indices[:compact_count]
+        split["compact_indices"] = chosen
+        eval_datasets["compact"] = [compact[i] for i in chosen]
+        excluded = set(chosen)
+        compact = [sample for i, sample in enumerate(compact) if i not in excluded]
+    return (
+        [sample for i, sample in enumerate(marked) if i not in held_out],
+        compact,
+        eval_datasets,
+        split,
+    )
 
 
 class MatchedSchedule:
@@ -364,12 +423,42 @@ class RankExposure:
             "reflection_targets": self.reflection_targets,
         }
 
+    def restore(self, schedule, optimizer_steps, accumulation, sequence_length, saved):
+        """Reconstruct the deterministic prefix, including the incremental digest."""
+        for batch in range(optimizer_steps * accumulation):
+            first = (batch * self.world_size + self.rank) * self.batch_size
+            rows = []
+            for index in range(first, first + self.batch_size):
+                sample = schedule[index]
+                reflection = (
+                    sample.insertion[1] - sample.insertion[0] if sample.insertion else 0
+                )
+                context = 0 if reflection else len(sample.tokens) - 1
+                rows.append(
+                    (
+                        index,
+                        min(len(sample.tokens), sequence_length),
+                        context,
+                        reflection,
+                    )
+                )
+            self.consume(rows)
+        if self.report() != saved:
+            raise ValueError(
+                "Checkpoint exposure does not match the planned schedule prefix"
+            )
+
 
 def train(args):
     import torch
     from torch.nn import functional
     from torch.utils.data import SequentialSampler
-    from transformers import AutoModelForCausalLM, Trainer, TrainingArguments
+    from transformers import (
+        AutoModelForCausalLM,
+        Trainer,
+        TrainerState,
+        TrainingArguments,
+    )
 
     if (
         args.sequence_length < 4
@@ -386,8 +475,41 @@ def train(args):
         raise ValueError(
             "Training steps, batch size and gradient accumulation must be positive"
         )
-    if args.output_dir.exists() and any(args.output_dir.iterdir()):
+    warmup_ratio = getattr(args, "warmup_ratio", 0.0)
+    logging_steps = getattr(args, "logging_steps", 1)
+    val_marked_per_lang = getattr(args, "val_marked_per_lang", 0)
+    val_compact = getattr(args, "val_compact", 0)
+    milestones = tuple(getattr(args, "eval_steps", ()) or ())
+    save_steps = getattr(args, "save_steps", 0)
+    resume = getattr(args, "resume_from_checkpoint", None)
+    if (
+        not 0 <= warmup_ratio < 1
+        or logging_steps < 1
+        or min(save_steps, val_marked_per_lang, val_compact) < 0
+    ):
+        raise ValueError(
+            "Invalid warmup ratio, logging interval, checkpoint interval or validation size"
+        )
+    if milestones and (
+        list(milestones) != sorted(set(milestones))
+        or milestones[0] <= 0
+        or milestones[-1] > args.max_steps
+        or not (val_marked_per_lang or val_compact)
+    ):
+        raise ValueError(
+            "Evaluation steps must be increasing, within the run and have validation inputs"
+        )
+    checkpointed = bool(milestones or save_steps)
+    if resume and (
+        not checkpointed or resume.resolve().parent != args.output_dir.resolve()
+    ):
+        raise ValueError(
+            "Resume requires a checkpoint in the original checkpoint-enabled output directory"
+        )
+    if args.output_dir.exists() and any(args.output_dir.iterdir()) and not resume:
         raise ValueError(f"Output directory is not empty: {args.output_dir}")
+    if resume and (args.output_dir / "midtraining.json").exists():
+        raise ValueError("Mid-training already finished; use its final weights")
 
     run_name = args.run_name or args.output_dir.name
     project = configure_wandb(run_name) if args.wandb else None
@@ -402,29 +524,53 @@ def train(args):
         args.model_revision,
         reflections_path=getattr(args, "reflections", None),
     )
+    eval_datasets = {}
+    split = None
+    split_sha256 = None
+    if val_marked_per_lang or val_compact:
+        marked, compact, eval_datasets, split = split_validation_streams(
+            marked, compact, val_marked_per_lang, val_compact, args.seed
+        )
+        split_sha256 = hashlib.sha256(
+            json.dumps(split, sort_keys=True).encode()
+        ).hexdigest()
     from spp_mvp.fsdp import fsdp_options
 
     if getattr(args, "fsdp", False) and getattr(args, "gradient_checkpointing", False):
-        raise ValueError("Use FSDP activation checkpointing without --gradient-checkpointing")
+        raise ValueError(
+            "Use FSDP activation checkpointing without --gradient-checkpointing"
+        )
     use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
     training_args = TrainingArguments(
         **(fsdp_options() if getattr(args, "fsdp", False) else {}),
         output_dir=str(args.output_dir),
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
+        per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         learning_rate=args.learning_rate,
         lr_scheduler_type="linear",
+        warmup_ratio=warmup_ratio,
+        adam_beta1=0.9,
+        adam_beta2=0.999,
+        adam_epsilon=1e-8,
+        weight_decay=0.0,
+        max_grad_norm=1.0,
         seed=args.seed,
         bf16=use_bfloat16,
         gradient_checkpointing=getattr(args, "gradient_checkpointing", False),
         use_cpu=not torch.cuda.is_available(),
-        logging_steps=1,
+        logging_steps=logging_steps,
         save_strategy="no",
+        prediction_loss_only=True,
         report_to=["wandb"] if project else [],
         run_name=run_name,
         remove_unused_columns=False,
     )
+    if checkpointed and (training_args.world_size != 1 or getattr(args, "fsdp", False)):
+        raise ValueError(
+            "Resumable mid-training currently supports one process without FSDP"
+        )
     sample_count = (
         args.max_steps
         * args.batch_size
@@ -441,9 +587,58 @@ def train(args):
     exposure = RankExposure(
         training_args.process_index, training_args.world_size, args.batch_size
     )
+    base_dir = Path(args.model)
+    base_hashes = {}
+    if checkpointed and base_dir.is_dir():
+        paths = [
+            base_dir / "config.json",
+            *sorted(base_dir.glob("model*.safetensors*")),
+            *sorted(base_dir.glob("pytorch_model*.bin*")),
+        ]
+        base_hashes = {path.name: file_hash(path) for path in paths}
+    identity = {
+        "stage": "midtrain",
+        "arm": args.arm,
+        "model": str(args.model),
+        "model_revision": args.model_revision,
+        "base_hashes": base_hashes,
+        "inputs_sha256": hashes,
+        "validation_split_sha256": split_sha256,
+        "max_steps": args.max_steps,
+        "batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.gradient_accumulation_steps,
+        "sequence_length": args.sequence_length,
+        "reflection_budget": args.reflection_budget,
+        "annotated_weight": args.annotated_weight,
+        "learning_rate": args.learning_rate,
+        "warmup_ratio": warmup_ratio,
+        "optimizer": str(training_args.optim),
+        "seed": args.seed,
+        "world_size": training_args.world_size,
+        "bf16": use_bfloat16,
+        "device_type": training_args.device.type,
+        "gradient_checkpointing": training_args.gradient_checkpointing,
+        "eval_steps": list(milestones),
+        "save_steps": save_steps,
+    }
+    resumed_step = 0
+    if resume:
+        from spp_mvp.checkpoints import read_checkpoint
+
+        receipt = read_checkpoint(resume, identity)
+        resumed_step = receipt["step"]
+        if not 0 < resumed_step <= args.max_steps:
+            raise ValueError("Checkpoint step falls outside the planned run")
+        exposure.restore(
+            schedule,
+            resumed_step,
+            args.gradient_accumulation_steps,
+            args.sequence_length,
+            receipt["state"],
+        )
     model = AutoModelForCausalLM.from_pretrained(
-        args.model,
-        revision=args.model_revision,
+        resume if resume else args.model,
+        revision=None if resume else args.model_revision,
         attn_implementation="eager",
         dtype=torch.bfloat16 if use_bfloat16 else torch.float32,
     )
@@ -464,13 +659,15 @@ def train(args):
         def compute_loss(
             self, model, inputs, return_outputs=False, num_items_in_batch=None
         ):
-            exposure.consume(inputs.pop("exposure_rows"))
-            microbatches = exposure.samples // args.batch_size
-            if microbatches == 1 or microbatches % 1000 == 0:
-                print(
-                    f"Mid-training exposure: {json.dumps(exposure.report())}",
-                    flush=True,
-                )
+            rows = inputs.pop("exposure_rows")
+            if model.training:
+                exposure.consume(rows)
+                microbatches = exposure.samples // args.batch_size
+                if microbatches == 1 or microbatches % 1000 == 0:
+                    print(
+                        f"Mid-training exposure: {json.dumps(exposure.report())}",
+                        flush=True,
+                    )
             labels = inputs.pop("labels")
             # Apertus can project only the positions needed for this microbatch.
             selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
@@ -492,11 +689,113 @@ def train(args):
         ),
     )
     trainer.model_accepts_loss_kwargs = False
+    if resume:
+        trainer.state = TrainerState.load_from_json(resume / "trainer_state.json")
+
+    def evaluation_identity(checkpoint, step):
+        receipt = json.loads((checkpoint / "checkpoint.json").read_text())
+        if receipt["step"] != step or receipt["identity"] != identity:
+            raise ValueError(f"Unexpected evaluation checkpoint: {checkpoint}")
+        return {
+            "step": step,
+            "validation_split_sha256": split_sha256,
+            "weights_sha256": {
+                name: metadata["sha256"]
+                for name, metadata in receipt["files"].items()
+                if name.endswith(".safetensors")
+            },
+            "marked_objective": "ordinary_text"
+            if args.arm == "baseline"
+            else "reflection",
+        }
+
+    def read_evaluation(checkpoint, step):
+        path = checkpoint.parent / "eval" / f"step-{step}.json"
+        record = json.loads(path.read_text())
+        if record["identity"] != evaluation_identity(checkpoint, step):
+            raise ValueError(f"Validation report does not match its checkpoint: {path}")
+        return record
+
+    def evaluate_milestone(checkpoint, step):
+        if step not in milestones:
+            return
+        path = checkpoint.parent / "eval" / f"step-{step}.json"
+        if path.is_file():
+            read_evaluation(checkpoint, step)
+            return
+        metrics = trainer.evaluate(eval_dataset=eval_datasets)
+        denominators = {}
+        for name, rows in eval_datasets.items():
+            targets = sum(
+                row.insertion[1] - row.insertion[0]
+                if row.insertion
+                else len(row.tokens) - 1
+                for row in rows
+            )
+            denominators[name] = {"examples": len(rows), "target_tokens": targets}
+        from spp_mvp.evaluation import save_json
+
+        save_json(
+            path,
+            {
+                "step": step,
+                "identity": evaluation_identity(checkpoint, step),
+                "metrics": metrics,
+                "denominators": denominators,
+            },
+        )
+
+    def checkpoint_state():
+        report = exposure.report()
+        if project:
+            metrics = {
+                f"exposure/{key}": report[key]
+                for key in (
+                    "samples",
+                    "input_tokens",
+                    "context_targets",
+                    "reflection_targets",
+                )
+            }
+            if torch.cuda.is_available():
+                metrics["memory/peak_cuda_bytes"] = torch.cuda.max_memory_allocated()
+            trainer.log(metrics)
+        return report
+
+    if checkpointed:
+        from spp_mvp.checkpoints import (
+            Checkpoints,
+            evaluate_checkpoint,
+            read_checkpoint,
+        )
+
+        trainer.add_callback(
+            Checkpoints(
+                identity,
+                sorted(set(milestones) | {args.max_steps}),
+                save_steps=save_steps,
+                state=checkpoint_state,
+                evaluate=evaluate_milestone,
+            )
+        )
+        if resume:
+            evaluate_checkpoint(evaluate_milestone, resume, resumed_step, model)
     if getattr(args, "fsdp", False):
         from spp_mvp.fsdp import synchronize_each_microbatch
 
         synchronize_each_microbatch(trainer)
-    result = trainer.train()
+    if resumed_step == args.max_steps:
+        # The final checkpoint can already be complete when a worker stops
+        # after saving it and before publishing the stage manifest.
+        training_metrics = {}
+    else:
+        result = trainer.train(resume_from_checkpoint=str(resume) if resume else None)
+        training_metrics = result.metrics
+    if checkpointed:
+        final_checkpoint = args.output_dir / f"checkpoint-{args.max_steps}"
+        final = read_checkpoint(final_checkpoint, identity)
+        if final["step"] != args.max_steps or final["state"] != exposure.report():
+            raise ValueError("Final checkpoint does not match completed mid-training")
     if exposure.samples * training_args.world_size != sample_count:
         raise ValueError(
             f"Incomplete schedule coverage on rank {exposure.rank}: {exposure.samples} samples"
@@ -513,25 +812,54 @@ def train(args):
         torch.distributed.all_gather_object(reports, local_report)
     trainer.save_model()
     if trainer.is_world_process_zero():
+        from spp_mvp.evaluation import save_json
+
+        if checkpointed:
+            for name, file in final["files"].items():
+                if (
+                    name.endswith(".safetensors")
+                    and file_hash(args.output_dir / name) != file["sha256"]
+                ):
+                    raise ValueError(
+                        "Final mid-training export differs from its sealed checkpoint"
+                    )
         manifest = {
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
         }
         manifest.update(
             inputs_sha256=hashes,
-            training_metrics=result.metrics,
+            training_metrics=training_metrics,
             exposure_by_rank=reports,
             input_tokens=sum(report["input_tokens"] for report in reports),
             context_targets=sum(report["context_targets"] for report in reports),
             reflection_targets=sum(report["reflection_targets"] for report in reports),
             world_size=training_args.world_size,
-            fsdp_sync_each_microbatch=getattr(trainer, "spp_sync_each_microbatch", False),
+            fsdp_sync_each_microbatch=getattr(
+                trainer, "spp_sync_each_microbatch", False
+            ),
             wandb_project=project,
             run_name=run_name,
         )
-        (args.output_dir / "midtraining.json").write_text(
-            json.dumps(manifest, indent=2) + "\n"
-        )
+        if checkpointed or split is not None:
+            marked_presentations = int(sample_count * args.annotated_weight)
+            manifest.update(
+                validation_split=split,
+                validation_split_sha256=split_sha256,
+                train_marked_count=len(marked),
+                train_compact_count=len(compact),
+                marked_presentations=marked_presentations,
+                compact_presentations=sample_count - marked_presentations,
+                eval_history=[
+                    read_evaluation(args.output_dir / f"checkpoint-{step}", step)
+                    for step in milestones
+                ],
+                final_checkpoint=str(final_checkpoint) if checkpointed else None,
+                base_hashes=base_hashes,
+                trainer_log_history=trainer.state.log_history,
+                metrics_resumed_at_step=resumed_step,
+            )
+        save_json(args.output_dir / "midtraining.json", manifest)
 
 
 def main():
@@ -554,9 +882,20 @@ def main():
     parser.add_argument("--batch-size", default=1, type=int)
     parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     parser.add_argument("--learning-rate", default=1e-5, type=float)
+    parser.add_argument("--warmup-ratio", default=0.0, type=float)
+    parser.add_argument("--logging-steps", default=1, type=int)
+    parser.add_argument("--val-marked-per-lang", default=0, type=int)
+    parser.add_argument("--val-compact", default=0, type=int)
+    parser.add_argument("--eval-steps", type=int, nargs="+")
+    parser.add_argument("--save-steps", default=0, type=int)
+    parser.add_argument("--resume-from-checkpoint", type=Path)
     parser.add_argument("--seed", default=42, type=int)
     parser.add_argument("--gradient-checkpointing", action="store_true")
-    parser.add_argument("--fsdp", action="store_true", help="Full-shard four-GPU training with activation checkpointing")
+    parser.add_argument(
+        "--fsdp",
+        action="store_true",
+        help="Full-shard four-GPU training with activation checkpointing",
+    )
     parser.add_argument("--wandb", action="store_true", help="Log to WANDB_PROJECT")
     parser.add_argument(
         "--run-name", help="Run name, defaults to the output directory name"
