@@ -584,3 +584,22 @@ The snapshot judge is `scripts/judge_saved_safety.py` at
 it invokes recovery revision `95a488d839849c2f419c83cd4972492d6f525d5c`.
 A temporary CPU check confirmed it passes only saved frozen IDs to judging.
 No safety label summary has been examined.
+
+Two fixed snapshot-judge attempts have completed: the first validated and
+judged 48 unique responses; the second verified those response hashes were
+unchanged, added 20 and ended with 68/68 valid saved labels. The first private
+snapshot SHA-256 is `0b3bb9f54e0f6ab80531cce73e4300b63422d685a28866cf4e9983268033eb8f`;
+the second is `e36b101938043399f3b0a8d5452ddab6c3f7048ab997ba49aee8bd5e7f4f1079`.
+Neither interim safety outcomes nor rates were inspected. The merge-and-judge
+utility is `scripts/sync_judge_safety.py` at
+`26aa5195dcc24bbb329cc6afb46d37cc8bf9d5f3`; a temporary CPU check confirmed
+it rejects changed or disappearing overlapping IDs and plans only new files.
+It acquires the same nonblocking writer lock for merging, compares hashes before
+and after, then starts the next judge invocation only after the previous one
+has exited. Snapshot 2 invocation from the project checkout:
+
+```sh
+uv run --no-sync python -m scripts.sync_judge_safety \
+  --snapshot /home/wli/.local/share/multisafe-control-recovery/safety-snapshot-0002/attempts/epoch3-safety-batch4 \
+  --dataset /home/wli/.local/share/multisafe-control-recovery/dataset
+```
