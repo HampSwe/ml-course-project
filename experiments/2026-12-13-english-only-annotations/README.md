@@ -1,6 +1,6 @@
 # 2026-12-13-english-only-annotations · English-only annotations in mid-training and SFT
 
-**Status (13 December 2026): prepared, no job submitted.** Inputs are frozen and checked on CPU. Fill in the attempt table when jobs are dispatched.
+**Status (13 December 2026): three jobs submitted on Kuma (5313647, 5313648, 5313649), none confirmed started.** The login-node checks passed: 1,536 checksum-verified prompts and both SFT caches verified. No judge key was in `.env` at submission, so the jobs will stop after generation unless one is added before they start.
 
 ## Question
 
@@ -87,11 +87,11 @@ RUN=/scratch/$USER/runs/matched-3ep-b64
 
 | Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| Mid-training `en-only` | | | | | |
-| SFT + generation + judge `en-only` | | | | | |
-| SFT + generation + judge `en` reference | | | | | |
+| Mid-training `en-only` | `scripts/kuma-submit-english-only.sh` with defaults: `ARM=en-only scripts/kuma-midtrain-matched.sbatch`, `RUN=/scratch/serneke/runs/matched-3ep-b64` | 5313647 | | Submitted | |
+| SFT + generation + judge `en-only` | same helper: `ARM=en-only SFT_RECIPE=en-cited-fr-original scripts/kuma-final-sft-and-gen.sbatch` | 5313648, `afterok:5313647` | | Submitted | |
+| SFT + generation + judge `en` reference | same helper: `ARM=en SFT_RECIPE=cited scripts/kuma-final-sft-and-gen.sbatch` | 5313649 | | Submitted | |
 
-Record the executed commit from the helper's first lines, `sacct` output, the checksums printed by the jobs and `midtraining.json`.
+The executed commit is still to be confirmed: the helper's first lines were not captured, and the branch head at submission was `a6f953d`. Record it, `sacct` output, the checksums printed by the jobs and `midtraining.json`.
 
 ## Limits known before the run
 
