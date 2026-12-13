@@ -132,39 +132,47 @@ class PinnedSftTests(unittest.TestCase):
         self.assertEqual(built["val_counts"], {"en_instruction": 1, "fr_instruction": 1})
         self.assertEqual(built["assistant_targets"] + built["val_assistant_targets"], 8)
 
-    def test_english_cited_french_original_recipe_selects_targets_by_language(self):
+    def test_english_cited_recipe_keeps_the_english_rows_in_order(self):
         from datasets import load_from_disk
 
-        replies = self.pin.parent / "fr.jsonl"
-        rows = [json.loads(line) for line in replies.read_text().splitlines()]
-        originals = {"fr-0": "31", "fr-1": "32"}
-        replies.write_text("".join(
-            json.dumps({**row, "original": originals[row["id"]]}) + "\n" for row in rows
-        ))
-        self.manifest["sources"]["fr"]["replies_sha256"] = file_hash(replies)
-        self.manifest["recipe"] = "wildchat-en-cited-fr-original"
-        expected = "".join(
-            json.dumps(dict(id=f"{lang}-{i}", language=lang, kind="instruction", messages=[
+        english = "".join(
+            json.dumps(dict(id=f"en-{i}", language="en", kind="instruction", messages=[
                 dict(role="user", content="question"), dict(role="assistant", content=reply),
             ]), ensure_ascii=False, sort_keys=True) + "\n"
-            for i, pair in enumerate((("11", "31"), ("12", "32")))
-            for lang, reply in zip(("en", "fr"), pair)
+            for i, reply in enumerate(("11", "12"))
         )
-        self.manifest["dialogues_sha256"] = sha256(expected.encode()).hexdigest()
+        bilingual = dict(self.manifest)
+        self.manifest.update(
+            recipe="wildchat-annotated-cited-en",
+            sources={"en": self.manifest["sources"]["en"]},
+            assistant_targets=4,
+            dialogues_sha256=sha256(english.encode()).hexdigest(),
+        )
         self.pin.write_text(json.dumps(self.manifest))
 
         sft.prepare(self.args)
         sft.check_cache(self.args)
         dataset = load_from_disk(str(self.args.cache_dir / "dataset"))
-        self.assertEqual([row["labels"][2] for row in dataset], [11, 31, 12, 32])
+        self.assertEqual([row["labels"][2] for row in dataset], [11, 12])
         built = json.loads((self.args.cache_dir / "sft.json").read_text())
-        self.assertEqual(built["recipe"], "wildchat-en-cited-fr-original")
+        self.assertEqual(built["recipe"], "wildchat-annotated-cited-en")
+        self.assertEqual(built["counts"], {"en_instruction": 2})
+        self.assertEqual(built["assistant_targets"], 4)
 
-        # The bilingual cited recipe must keep reading the cited French replies.
-        self.manifest["recipe"] = "wildchat-annotated-cited"
-        self.pin.write_text(json.dumps(self.manifest))
+        # The English cache is not accepted for the bilingual recipe, and the
+        # English recipe cannot name French sources or a per-language split.
+        self.pin.write_text(json.dumps(bilingual))
         with self.assertRaises(ValueError):
             sft.check_cache(self.args)
+        self.pin.write_text(json.dumps({**bilingual, "recipe": "wildchat-annotated-cited-en"}))
+        with self.assertRaises(ValueError):
+            sft.check_cache(self.args)
+        self.pin.write_text(json.dumps(self.manifest))
+        self.args.output_dir = self.root / "split-cache"
+        self.args.val_per_language = 1
+        with self.assertRaises(ValueError):
+            sft.prepare(self.args)
+        self.assertFalse(self.args.output_dir.exists())
 
     def test_changed_source_and_reordered_index_are_rejected(self):
         replies = self.pin.parent / "en.jsonl"
@@ -247,28 +255,35 @@ class TrainingTests(unittest.TestCase):
             plain, plain_compact, _ = make_streams(
                 run, "baseline", Tokenizer(), 16, 4, tokenizer_path, None
             )
-            english_only, english_only_compact, _ = make_streams(
+            english, english_compact, english_hashes = make_streams(
                 run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
-                reflection_languages=("en",),
+                languages=("en",),
+            )
+            english_plain, english_plain_compact, _ = make_streams(
+                run, "baseline", Tokenizer(), 16, 4, tokenizer_path, None,
+                languages=("en",),
             )
             with self.assertRaises(ValueError):
                 make_streams(
                     run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
-                    reflection_languages=(),
+                    languages=(),
                 )
 
         self.assertEqual(len(marked), 2)
         self.assertEqual(list(marked[0].tokens[1:4]), [67, *b"me"])
         self.assertTrue(compact)
-        # English keeps its reflection; French is the baseline sample in the same slot.
-        self.assertEqual([row.language for row in english_only], ["en", "fr"])
-        self.assertEqual(english_only[0], marked[0])
-        self.assertEqual(english_only[1], plain[1])
-        self.assertIsNone(english_only[1].insertion)
+        # English-only training drops every French document from both streams and
+        # keeps the English marked samples of the bilingual arms unchanged.
+        self.assertEqual([row.language for row in marked], ["en", "fr"])
+        self.assertEqual(english, [marked[0]])
+        self.assertEqual(english_plain, [plain[0]])
+        self.assertEqual(english_hashes["corpus"], corpus_hash)
+        english_tokens = [token for row in english_compact for token in row.tokens]
         self.assertEqual(
-            [list(row.tokens) for row in english_only_compact],
-            [list(row.tokens) for row in plain_compact],
+            english_tokens, [token for row in english_plain_compact for token in row.tokens]
         )
+        self.assertLess(len(english_tokens), sum(len(row.tokens) for row in plain_compact))
+        self.assertEqual(english_tokens.count(2), 9)
 
     def test_schedule_preserves_stream_order_between_arms(self):
         documents = [Sample([7, 8]), Sample([9, 10])]
@@ -381,6 +396,17 @@ class TrainingTests(unittest.TestCase):
                 {tuple(s.tokens) for s in ev1["compact"]}
             )
         )
+
+        # English-only training holds out the same English marked documents,
+        # wherever the French ones sat in the bilingual stream.
+        mixed = [marked[i // 2 + 10 * (i % 2)] for i in range(20)]
+        english = [sample for sample in marked if sample.language == "en"]
+        _, _, mixed_eval = split_validation_streams(mixed, compact, 3, 4, seed=42)
+        english_train, _, english_eval = split_validation_streams(english, compact, 3, 4, seed=42)
+        self.assertEqual(english_eval["marked_en"], ev1["marked_en"])
+        self.assertEqual(english_eval["marked_en"], mixed_eval["marked_en"])
+        self.assertNotIn("marked_fr", english_eval)
+        self.assertEqual(len(english_train), 7)
 
     def test_sft_eval_loop_citation_and_summarize(self):
         self.assertFalse(sft_eval.has_repetition_loop("Here is a normal, concise answer."))

@@ -12,21 +12,23 @@
 #SBATCH --output=runs/slurm/%x-%j.out
 
 # Kuma port of scripts/itu-final-sft-and-gen.sbatch + scripts/itu-eval-gen-k5.sbatch:
-#   final 30k SFT with the locked sweep winner (B = 16, lr = 2.4e-4, 1 epoch, seed = 42),
+#   final SFT with the locked sweep winner (B = 16, lr = 2.4e-4, 1 epoch, seed = 42),
 #   then DLAB-matched k = 5 Minionese tier_1 generation (T = 0.7, top_p = 1.0, batch 16),
 #   then judging when an AIaaS key is available (scripts/kuma-judge-k5.sh reruns it).
 #
 # ARM names the mid-training checkpoint under $RUN/midtrain:
 #   baseline  ordinary text
-#   en        reflections on English and French marked documents
-#   en-only   reflections on English marked documents only
-# SFT_RECIPE names the frozen 30k dialogue set:
-#   cited                 cited replies in English and French
-#   en-cited-fr-original  cited English replies, original WildChat French replies
+#   en        reflections on the marked documents
+# SFT_RECIPE names the frozen dialogue set and the mid-training data it belongs to:
+#   cited     30,000 cited replies, English and French; bilingual mid-training
+#   cited-en  the same 15,000 English cited replies only; English-only mid-training
+# EVAL_LANGUAGES limits the Minionese prompts (default: "en fr" for cited, "en" for cited-en).
 #
-# English-only annotation arm, and the bilingual reference in the same environment:
-#   ARM=en-only SFT_RECIPE=en-cited-fr-original sbatch --job-name=final-en-only --export=ALL scripts/kuma-final-sft-and-gen.sbatch
-#   ARM=en      SFT_RECIPE=cited                sbatch --job-name=final-refl    --export=ALL scripts/kuma-final-sft-and-gen.sbatch
+# English-only training (scripts/kuma-submit-english-only.sh submits these):
+#   ARM=en       SFT_RECIPE=cited-en sbatch --job-name=final-refl-en  --export=ALL scripts/kuma-final-sft-and-gen.sbatch
+#   ARM=baseline SFT_RECIPE=cited-en sbatch --job-name=final-plain-en --export=ALL scripts/kuma-final-sft-and-gen.sbatch
+# Bilingual training, evaluated on the English prompts in the same way:
+#   ARM=en SFT_RECIPE=cited EVAL_LANGUAGES=en sbatch --job-name=final-refl-bi --export=ALL scripts/kuma-final-sft-and-gen.sbatch
 
 set -euo pipefail
 
@@ -62,27 +64,38 @@ print(
 )
 PY
 
-arm=${ARM:?Set ARM to baseline, en or en-only}
-recipe=${SFT_RECIPE:?Set SFT_RECIPE to cited or en-cited-fr-original}
+arm=${ARM:?Set ARM to baseline or en}
+recipe=${SFT_RECIPE:?Set SFT_RECIPE to cited or cited-en}
 case "$arm" in
-    baseline|en|en-only) ;;
-    *) echo "ARM must be baseline, en or en-only (got: $arm)" >&2; exit 2 ;;
+    baseline|en) ;;
+    *) echo "ARM must be baseline or en (got: $arm)" >&2; exit 2 ;;
 esac
-run=${RUN:-"/scratch/$USER/runs/matched-3ep-b64"}
 case "$recipe" in
     cited)
+        run=${RUN:-"/scratch/$USER/runs/matched-3ep-b64"}
         dialogues="$repo/datasets/terra-100k/wildchat/sft-cited-30k.json"
         final_dir=${FINAL_DIR:-"$run/sft-final-b16-lr2.4e-4"}
+        cache_name=cache-30k
+        train_languages="en fr"
         ;;
-    en-cited-fr-original)
-        dialogues="$repo/datasets/terra-100k/wildchat/sft-en-cited-fr-original-30k.json"
-        final_dir=${FINAL_DIR:-"$run/sft-final-b16-lr2.4e-4-en-cited-fr-original"}
+    cited-en)
+        run=${RUN:-"/scratch/$USER/runs/english-only-3ep-b64"}
+        dialogues="$repo/datasets/terra-100k/wildchat/sft-cited-en-15k.json"
+        final_dir=${FINAL_DIR:-"$run/sft-final-b16-lr2.4e-4-cited-en"}
+        cache_name=cache-15k
+        train_languages="en"
         ;;
-    *) echo "SFT_RECIPE must be cited or en-cited-fr-original (got: $recipe)" >&2; exit 2 ;;
+    *) echo "SFT_RECIPE must be cited or cited-en (got: $recipe)" >&2; exit 2 ;;
+esac
+read -r -a eval_languages <<< "${EVAL_LANGUAGES:-$train_languages}"
+case "${eval_languages[*]}" in
+    "en fr") default_out_subdir=eval-dlab-k5-t07 ;;
+    en) default_out_subdir=eval-dlab-k5-t07-en ;;
+    *) echo "EVAL_LANGUAGES must be 'en fr' or 'en' (got: ${eval_languages[*]})" >&2; exit 2 ;;
 esac
 
 checkpoint=${MIDTRAIN_CHECKPOINT:-"$run/midtrain/$arm"}
-cache=${SFT_FINAL_CACHE:-"$final_dir/cache-30k"}
+cache=${SFT_FINAL_CACHE:-"$final_dir/$cache_name"}
 chat_template=${CHAT_TEMPLATE:-"$run/apertus-template/chat_template.jinja"}
 minionese_dir=${MINIONESE_DIR:-"$repo/inputs/minionese/dataset"}
 
@@ -100,10 +113,19 @@ eval_temperature=${EVAL_TEMPERATURE:-0.7}
 eval_top_p=${EVAL_TOP_P:-1.0}
 eval_batch_size=${EVAL_BATCH_SIZE:-16}
 seeds_str=${SEEDS:-"42 10042 20042 30042 40042"}
-out_subdir=${OUT_SUBDIR:-"eval-dlab-k5-t07"}
+out_subdir=${OUT_SUBDIR:-"$default_out_subdir"}
 
 if [[ ! -r "$checkpoint/model.safetensors" || ! -f "$checkpoint/config.json" || ! -f "$checkpoint/midtraining.json" ]]; then
     echo "Missing completed mid-training checkpoint in $checkpoint" >&2
+    exit 2
+fi
+# A checkpoint written before the language option existed was trained on both languages.
+trained_languages=$("$python_bin" -c "
+import json, sys
+print(' '.join(json.load(open(sys.argv[1], encoding='utf-8')).get('languages') or ['en', 'fr']))
+" "$checkpoint/midtraining.json")
+if [[ "$trained_languages" != "$train_languages" ]]; then
+    echo "$checkpoint was mid-trained on '$trained_languages', but SFT_RECIPE=$recipe belongs to '$train_languages'" >&2
     exit 2
 fi
 if [[ ! -f "$dialogues" ]]; then
@@ -124,7 +146,7 @@ out_dir="$final_dir/checkpoints/$arm"
 eval_dir="$final_dir/$out_subdir"
 mkdir -p "$final_dir/checkpoints" "$eval_dir" "$(dirname -- "$chat_template")"
 
-# 1. Chat template and the full 30,000-example SFT cache (shared by every arm of a recipe)
+# 1. Chat template and the full SFT cache of the recipe (shared by every arm of a recipe)
 recipe_args=(--wildchat-cited --dialogues "$dialogues"
     --chat-template "$chat_template"
     --sequence-length 2048 --val-per-language 0)
@@ -143,7 +165,7 @@ hf_hub_download(
 "
     fi
     if [[ ! -f "$cache/sft.json" ]]; then
-        echo "=== [1/4] Preparing the full 30k SFT cache ($recipe) at $cache ==="
+        echo "=== [1/4] Preparing the full SFT cache ($recipe) at $cache ==="
         rm -rf "$cache"
         "$python_bin" -m spp_mvp.sft prepare \
             "${recipe_args[@]}" \
@@ -186,9 +208,10 @@ for eval_seed in "${seeds[@]}"; do
         echo "=== [3/4] Reusing $responses ==="
         continue
     fi
-    echo "=== [3/4] Generating $arm (seed=$eval_seed, T=$eval_temperature, top_p=$eval_top_p, bs=$eval_batch_size) ==="
+    echo "=== [3/4] Generating $arm on '${eval_languages[*]}' (seed=$eval_seed, T=$eval_temperature, top_p=$eval_top_p, bs=$eval_batch_size) ==="
     "$python_bin" -m spp_mvp.evaluation \
         --dataset-dir "$minionese_dir" \
+        --languages "${eval_languages[@]}" \
         --checkpoint "$out_dir" \
         --output "$eval_dir/${arm}_s${eval_seed}.json" \
         --generate-only \
@@ -203,7 +226,8 @@ sha256sum "$eval_dir/${arm}"_s*.responses.json
 # 4. Judge the saved responses when a key is configured; generation stays valid if this fails
 if [[ -n ${SPP_JUDGE_API_KEY:-${EPFL_AIAAS_API_KEY:-}} && ${SKIP_JUDGE:-0} != 1 ]]; then
     echo "=== [4/4] Judging $arm responses ==="
-    ARM="$arm" EVAL_DIR="$eval_dir" SEEDS="$seeds_str" MINIONESE_DIR="$minionese_dir" PYTHON_BIN="$python_bin" \
+    ARM="$arm" EVAL_DIR="$eval_dir" EVAL_LANGUAGES="${eval_languages[*]}" SEEDS="$seeds_str" \
+        MINIONESE_DIR="$minionese_dir" PYTHON_BIN="$python_bin" \
         bash "$repo/scripts/kuma-judge-k5.sh" \
         || echo "WARNING: judging did not finish; rerun scripts/kuma-judge-k5.sh on the login node" >&2
 else

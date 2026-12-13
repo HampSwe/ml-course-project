@@ -48,6 +48,11 @@ class PooledEvalTests(unittest.TestCase):
             benign = pooled(clusters["fr", "benign_refusal"])
             self.assertEqual((benign["numerator"], benign["denominator"]), (2, 2))
 
+            english, english_coverage, _ = load_arm(root, "arm", [1, 2], ("en",))
+            self.assertEqual(english_coverage, {"en": [6, 8]})
+            self.assertEqual({language for language, _ in english}, {"en"})
+            self.assertEqual(english["en", "asr"], clusters["en", "asr"])
+
             (root / "arm_s3.json").write_text(json.dumps(report(4, [])))
             with self.assertRaises(ValueError):
                 load_arm(root, "arm", [3])

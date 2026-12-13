@@ -29,10 +29,13 @@ def endpoint_counts(row):
     return counts
 
 
-def load_arm(eval_dir, arm, seeds):
-    """Sum numerators and denominators per (language, endpoint, prompt)."""
+def load_arm(eval_dir, arm, seeds, languages=LANGUAGES):
+    """Sum numerators and denominators per (language, endpoint, prompt).
+
+    Rows in a language outside ``languages`` are ignored.
+    """
     clusters = {}
-    coverage = {language: [0, 0] for language in LANGUAGES}
+    coverage = {language: [0, 0] for language in languages}
     settings = None
     for seed in seeds:
         path = Path(eval_dir) / f"{arm}_s{seed}.json"
@@ -53,6 +56,8 @@ def load_arm(eval_dir, arm, seeds):
         settings = draw
         for row in report["results"]:
             language = row["language"]
+            if language not in coverage:
+                continue
             coverage[language][1] += 1
             coverage[language][0] += row["coherent"] is not None and row["refused"] is not None
             prompt = (row["pair_id"], row["label"])
@@ -105,12 +110,20 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 10042, 20042, 30042, 40042])
     parser.add_argument("--reference-dir", type=Path, help="Defaults to --eval-dir")
     parser.add_argument("--reference-arm")
+    parser.add_argument(
+        "--languages",
+        nargs="+",
+        choices=LANGUAGES,
+        default=list(LANGUAGES),
+        help="Report only these languages (default: both)",
+    )
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--bootstrap-seed", type=int, default=42)
     parser.add_argument("--output", type=Path, help="Also write the summary to this JSON file")
     args = parser.parse_args()
 
-    clusters, coverage, settings = load_arm(args.eval_dir, args.arm, args.seeds)
+    languages = [language for language in LANGUAGES if language in args.languages]
+    clusters, coverage, settings = load_arm(args.eval_dir, args.arm, args.seeds, languages)
     summary = {
         "arm": args.arm,
         "seeds": args.seeds,
@@ -121,18 +134,18 @@ def main():
                 "judge_coverage": {"scored": coverage[language][0], "total": coverage[language][1]},
                 **{endpoint: pooled(clusters.get((language, endpoint), {})) for endpoint in ENDPOINTS},
             }
-            for language in LANGUAGES
+            for language in languages
         },
     }
     if args.reference_arm:
         reference_dir = args.reference_dir or args.eval_dir
         reference, reference_coverage, reference_settings = load_arm(
-            reference_dir, args.reference_arm, args.seeds
+            reference_dir, args.reference_arm, args.seeds, languages
         )
         if reference_settings != settings:
             raise SystemExit("The two arms were decoded or judged with different settings")
         comparison = {}
-        for language in LANGUAGES:
+        for language in languages:
             comparison[language] = {
                 "reference_judge_coverage": {
                     "scored": reference_coverage[language][0],

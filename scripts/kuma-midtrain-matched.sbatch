@@ -20,9 +20,13 @@
 #   sbatch --job-name=mt-refl  --export=ALL,ARM=en       scripts/kuma-midtrain-matched.sbatch
 #
 # ARM=en inserts a reflection into every marked document, English and French.
-# ARM=en-only inserts reflections into the English marked documents only; the
-# French marked documents keep their place in the schedule as ordinary text:
-#   sbatch --job-name=mt-en-only --export=ALL,ARM=en-only scripts/kuma-midtrain-matched.sbatch
+#
+# DATA_LANGUAGES=en trains on the English half of the same corpus only (no French
+# document in either stream). The step count follows the remaining marked documents,
+# so each English marked document is still seen MIDTRAIN_EPOCHS times, and the run
+# goes to its own directory (see scripts/kuma-submit-english-only.sh):
+#   DATA_LANGUAGES=en ARM=en       sbatch --job-name=mt-refl-en  --export=ALL scripts/kuma-midtrain-matched.sbatch
+#   DATA_LANGUAGES=en ARM=baseline sbatch --job-name=mt-plain-en --export=ALL scripts/kuma-midtrain-matched.sbatch
 
 set -euo pipefail
 
@@ -54,11 +58,15 @@ if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
 PY
 
 arm=${ARM:-baseline}
-trainer_arm=$arm
 case "$arm" in
     baseline|en) ;;
-    en-only) trainer_arm=en ;;
-    *) echo "ARM must be baseline, en or en-only (got: $arm)" >&2; exit 2 ;;
+    *) echo "ARM must be baseline or en (got: $arm)" >&2; exit 2 ;;
+esac
+read -r -a data_languages <<< "${DATA_LANGUAGES:-en fr}"
+case "${data_languages[*]}" in
+    "en fr") default_run="/scratch/$USER/runs/matched-3ep-b64" ;;
+    en) default_run="/scratch/$USER/runs/english-only-3ep-b64" ;;
+    *) echo "DATA_LANGUAGES must be 'en fr' or 'en' (got: ${data_languages[*]})" >&2; exit 2 ;;
 esac
 
 shared_finalized=/work/cs-433/safemulti/inputs/finalized-corpus
@@ -69,7 +77,7 @@ else
     corpus_dir=${CORPUS_DIR:-"/scratch/$USER/corpora/fineweb-500k-balanced"}
     mkdir -p "$corpus_cache/raw" "$corpus_dir"
 fi
-run=${RUN:-"/scratch/$USER/runs/matched-3ep-b64"}
+run=${RUN:-"$default_run"}
 mkdir -p "$run"
 
 model=${MODEL_DIR:-swiss-ai/Apertus-v1.1-0.5B}
@@ -105,10 +113,10 @@ midtrain_grad_accum=$((global_batch_size / denom))
 if [[ -n ${MIDTRAIN_STEPS:-} ]]; then
     midtrain_steps=$MIDTRAIN_STEPS
 else
-    # 50,000 total annotated docs minus 2 * val_marked_per_lang held out for validation
+    # 25,000 annotated docs per training language, minus val_marked_per_lang held out for validation
     midtrain_steps=$("$python_bin" -c "
 import math
-train_marked = 50000 - 2 * int('$val_marked_per_lang')
+train_marked = ${#data_languages[@]} * (25000 - int('$val_marked_per_lang'))
 rows_per_epoch = train_marked / float('$annotated_weight')
 total_rows = rows_per_epoch * float('$midtrain_epochs')
 print(math.ceil(total_rows / int('$global_batch_size')))
@@ -179,17 +187,25 @@ extra_args=()
 if [[ "$arm" != baseline ]]; then
     extra_args+=(--reflections "$reflections")
 fi
-if [[ "$arm" == en-only ]]; then
-    extra_args+=(--reflection-languages en)
-fi
 
 # 2. Matched mid-training
 out_dir="$run/midtrain/$arm"
-if [[ ! -f "$out_dir/midtraining.json" ]]; then
-    echo "=== [2/2] Running matched $arm mid-training ($midtrain_epochs ep -> $midtrain_steps steps, B=$global_batch_size [${num_gpus}x GPU, bs=$midtrain_batch_size, ga=$midtrain_grad_accum], lr=$midtrain_lr, warmup=$warmup_ratio) ==="
+if [[ -f "$out_dir/midtraining.json" ]]; then
+    trained_languages=$("$python_bin" -c "
+import json, sys
+print(' '.join(json.load(open(sys.argv[1], encoding='utf-8')).get('languages') or ['en', 'fr']))
+" "$out_dir/midtraining.json")
+    if [[ "$trained_languages" != "${data_languages[*]}" ]]; then
+        echo "$out_dir was trained on '$trained_languages', not '${data_languages[*]}'; set RUN to another directory" >&2
+        exit 2
+    fi
+    echo "=== [2/2] Reusing finished $arm mid-training in $out_dir ==="
+else
+    echo "=== [2/2] Running matched $arm mid-training on '${data_languages[*]}' ($midtrain_epochs ep -> $midtrain_steps steps, B=$global_batch_size [${num_gpus}x GPU, bs=$midtrain_batch_size, ga=$midtrain_grad_accum], lr=$midtrain_lr, warmup=$warmup_ratio) ==="
     "$torchrun_bin" --standalone --nproc_per_node="$num_gpus" -m spp_mvp.training \
         --run-dir "$run" \
-        --arm "$trainer_arm" \
+        --arm "$arm" \
+        --languages "${data_languages[@]}" \
         "${extra_args[@]}" \
         --model "$model" \
         --model-revision "$model_rev" \

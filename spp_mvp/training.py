@@ -107,15 +107,16 @@ def make_streams(
     model_path,
     revision,
     reflections_path=None,
-    reflection_languages=LANGUAGES,
+    languages=LANGUAGES,
 ):
     """Build the marked and ordinary streams.
 
-    Marked documents in a language outside ``reflection_languages`` keep their
-    place in the marked stream as ordinary text, exactly as in the baseline arm.
+    The whole corpus and reflection file are still verified. Training documents in a
+    language outside ``languages`` are then left out of both streams, and the
+    remaining documents keep their corpus order.
     """
-    if not reflection_languages or not set(reflection_languages) <= set(LANGUAGES):
-        raise ValueError("Reflection languages must be a nonempty subset of en and fr")
+    if not languages or not set(languages) <= set(LANGUAGES):
+        raise ValueError("Training languages must be a nonempty subset of en and fr")
     corpus_path = run_dir / "corpus.jsonl"
     corpus_metadata = verified_artifact(corpus_path, "corpus_sha256")
     tokenizer_file, _ = pinned_tokenizer_file(model_path, revision)
@@ -209,7 +210,7 @@ def make_streams(
     content_limit = sequence_length - reflection_budget - 1
     reserved_ids = {*tokenizer.all_special_ids, ASSISTANT_START_ID, ASSISTANT_END_ID}
     for row in read_jsonl(corpus_path):
-        if row["split"] != "train":
+        if row["split"] != "train" or row["language"] not in languages:
             continue
         doc_id = row["doc_id"]
         document = tokenizer.encode(row["text"], add_special_tokens=False)
@@ -238,7 +239,7 @@ def make_streams(
                 f"{doc_id}: insertion point disagrees with the Apertus tokenized prefix"
             )
         document.append(tokenizer.eos_token_id)
-        if arm == "baseline" or row["language"] not in reflection_languages:
+        if arm == "baseline":
             marked.append(Sample(array("I", document), language=row["language"]))
             continue
         reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
@@ -283,6 +284,9 @@ def split_validation_streams(
         val_indices = set()
         for lang in ("en", "fr"):
             indices = list(by_lang[lang])
+            if not indices:
+                # A language left out of training has no marked samples to hold out.
+                continue
             if val_marked_per_lang >= len(indices):
                 raise ValueError(
                     f"val_marked_per_lang ({val_marked_per_lang}) must be smaller than {lang} marked count ({len(indices)})"
@@ -415,9 +419,7 @@ def train(args):
         args.model,
         args.model_revision,
         reflections_path=getattr(args, "reflections", None),
-        reflection_languages=tuple(
-            getattr(args, "reflection_languages", None) or LANGUAGES
-        ),
+        languages=tuple(getattr(args, "languages", None) or LANGUAGES),
     )
     train_marked, train_compact, eval_datasets = split_validation_streams(
         marked, compact, val_marked_per_lang, val_compact, args.seed
@@ -554,12 +556,11 @@ def main():
         help="Optional combined reflections JSONL matching the annotated corpus doc_ids",
     )
     parser.add_argument(
-        "--reflection-languages",
+        "--languages",
         nargs="+",
         choices=LANGUAGES,
         default=list(LANGUAGES),
-        help="Insert reflections only into marked documents of these languages; "
-        "other marked documents stay in the same stream as ordinary text",
+        help="Train only on corpus documents of these languages (default: both)",
     )
     parser.add_argument("--model", default=BASE_MODEL)
     parser.add_argument("--model-revision", default=BASE_REVISION)
