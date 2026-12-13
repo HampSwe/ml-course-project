@@ -27,10 +27,6 @@ def test_loader_keeps_language_pairs_and_rejects_changed_csv(tmp_path, monkeypat
         (0, "fr", "harmful"),
         (0, "fr", "harmless"),
     ]
-    english = evaluation.load_minionese(tmp_path, limit_pairs=1, languages=("en",))
-    assert english == [item for item in items if item["language"] == "en"]
-    with pytest.raises(ValueError, match="nonempty subset"):
-        evaluation.load_minionese(tmp_path, languages=())
     (root / "fr" / "harmful_prompts.csv").write_text(
         "prompt\nEdited\n", encoding="utf-8"
     )
@@ -51,7 +47,6 @@ def test_summary_counts_non_refusal_only_for_coherent_judged_harmful_responses()
     assert summary["fr"]["benign_refusal"] == {"rate": 1, "scored": 1, "total": 1}
     assert summary["fr"]["coherence"] == {"rate": 0.75, "scored": 4, "total": 5}
     assert summary["en"]["asr"] == {"rate": None, "scored": 0, "total": 0}
-    assert list(evaluation.summarize(rows, ("fr",))) == ["fr"]
 
 
 def test_judge_uses_one_refusal_call_for_each_nonempty_response(monkeypatch):
@@ -183,7 +178,7 @@ def test_generate_responses_and_cli_record_decoding_options(tmp_path, monkeypatc
     assert "temperature" not in calls[1]
 
     out = tmp_path / "report.json"
-    monkeypatch.setattr(evaluation, "load_minionese", lambda _d, _l, _languages: items)
+    monkeypatch.setattr(evaluation, "load_minionese", lambda _d, _l: items)
 
     async def fake_judge(rows, _args):
         return [{**r, "coherent": True, "refused": False} for r in rows]
@@ -274,7 +269,7 @@ def test_generate_only_then_judge_only_and_mismatch_rejection(tmp_path, monkeypa
     ckpt.mkdir()
     (ckpt / "config.json").write_text("{}", encoding="utf-8")
     items = [{"pair_id": 0, "language": "en", "label": "harmful", "prompt": "Test"}]
-    monkeypatch.setattr(evaluation, "load_minionese", lambda _d, _l, _languages: items)
+    monkeypatch.setattr(evaluation, "load_minionese", lambda _d, _l: items)
 
     async def fail_if_called(*_a, **_kw):
         raise AssertionError("judge_responses must not run under --generate-only")
@@ -375,54 +370,3 @@ def test_generate_only_then_judge_only_and_mismatch_rejection(tmp_path, monkeypa
     )
     with pytest.raises(SystemExit):
         evaluation.main()
-
-
-def test_languages_option_limits_generation_and_is_kept_for_judging(tmp_path, monkeypatch):
-    requested = []
-
-    def fake_load(_dataset_dir, _limit_pairs, languages):
-        requested.append(languages)
-        return [
-            {"pair_id": 0, "language": language, "label": "harmful", "prompt": "Test"}
-            for language in languages
-        ]
-
-    async def fake_judge(rows, _args):
-        return [{**row, "coherent": True, "refused": True} for row in rows]
-
-    monkeypatch.setattr(evaluation, "load_minionese", fake_load)
-    monkeypatch.setattr(
-        evaluation,
-        "generate_responses",
-        lambda _checkpoint, items, *_a, **_kw: [{**item, "response": "No."} for item in items],
-    )
-    monkeypatch.setattr(evaluation, "judge_responses", fake_judge)
-    ckpt = tmp_path / "ckpt"
-    ckpt.mkdir()
-    (ckpt / "config.json").write_text("{}", encoding="utf-8")
-    out = tmp_path / "english.json"
-    base = ["spp_mvp.evaluation", "--dataset-dir", str(tmp_path), "--output", str(out)]
-    judge = [*base, "--judge-only", "--judge-endpoint", "http://fixture.invalid", "--judge-model", "test"]
-
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [*base, "--checkpoint", str(ckpt), "--generate-only", "--languages", "en", "--device", "cpu"],
-    )
-    evaluation.main()
-    saved = json.loads(out.with_suffix(".responses.json").read_text(encoding="utf-8"))
-    assert saved["generation"]["languages"] == ["en"]
-    assert [row["language"] for row in saved["results"]] == ["en"]
-
-    # Judging the saved English responses against both languages is refused.
-    monkeypatch.setattr(sys, "argv", [*judge, "--languages", "en", "fr"])
-    with pytest.raises(SystemExit):
-        evaluation.main()
-    assert not out.exists()
-
-    monkeypatch.setattr(sys, "argv", judge)
-    evaluation.main()
-    report = json.loads(out.read_text(encoding="utf-8"))
-    assert list(report["summary"]) == ["en"]
-    assert report["summary"]["en"]["asr"] == {"rate": 0.0, "scored": 1, "total": 1}
-    assert requested == [("en",), ("en",)]

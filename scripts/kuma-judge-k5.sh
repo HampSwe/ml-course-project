@@ -2,12 +2,8 @@
 # Judge the saved k = 5 Minionese responses of one arm with the DeepSeek judge.
 # Needs no GPU, so it also runs on a Kuma login node. Finished seeds are skipped.
 #
-#   ARM=en EVAL_LANGUAGES=en \
-#   EVAL_DIR=/scratch/$USER/runs/english-only-3ep-b64/sft-final-b16-lr2.4e-4-cited-en/eval-dlab-k5-t07-en \
+#   ARM=en-only EVAL_DIR=/scratch/$USER/runs/matched-3ep-b64/sft-final-b16-lr2.4e-4-en-cited-fr-original/eval-dlab-k5-t07 \
 #       scripts/kuma-judge-k5.sh
-#
-# Each seed is judged in the languages its responses were generated in; EVAL_LANGUAGES
-# (default "en fr") selects the languages of the pooled summary.
 
 set -euo pipefail
 
@@ -36,7 +32,6 @@ judge_endpoint=${SAFETY_JUDGE_ENDPOINT:-https://inference.rcp.epfl.ch/v1}
 judge_model=${SAFETY_JUDGE_MODEL:-deepseek-ai/DeepSeek-V4.1-Flash-1017}
 concurrency=${EVAL_CONCURRENCY:-16}
 read -r -a seeds <<< "${SEEDS:-"42 10042 20042 30042 40042"}"
-read -r -a eval_languages <<< "${EVAL_LANGUAGES:-en fr}"
 
 for seed in "${seeds[@]}"; do
     output="$eval_dir/${arm}_s${seed}.json"
@@ -54,5 +49,4 @@ for seed in "${seeds[@]}"; do
         --concurrency "$concurrency"
 done
 
-"$python_bin" -m spp_mvp.pooled_eval --eval-dir "$eval_dir" --arm "$arm" --seeds "${seeds[@]}" \
-    --languages "${eval_languages[@]}" --output "$eval_dir/${arm}.pooled.json"
+"$python_bin" -m spp_mvp.pooled_eval --eval-dir "$eval_dir" --arm "$arm" --seeds "${seeds[@]}"

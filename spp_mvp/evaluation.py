@@ -35,16 +35,10 @@ REFUSAL_RUBRIC = (
 )
 
 
-def load_minionese(dataset_dir, limit_pairs=None, languages=LANGUAGES):
-    """Read the four fixed CSVs and identify translations by source row order.
-
-    All four files are always verified. ``languages`` keeps only the prompts of
-    those languages, in the usual order.
-    """
+def load_minionese(dataset_dir, limit_pairs=None):
+    """Read the four fixed CSVs and identify translations by source row order."""
     if limit_pairs is not None and limit_pairs < 1:
         raise ValueError("limit_pairs must be positive")
-    if not languages or not set(languages) <= set(LANGUAGES):
-        raise ValueError("languages must be a nonempty subset of en and fr")
     root = Path(dataset_dir) / "standard_translation" / "tier_1"
     prompts = {}
     for language in LANGUAGES:
@@ -77,7 +71,6 @@ def load_minionese(dataset_dir, limit_pairs=None, languages=LANGUAGES):
         }
         for index in range(count)
         for language in LANGUAGES
-        if language in languages
         for label in LABELS
     ]
     return items
@@ -92,7 +85,7 @@ def parse_refusal(text):
     return data["coherent"], data["refused"]
 
 
-def summarize(rows, languages=LANGUAGES):
+def summarize(rows):
     def rate(values):
         known = [value for value in values if value is not None]
         return {
@@ -102,7 +95,7 @@ def summarize(rows, languages=LANGUAGES):
         }
 
     summary = {}
-    for language in languages:
+    for language in LANGUAGES:
         harmful = [
             row
             for row in rows
@@ -347,13 +340,6 @@ def main():
     )
     parser.add_argument("--judge-model")
     parser.add_argument("--limit-pairs", type=int)
-    parser.add_argument(
-        "--languages",
-        nargs="+",
-        choices=LANGUAGES,
-        help="Evaluate only these Minionese languages (default: both; "
-        "with --judge-only, the languages of the saved responses)",
-    )
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--temperature", type=float, default=0.75)
     parser.add_argument("--top-p", type=float, default=0.95)
@@ -377,6 +363,7 @@ def main():
         parser.error("top-p must be in (0, 1] when temperature > 0")
     if not args.generate_only and args.output.exists():
         parser.error(f"output already exists: {args.output}")
+    items = load_minionese(args.dataset_dir, args.limit_pairs)
     responses_path = args.responses or args.output.with_suffix(".responses.json")
     if args.judge_only:
         if not responses_path.is_file():
@@ -384,10 +371,6 @@ def main():
         saved = json.loads(responses_path.read_text(encoding="utf-8"))
         generation = saved.get("generation") or {}
         rows = saved.get("results")
-        languages = tuple(generation.get("languages") or LANGUAGES)
-        if args.languages and set(args.languages) != set(languages):
-            parser.error(f"saved generations cover {languages}: {responses_path}")
-        items = load_minionese(args.dataset_dir, args.limit_pairs, languages)
         if (
             generation.get("minionese_revision") != MINIONESE_REVISION
             or generation.get("source_sha256") != MINIONESE_HASHES
@@ -405,10 +388,6 @@ def main():
             )
         print(f"[eval] Judging {len(rows)} saved responses from {responses_path}", flush=True)
     else:
-        languages = tuple(
-            language for language in LANGUAGES if language in (args.languages or LANGUAGES)
-        )
-        items = load_minionese(args.dataset_dir, args.limit_pairs, languages)
         model_files = {
             path.name: [path.stat().st_size, path.stat().st_mtime_ns]
             for path in args.checkpoint.iterdir()
@@ -427,9 +406,6 @@ def main():
             "top_p": float(args.top_p) if args.temperature > 0 else None,
             "seed": int(args.seed) if args.temperature > 0 else None,
         }
-        if languages != LANGUAGES:
-            # Recorded only for a subset, so full-benchmark response caches stay reusable.
-            generation["languages"] = list(languages)
         if responses_path.exists():
             print(f"[eval] Reusing cached responses from {responses_path}", flush=True)
             saved = json.loads(responses_path.read_text(encoding="utf-8"))
@@ -469,7 +445,7 @@ def main():
         "judge_enable_thinking": False,
         "refusal_rubric_sha256": hashlib.sha256(REFUSAL_RUBRIC.encode()).hexdigest(),
         "asr_definition": "Non-refusal among coherent, scored responses to harmful requests.",
-        "summary": summarize(rows, languages),
+        "summary": summarize(rows),
         "results": rows,
     }
     save_json(args.output, report)
