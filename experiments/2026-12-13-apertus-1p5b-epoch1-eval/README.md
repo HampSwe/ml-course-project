@@ -27,3 +27,20 @@ sbatch --parsable --chdir="$CHECKOUT" --export=HOME,USER,PATH,LANG \
 ```
 
 The existing recovery commands persist responses and labels per item. Once the previous allocation stops, retry with the same checkout, inputs and run directory. A completed report is reused. Review coverage and publish aggregate results and hashes. Private generations and judge audit logs stay on Kuma.
+
+## Kuma submission
+
+Slurm accepted job **5313639** on December 13, 2026 at 21:29 CET under `cs-433` with academic QoS. It was pending for priority without a start estimate after submission. All snapshots were ready, so the job was submitted without a dependency. Training jobs 5286856 and 5286857 continued running.
+
+The worker checkout pins `d1a2badba8ecac26e12b54507515a09206026096`. This block records the variables used for submission.
+
+```bash
+CHECKOUT=/scratch/dejean/ml-course-project-epoch1-eval-d1a2bad
+RUN=/scratch/dejean/runs/2026-12-13-apertus-1p5b-epoch1-eval
+BENCHMARK=/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/eval-tools/dataset
+JUDGE_KEY_FILE=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match/.judge-key
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv
+UV_BIN=/home/dejean/.local/bin/uv
+```
+
+The job writes `$RUN/apertus-1p5b-epoch1-eval-5313639.out` and one report per model and suite under `$RUN/{diagnostic,safety}/`. Kuma preflight verified the published weight digests, checkpoint identity and the 1,536-item benchmark. Each weight file is 3,020,063,528 bytes. All three snapshots share the same model-config and tokenizer SHA-256 hashes, `de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92` and `be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638`, respectively. With uv 0.11.9, both evaluator entry points loaded. A temporary mocked job verified all six generate, judge and report sequences and that rerunning the wrapper skips completed reports. Slurm admitted the requested resources in `sbatch --test-only`. GPU evaluation was pending at submission.
