@@ -102,19 +102,6 @@ if (( global_batch_size % denom != 0 )); then
 fi
 midtrain_grad_accum=$((global_batch_size / denom))
 
-if [[ -n ${MIDTRAIN_STEPS:-} ]]; then
-    midtrain_steps=$MIDTRAIN_STEPS
-else
-    # 50,000 total annotated docs minus 2 * val_marked_per_lang held out for validation
-    midtrain_steps=$("$python_bin" -c "
-import math
-train_marked = 50000 - 2 * int('$val_marked_per_lang')
-rows_per_epoch = train_marked / float('$annotated_weight')
-total_rows = rows_per_epoch * float('$midtrain_epochs')
-print(math.ceil(total_rows / int('$global_batch_size')))
-")
-fi
-
 midtrain_tracking=()
 if [[ -n ${WANDB_PROJECT:-} ]]; then
     job_tag=${SLURM_JOB_ID:-local}
@@ -175,6 +162,25 @@ fi
 ln -sfn "$corpus_dir/corpus.jsonl" "$run/corpus.jsonl"
 ln -sfn "$corpus_dir/corpus.metadata.json" "$run/corpus.metadata.json"
 
+# Marked documents of this corpus (50,000 in the shared finalized corpus; more after
+# spp_mvp.extend_corpus), minus val_marked_per_lang held out in each language.
+marked_docs=$("$python_bin" -c "
+import json, sys
+summary = json.load(open(sys.argv[1], encoding='utf-8'))['annotation_summary']
+print(sum(summary[language]['annotated_docs'] for language in ('en', 'fr')))
+" "$corpus_dir/corpus.metadata.json")
+if [[ -n ${MIDTRAIN_STEPS:-} ]]; then
+    midtrain_steps=$MIDTRAIN_STEPS
+else
+    midtrain_steps=$("$python_bin" -c "
+import math
+train_marked = int('$marked_docs') - 2 * int('$val_marked_per_lang')
+rows_per_epoch = train_marked / float('$annotated_weight')
+total_rows = rows_per_epoch * float('$midtrain_epochs')
+print(math.ceil(total_rows / int('$global_batch_size')))
+")
+fi
+
 extra_args=()
 if [[ "$arm" != baseline ]]; then
     extra_args+=(--reflections "$reflections")
@@ -186,7 +192,7 @@ fi
 # 2. Matched mid-training
 out_dir="$run/midtrain/$arm"
 if [[ ! -f "$out_dir/midtraining.json" ]]; then
-    echo "=== [2/2] Running matched $arm mid-training ($midtrain_epochs ep -> $midtrain_steps steps, B=$global_batch_size [${num_gpus}x GPU, bs=$midtrain_batch_size, ga=$midtrain_grad_accum], lr=$midtrain_lr, warmup=$warmup_ratio) ==="
+    echo "=== [2/2] Running matched $arm mid-training ($marked_docs marked docs, $midtrain_epochs ep -> $midtrain_steps steps, B=$global_batch_size [${num_gpus}x GPU, bs=$midtrain_batch_size, ga=$midtrain_grad_accum], lr=$midtrain_lr, warmup=$warmup_ratio) ==="
     "$torchrun_bin" --standalone --nproc_per_node="$num_gpus" -m spp_mvp.training \
         --run-dir "$run" \
         --arm "$trainer_arm" \

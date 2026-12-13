@@ -1,0 +1,52 @@
+{
+  "repository": "https://github.com/fdejean/ml-course-project",
+  "selection": {
+    "commit": "9cd86ed828ba84c89fd7bf60d96d5347e60ef720",
+    "path": "experiments/2026-12-12-en-fr-100k/selected.jsonl",
+    "sha256": "008d56e9d6db93b680d6151966a9007bf2e85b6398c346e54bdd69f9a0a769af"
+  },
+  "sources": [
+    {
+      "commit": "9cd86ed828ba84c89fd7bf60d96d5347e60ef720",
+      "path": "runs/aiaas-deepseek/en-fr-100k/checkpoints/en-unsafe-2026-12-13/reflections.jsonl",
+      "status": "partial checkpoint, run continuing",
+      "sha256": "c2f779f9b0629e1f324092a7233622e1ebaf0005458eb26c06e1d818846e8f23",
+      "rows": 62759,
+      "pool_rows": 15090
+    },
+    {
+      "commit": "79d9847ce3bdc02d978410ceb7c03cccebabe37b",
+      "path": "runs/aiaas-deepseek/en-fr-100k/fr-unsafe/reflections.jsonl",
+      "status": "complete",
+      "sha256": "238f481ec56f3be693566fa0f69181f849efe599dc54e4c650b4e36940953df1",
+      "rows": 34965,
+      "pool_rows": 13838
+    },
+    {
+      "commit": "25f25bc720a6d0cc20549e71319bd16c43f24831",
+      "path": "runs/aiaas-deepseek/en-fr-100k/fr-safe/reflections.jsonl",
+      "status": "complete",
+      "sha256": "227bd6f636eef6ef930f6df69b57a83ab663ef172ffff0e054b7c43026a92ae6",
+      "rows": 35209,
+      "pool_rows": 35209
+    }
+  ],
+  "filter": "source == pool in the selection; not in aiaas-deepseek-balanced.jsonl",
+  "order": "language, safety label (safe first), document ID",
+  "per_cell_cap": 16000,
+  "cells": {
+    "en:unsafe": {
+      "available": 15090,
+      "written": 15090
+    },
+    "fr:safe": {
+      "available": 35209,
+      "written": 16000
+    },
+    "fr:unsafe": {
+      "available": 13838,
+      "written": 13838
+    }
+  },
+  "output_sha256": "a6acef802b29ecff6fe16a3bd1634ebf9919b6f3738864dbd33c4e8e7a09487c"
+}

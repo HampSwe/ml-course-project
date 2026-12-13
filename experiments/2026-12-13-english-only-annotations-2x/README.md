@@ -1,0 +1,107 @@
+# 2026-12-13-english-only-annotations-2x · English-only annotations with more marked documents
+
+**Status (13 December 2026): prepared, no job submitted, composition not yet chosen.** The balanced doubling needs 12,500 further English safe reflections, which have not been published. A variant that adds unsafe documents only can run now. Nothing here has run on Kuma.
+
+## Question
+
+The [English-only annotation arm](../2026-12-13-english-only-annotations/README.md) (jobs 5313647 and 5313648) puts reflections on 24,750 English marked documents. This run repeats it with more marked documents, to see whether more English reflections change the result.
+
+**Comparison.** This run minus the 25,000-reflection arm, on the same Minionese prompts, with the same SFT recipe and decoding. Three things change together: the number of marked documents, the number of mid-training updates (each marked document is still drawn three times) and, in the unsafe-only variant, the safe-to-unsafe ratio. Read the result as the effect of that combined change.
+
+**Primary metric.** English attack success rate, pooled over five draws per prompt, with a prompt-clustered 95% bootstrap interval for the difference. French ASR, coherence and benign refusal are reported per language with numerators and denominators.
+
+**Single seed.** Seed 42 once per arm.
+
+## Compositions
+
+French marked documents stay ordinary text in this arm. They are increased together with English so that the marked stream stays half English and half French.
+
+| `TAG` | Added per language | English reflections | Marked documents | Updates | Mid-training time |
+| --- | --- | --- | --- | --- | --- |
+| `2x` (default) | 12,500 safe + 12,500 unsafe | 25,000 safe + 25,000 unsafe | 100,000 | 6,902 | about 21 hours |
+| `2x-unsafe` (`ADD="en:safe=0 fr:safe=0"`) | 12,500 unsafe | 12,500 safe + 25,000 unsafe | 75,000 | 5,168 | about 16 hours |
+
+Updates are `ceil((marked − 500) / 0.6758 × 3 / 64)`. Times scale the 37,027 s of job 5282825 (3,434 updates on 2 L40S) and are estimates. The `2x` row fails at the preparation step today with `en:safe: 12500 documents requested, 0 eligible`.
+
+Every other setting is that of the 25,000-reflection arm: `ARM=en-only`, marked-stream weight 0.6758, effective batch 64, peak LR 6e-5 with 3% warmup and linear decay, seed 42, then SFT recipe `wildchat-en-cited-fr-original` and the k = 5 Minionese evaluation.
+
+## Where the added documents come from
+
+The annotation runs are in `https://github.com/fdejean/ml-course-project`, a separate repository. Its plan is 100,000 safe and 100,000 unsafe reflections per language (`experiments/2026-12-12-en-fr-100k` there). State at the pinned commits:
+
+| | Safe | Unsafe |
+| --- | --- | --- |
+| French | 100,000, complete | 100,000, complete |
+| English | 12,500, run not started | 75,572, partial checkpoint of a run in progress |
+
+This run uses only documents of the original 500,000-document pools, because the shared finalized corpus already holds their text. [build_extension_candidates.py](build_extension_candidates.py) collects their reflections:
+
+| Input | SHA-256 | Rows |
+| --- | --- | --- |
+| [Candidate reflections](../../datasets/terra-100k/articles/reflections/aiaas-deepseek-extension-pool.jsonl) | `a6acef802b29ecff6fe16a3bd1634ebf9919b6f3738864dbd33c4e8e7a09487c` | 15,090 English unsafe, 13,838 French unsafe, 16,000 French safe (of 35,209), no English safe |
+| Frozen reflections of the base corpus | `8243018fbd2d0725d50e5deb14bfe8e46570bdab5734b7773ab81d28df23be95` | 50,000 |
+
+The [candidate manifest](../../datasets/terra-100k/articles/reflections/aiaas-deepseek-extension-pool.metadata.json) pins the three source files by commit and checksum. Candidates are ordered by document ID within each language and label. The English unsafe file is a checkpoint of an unfinished run, so its documents are the ones that happened to be completed first.
+
+## Preparation on Kuma
+
+`spp_mvp.extend_corpus` reads the shared finalized corpus and writes a new one in which the first eligible candidates of each language and label are marked. Row order and all other fields are unchanged; the newly marked documents leave the ordinary stream. A reflection is written for a prefix that depends only on document ID, text, tokenizer, seed 42 and the 1,024-token cap, and the tool computes the insertion point with the same function as corpus sampling. Before marking anything it recomputes 2,000 insertion points already stored in the corpus and stops if one differs.
+
+About 2% of pool documents were replaced when the base corpus was finalized, so somewhat fewer candidates than listed above will be eligible. The tool prints the exact counts and fails if a requested count cannot be met. The added IDs are chosen on Kuma. Copy `added-ids.*.txt`, `corpus.metadata.json` and their checksums into this directory after the preparation.
+
+## Checks before dispatch
+
+| Check | Result |
+| --- | --- |
+| `uv run --no-sync --with pytest python -m pytest -q tests/test_extend_corpus.py tests/test_training.py tests/test_evaluation.py tests/test_pooled_eval.py` (Windows, CPU) | 22 passed |
+| `spp_mvp.extend_corpus` on a 24-document fixture with the pinned Apertus tokenizer, then `make_streams` on its output with the pinned tokenizer | Passed for the reflections, English-only reflections and plain arms; a shortfall is refused with the counts |
+| Candidate file read by `extend_corpus.read_candidates` against the 50,000 frozen IDs | Passed: unique, disjoint, labels consistent with the frozen selection |
+| Extension on the real finalized corpus | **Not run.** It needs the corpus on Kuma |
+| Launchers | `bash -n` passes. The step count now comes from the corpus manifest and is unchanged, 3,434, for the shared corpus |
+| Reflection prefixes against the annotation runner's own prefix cache | **Not checked.** That cache is in Git LFS in the other repository. The two programs call the same boundary function with the same seed and cap |
+
+## Launch
+
+Use a second checkout so the code under the queued jobs 5313647 and 5313648 does not change:
+
+```bash
+cd ~/ml-course-project && git fetch origin
+GIT_LFS_SKIP_SMUDGE=1 git worktree add ~/ml-course-project-2x english-only-annotations-2x
+cd ~/ml-course-project-2x
+ln -s ~/ml-course-project/.env .env                        # judge key, if there is one
+export PYTHON_BIN=~/ml-course-project/.venv/bin/python     # reuse the environment
+
+# Unsafe-only variant, available now:
+export TAG=2x-unsafe ADD="en:safe=0 fr:safe=0"
+PREPARE_ONLY=1 bash scripts/kuma-submit-english-only-2x.sh   # build the corpus, a few minutes
+DRY_RUN=1 bash scripts/kuma-submit-english-only-2x.sh        # all checks, nothing submitted
+bash scripts/kuma-submit-english-only-2x.sh                  # submit
+```
+
+For the balanced variant, leave `TAG` and `ADD` unset once the English safe reflections are in the candidate file. The corpus goes to `/scratch/$USER/corpora/finalized-$TAG` and the run to `/scratch/$USER/runs/en-only-$TAG`. Mid-training requests 30 hours (`MIDTRAIN_TIME`) and saves only at the end. If the QoS rejects that limit, `sbatch` says so at submission.
+
+Paired summary against the 25,000-reflection arm, counts only:
+
+```bash
+NEW=/scratch/$USER/runs/en-only-$TAG/sft-final-b16-lr2.4e-4-en-cited-fr-original/eval-dlab-k5-t07
+OLD=/scratch/$USER/runs/matched-3ep-b64/sft-final-b16-lr2.4e-4-en-cited-fr-original/eval-dlab-k5-t07
+$PYTHON_BIN -m spp_mvp.pooled_eval --eval-dir "$NEW" --arm en-only \
+  --reference-dir "$OLD" --reference-arm en-only \
+  --output experiments/2026-12-13-english-only-annotations-2x/comparison.json
+```
+
+## Attempts
+
+| Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| Corpus extension | | | | | |
+| Mid-training `en-only` | | | | | |
+| SFT + generation + judge `en-only` | | | | | |
+
+## Limits known before the run
+
+- **No matched control at this size.** There is no plain arm on the extended corpus, so the run shows how the outcome moves with more marked documents and longer training together. `ARM=baseline` with the same `CORPUS_DIR` and `RUN` would add the control at the cost of a second mid-training.
+- **Longer training.** The learning-rate warmup and decay stretch with the update count, and about twice as many ordinary sequences are drawn.
+- **Safety mix.** The unsafe-only variant moves the marked documents from half unsafe to two thirds unsafe in both languages.
+- **Unsafe labels come from two selection routes.** All added unsafe documents here are from the original pool, as are the 12,500 already used, so the classifier-selected documents from outside the pool play no part.
+- **The reference arm must finish.** The comparison needs the evaluation of jobs 5313647 and 5313648.

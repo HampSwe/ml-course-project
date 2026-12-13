@@ -10,6 +10,10 @@
 #   scripts/kuma-submit-english-only.sh             # check, then submit
 #   DRY_RUN=1 scripts/kuma-submit-english-only.sh   # check only
 #
+# CORPUS_DIR and REFLECTIONS select another finalized corpus and its reflection file
+# (see scripts/kuma-submit-english-only-2x.sh); use them with their own RUN, JOB_SUFFIX
+# and, for a longer mid-training, MIDTRAIN_TIME.
+#
 # Record: experiments/2026-12-13-english-only-annotations/README.md
 
 set -euo pipefail
@@ -21,6 +25,8 @@ mkdir -p runs/slurm
 python_bin=${PYTHON_BIN:-"$repo/.venv/bin/python"}
 run=${RUN:-"/scratch/$USER/runs/matched-3ep-b64"}
 with_reference=${WITH_REFERENCE:-1}
+midtrain_time=${MIDTRAIN_TIME:-20:00:00}
+suffix=${JOB_SUFFIX:-}
 export RUN="$run"
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
 export HF_HOME=${HF_HOME:-"/scratch/$USER/hf-cache"}
@@ -88,6 +94,16 @@ if [[ $with_reference == 1 ]]; then
     prepare_cache datasets/terra-100k/wildchat/sft-cited-30k.json "$run/sft-final-b16-lr2.4e-4/cache-30k"
 fi
 
+if [[ -n ${CORPUS_DIR:-} || -n ${REFLECTIONS:-} ]]; then
+    echo "=== Corpus override ==="
+    : "${CORPUS_DIR:?Set CORPUS_DIR together with REFLECTIONS}" "${REFLECTIONS:?Set REFLECTIONS together with CORPUS_DIR}"
+    for path in "$CORPUS_DIR/corpus.jsonl" "$CORPUS_DIR/corpus.metadata.json" "$REFLECTIONS"; do
+        [[ -r "$path" ]] || { echo "Missing $path" >&2; exit 2; }
+    done
+    export CORPUS_DIR REFLECTIONS
+    echo "corpus: $CORPUS_DIR   reflections: $REFLECTIONS"
+fi
+
 if [[ -e "$run/midtrain/en-only" && ! -f "$run/midtrain/en-only/midtraining.json" ]]; then
     echo "$run/midtrain/en-only exists without midtraining.json: an earlier attempt did not finish." >&2
     echo "Check that its job has stopped, move the directory aside and run this again." >&2
@@ -104,16 +120,16 @@ fi
 echo "=== Submitting ==="
 # The jobs read the judge key from .env themselves.
 unset EPFL_AIAAS_API_KEY SPP_API_KEY SPP_JUDGE_API_KEY SPP_PILOT_TEST_API_KEY ARM SFT_RECIPE
-midtrain_job=$(ARM=en-only sbatch --parsable --job-name=mt-en-only --export=ALL \
+midtrain_job=$(ARM=en-only sbatch --parsable --job-name="mt-en-only$suffix" --time="$midtrain_time" --export=ALL \
     scripts/kuma-midtrain-matched.sbatch)
 midtrain_job=${midtrain_job%%;*}
 final_job=$(ARM=en-only SFT_RECIPE=en-cited-fr-original sbatch --parsable \
-    --dependency="afterok:$midtrain_job" --job-name=final-en-only --export=ALL \
+    --dependency="afterok:$midtrain_job" --job-name="final-en-only$suffix" --export=ALL \
     scripts/kuma-final-sft-and-gen.sbatch)
 final_job=${final_job%%;*}
 jobs="$midtrain_job,$final_job"
-echo "mt-en-only     $midtrain_job  (mid-training, about 11 hours on 2 L40S)"
-echo "final-en-only  $final_job  (SFT + evaluation, starts after $midtrain_job succeeds)"
+echo "mt-en-only$suffix     $midtrain_job  (mid-training on 2 L40S, time limit $midtrain_time)"
+echo "final-en-only$suffix  $final_job  (SFT + evaluation, starts after $midtrain_job succeeds)"
 if [[ $with_reference == 1 ]]; then
     reference_job=$(ARM=en SFT_RECIPE=cited sbatch --parsable --job-name=final-refl --export=ALL \
         scripts/kuma-final-sft-and-gen.sbatch)
