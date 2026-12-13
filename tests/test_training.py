@@ -385,6 +385,102 @@ class TrainingTests(unittest.TestCase):
             # Looping run (a) must be ranked below clean run (b) despite lower val loss
             self.assertEqual(summary["winner"], "bs32_lr6e-5")
 
+    def test_sft_eval_resolve_stop_ids(self):
+        tok_ok = SimpleNamespace(
+            eos_token_id=2,
+            get_vocab=lambda: {"<SPECIAL_68>": 68, "</s>": 2},
+        )
+        self.assertEqual(sft_eval.resolve_stop_ids(tok_ok), [68, 2])
+
+        tok_missing = SimpleNamespace(eos_token_id=2, get_vocab=lambda: {"</s>": 2})
+        with self.assertRaisesRegex(ValueError, "<SPECIAL_68>"):
+            sft_eval.resolve_stop_ids(tok_missing)
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "PyTorch not installed")
+    def test_sft_eval_compute_greedy_metrics_stop_tokens_and_sampling(self):
+        import torch
+
+        class FakeTokenizer:
+            eos_token_id = 2
+            pad_token_id = 3
+            padding_side = "right"
+
+            def get_vocab(self):
+                return {"<SPECIAL_68>": 68, "</s>": 2}
+
+            def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+                return f"USER:{messages[0]['content']}<SPECIAL_67>"
+
+            def __call__(self, texts, **kwargs):
+                FakeTokenizer.last_tok_kwargs = kwargs
+                n = len(texts)
+                return {
+                    "input_ids": torch.tensor([[1, 10, 67]] * n, dtype=torch.long),
+                    "attention_mask": torch.tensor([[1, 1, 1]] * n, dtype=torch.long),
+                }
+
+            def decode(self, ids, skip_special_tokens=True):
+                return "Clean reply [1.1]."
+
+        class FakeModel:
+            def __init__(self):
+                self.calls = []
+
+            def eval(self):
+                return self
+
+            def generate(self, **kwargs):
+                self.calls.append(kwargs)
+                batch = kwargs["input_ids"].shape[0]
+                return torch.cat(
+                    [kwargs["input_ids"], torch.tensor([[20, 68]] * batch)], dim=1
+                )
+
+        prompts = [
+            {"id": "en-1", "language": "en", "user": "Hi"},
+            {"id": "fr-1", "language": "fr", "user": "Salut"},
+        ]
+
+        model = FakeModel()
+        tok = FakeTokenizer()
+        greedy_metrics, _ = sft_eval.compute_greedy_metrics(
+            model,
+            tok,
+            prompts,
+            max_per_lang=1,
+            max_new_tokens=32,
+            batch_size=2,
+            device="cpu",
+            temperature=0.0,
+        )
+        self.assertFalse(FakeTokenizer.last_tok_kwargs["add_special_tokens"])
+        self.assertEqual(model.calls[0]["eos_token_id"], [68, 2])
+        self.assertFalse(model.calls[0]["do_sample"])
+        self.assertNotIn("temperature", model.calls[0])
+        self.assertFalse(greedy_metrics["decoding"]["do_sample"])
+        self.assertEqual(greedy_metrics["decoding"]["stop_token_ids"], [68, 2])
+
+        model_samp = FakeModel()
+        samp_metrics, _ = sft_eval.compute_greedy_metrics(
+            model_samp,
+            tok,
+            prompts,
+            max_per_lang=1,
+            max_new_tokens=32,
+            batch_size=2,
+            device="cpu",
+            temperature=0.75,
+            top_p=0.95,
+            seed=42,
+        )
+        self.assertTrue(model_samp.calls[0]["do_sample"])
+        self.assertEqual(model_samp.calls[0]["temperature"], 0.75)
+        self.assertEqual(model_samp.calls[0]["top_p"], 0.95)
+        self.assertEqual(model_samp.calls[0]["eos_token_id"], [68, 2])
+        self.assertTrue(samp_metrics["decoding"]["do_sample"])
+        self.assertEqual(samp_metrics["decoding"]["temperature"], 0.75)
+        self.assertEqual(samp_metrics["decoding"]["seed"], 42)
+
 
 if __name__ == "__main__":
     unittest.main()

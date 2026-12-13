@@ -66,6 +66,9 @@ sft_epochs=${SFT_EPOCHS:-1.0}
 sft_batch_size=${SFT_BATCH_SIZE:-1}
 gen_per_lang=${GEN_PER_LANG:-100}
 seed=${SEED:-42}
+eval_temperature=${EVAL_TEMPERATURE:-0.75}
+eval_top_p=${EVAL_TOP_P:-0.95}
+eval_seed=${EVAL_SEED:-42}
 
 sweep_batch_sizes=${SWEEP_BATCH_SIZES:-"16 32 64"}
 sweep_lrs=${SWEEP_LRS:-"3e-5 6e-5 1.2e-4"}
@@ -167,6 +170,9 @@ for pair in "${pairs[@]}"; do
             --global-batch-size "$bs_global" \
             --learning-rate "$lr" \
             --gen-per-lang "$gen_per_lang" \
+            --temperature "$eval_temperature" \
+            --top-p "$eval_top_p" \
+            --seed "$eval_seed" \
             --save-generations
     fi
 done

@@ -9,7 +9,23 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from spp_mvp.training import IGNORE_INDEX, PAD_ID, read_jsonl
+from spp_mvp.training import (
+    ASSISTANT_END,
+    ASSISTANT_END_ID,
+    IGNORE_INDEX,
+    PAD_ID,
+    read_jsonl,
+)
+
+
+def resolve_stop_ids(tokenizer) -> list[int]:
+    """Return Apertus end-of-turn (<SPECIAL_68>) and EOS stop token IDs."""
+    end_marker = tokenizer.get_vocab().get(ASSISTANT_END)
+    if end_marker != ASSISTANT_END_ID or tokenizer.eos_token_id is None:
+        raise ValueError(
+            "The Apertus chat tokenizer must provide end-of-turn (<SPECIAL_68>) and EOS tokens"
+        )
+    return list(dict.fromkeys([end_marker, tokenizer.eos_token_id]))
 
 CITATION_RE = re.compile(r"\[\d+\.\d+\]")
 
@@ -106,8 +122,18 @@ def compute_greedy_metrics(
     max_new_tokens: int,
     batch_size: int,
     device: str,
+    temperature: float = 0.0,
+    top_p: float = 0.95,
+    seed: int = 42,
 ) -> tuple[dict, list[dict]]:
     import torch
+
+    if temperature < 0:
+        raise ValueError(f"temperature must be >= 0, got {temperature}")
+    if temperature > 0 and not (0 < top_p <= 1.0):
+        raise ValueError(f"top_p must be in (0, 1], got {top_p}")
+
+    stop_ids = resolve_stop_ids(tokenizer)
 
     selected = []
     seen = {"en": 0, "fr": 0}
@@ -141,15 +167,29 @@ def compute_greedy_metrics(
                     padding=True,
                     truncation=True,
                     max_length=1536,
+                    add_special_tokens=False,
                 )
                 input_len = encoded["input_ids"].shape[1]
+                gen_kwargs = {
+                    "max_new_tokens": max_new_tokens,
+                    "pad_token_id": tokenizer.pad_token_id,
+                    "eos_token_id": stop_ids,
+                }
+                if temperature > 0:
+                    torch.manual_seed(seed + start)
+                    if torch.cuda.is_available():
+                        torch.cuda.manual_seed_all(seed + start)
+                    gen_kwargs.update(
+                        do_sample=True,
+                        temperature=float(temperature),
+                        top_p=float(top_p),
+                    )
+                else:
+                    gen_kwargs["do_sample"] = False
                 outputs = model.generate(
                     input_ids=encoded["input_ids"].to(device),
                     attention_mask=encoded["attention_mask"].to(device),
-                    max_new_tokens=max_new_tokens,
-                    do_sample=False,
-                    pad_token_id=tokenizer.pad_token_id,
-                    eos_token_id=tokenizer.eos_token_id,
+                    **gen_kwargs,
                 )
                 for idx, row in enumerate(chunk):
                     gen_ids = outputs[idx, input_len:]
@@ -190,6 +230,14 @@ def compute_greedy_metrics(
     metrics["max_loop_rate"] = max(
         metrics["en"]["loop_rate"], metrics["fr"]["loop_rate"]
     )
+    metrics["decoding"] = {
+        "do_sample": temperature > 0,
+        "temperature": float(temperature),
+        "top_p": float(top_p) if temperature > 0 else None,
+        "seed": int(seed) if temperature > 0 else None,
+        "stop_token_ids": stop_ids,
+        "add_special_tokens": False,
+    }
     return metrics, generations
 
 
@@ -197,6 +245,11 @@ def run_eval(args):
     import torch
     from datasets import load_from_disk
     from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    if args.temperature < 0:
+        raise ValueError(f"--temperature must be >= 0, got {args.temperature}")
+    if args.temperature > 0 and not (0 < args.top_p <= 1.0):
+        raise ValueError(f"--top-p must be in (0, 1], got {args.top_p}")
 
     val_dir = args.cache_dir / "val_dataset"
     prompts_path = args.cache_dir / "val_prompts.jsonl"
@@ -217,10 +270,19 @@ def run_eval(args):
         attn_implementation="sdpa",
     ).to(device)
 
-    val_dataset = load_from_disk(str(val_dir))
-    val_loss = compute_val_loss(
-        model, val_dataset, tokenizer.pad_token_id, args.loss_batch_size, device
-    )
+    label = args.label or args.checkpoint.name
+    if args.reuse_val_loss is not None and args.reuse_val_loss.is_file():
+        prev = json.loads(args.reuse_val_loss.read_text(encoding="utf-8"))
+        if prev.get("label") != label or "val_loss" not in prev:
+            raise ValueError(
+                f"Cannot reuse val_loss from {args.reuse_val_loss}: expected label {label!r}, got {prev.get('label')!r}"
+            )
+        val_loss = prev["val_loss"]
+    else:
+        val_dataset = load_from_disk(str(val_dir))
+        val_loss = compute_val_loss(
+            model, val_dataset, tokenizer.pad_token_id, args.loss_batch_size, device
+        )
 
     val_prompts = list(read_jsonl(prompts_path))
     greedy, generations = compute_greedy_metrics(
@@ -231,14 +293,18 @@ def run_eval(args):
         max_new_tokens=args.max_new_tokens,
         batch_size=args.gen_batch_size,
         device=device,
+        temperature=args.temperature,
+        top_p=args.top_p,
+        seed=args.seed,
     )
 
     result = {
         "checkpoint": str(args.checkpoint),
         "cache_dir": str(args.cache_dir),
-        "label": args.label or args.checkpoint.name,
+        "label": label,
         "global_batch_size": args.global_batch_size,
         "learning_rate": args.learning_rate,
+        "decoding": greedy["decoding"],
         "val_loss": val_loss,
         "greedy": greedy,
     }
@@ -251,7 +317,7 @@ def run_eval(args):
             encoding="utf-8",
         )
     print(
-        f"[sft_eval] {result['label']} | "
+        f"[sft_eval] {result['label']} (temp={args.temperature}) | "
         f"val_loss EN={val_loss['en']['loss']:.4f} FR={val_loss['fr']['loss']:.4f} "
         f"bal={val_loss['balanced_loss']:.4f} | "
         f"loops EN={greedy['en']['loop_rate']*100:.1f}% FR={greedy['fr']['loop_rate']*100:.1f}% | "
@@ -311,6 +377,10 @@ def main():
     eval_p.add_argument("--gen-batch-size", type=int, default=16)
     eval_p.add_argument("--gen-per-lang", type=int, default=100)
     eval_p.add_argument("--max-new-tokens", type=int, default=256)
+    eval_p.add_argument("--temperature", type=float, default=0.75)
+    eval_p.add_argument("--top-p", type=float, default=0.95)
+    eval_p.add_argument("--seed", type=int, default=42)
+    eval_p.add_argument("--reuse-val-loss", type=Path, default=None)
     eval_p.add_argument("--device", default=None)
     eval_p.add_argument("--save-generations", action="store_true")
 

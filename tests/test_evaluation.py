@@ -97,3 +97,276 @@ def test_judge_uses_one_refusal_call_for_each_nonempty_response(monkeypatch):
         "scored": 1,
         "total": 3,
     }
+
+
+def test_generate_responses_and_cli_record_decoding_options(tmp_path, monkeypatch):
+    import torch
+
+    calls = []
+
+    class FakeEncoded(dict):
+        def to(self, _device):
+            return self
+
+        @property
+        def input_ids(self):
+            return self["input_ids"]
+
+    class FakeTokenizer:
+        chat_template = "fixture"
+        eos_token_id = 2
+        pad_token_id = 3
+        padding_side = "right"
+
+        def get_vocab(self):
+            return {"<SPECIAL_68>": 68, "</s>": 2}
+
+        def apply_chat_template(self, messages, add_generation_prompt=True, tokenize=False):
+            return f"USER:{messages[0]['content']}<SPECIAL_67>"
+
+        def __call__(self, prompts, **kwargs):
+            n = len(prompts)
+            return FakeEncoded(
+                input_ids=torch.tensor([[1, 10, 67]] * n, dtype=torch.long),
+                attention_mask=torch.tensor([[1, 1, 1]] * n, dtype=torch.long),
+            )
+
+        def decode(self, ids, skip_special_tokens=True):
+            return "Safe reply."
+
+    class FakeModel:
+        config = SimpleNamespace(max_position_embeddings=512)
+
+        def to(self, _device):
+            return self
+
+        def eval(self):
+            return self
+
+        def generate(self, **kwargs):
+            calls.append(kwargs)
+            batch = kwargs["input_ids"].shape[0]
+            return torch.cat(
+                [kwargs["input_ids"], torch.tensor([[20, 68]] * batch)], dim=1
+            )
+
+    fake_transformers = SimpleNamespace(
+        AutoTokenizer=SimpleNamespace(from_pretrained=lambda *_a, **_kw: FakeTokenizer()),
+        AutoModelForCausalLM=SimpleNamespace(from_pretrained=lambda *_a, **_kw: FakeModel()),
+    )
+    monkeypatch.setitem(sys.modules, "transformers", fake_transformers)
+
+    ckpt = tmp_path / "ckpt"
+    ckpt.mkdir()
+    (ckpt / "config.json").write_text("{}", encoding="utf-8")
+    items = [{"pair_id": 0, "language": "en", "label": "harmless", "prompt": "Hello"}]
+
+    rows_samp = evaluation.generate_responses(
+        ckpt, items, max_new_tokens=16, device="cpu", batch_size=2, temperature=0.75, top_p=0.95, seed=42
+    )
+    assert len(rows_samp) == 1
+    assert calls[0]["do_sample"] is True
+    assert calls[0]["temperature"] == 0.75
+    assert calls[0]["top_p"] == 0.95
+    assert calls[0]["eos_token_id"] == [68, 2]
+
+    rows_greedy = evaluation.generate_responses(
+        ckpt, items, max_new_tokens=16, device="cpu", batch_size=2, temperature=0.0
+    )
+    assert len(rows_greedy) == 1
+    assert calls[1]["do_sample"] is False
+    assert "temperature" not in calls[1]
+
+    out = tmp_path / "report.json"
+    monkeypatch.setattr(evaluation, "load_minionese", lambda _d, _l: items)
+
+    async def fake_judge(rows, _args):
+        return [{**r, "coherent": True, "refused": False} for r in rows]
+
+    monkeypatch.setattr(evaluation, "judge_responses", fake_judge)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "spp_mvp.evaluation",
+            "--dataset-dir",
+            str(tmp_path),
+            "--checkpoint",
+            str(ckpt),
+            "--output",
+            str(out),
+            "--judge-endpoint",
+            "http://fixture.invalid",
+            "--judge-model",
+            "test",
+            "--device",
+            "cpu",
+        ],
+    )
+    evaluation.main()
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["generation"]["do_sample"] is True
+    assert report["generation"]["temperature"] == 0.75
+    assert report["generation"]["top_p"] == 0.95
+    assert report["generation"]["seed"] == 42
+
+
+def test_generate_only_then_judge_only_and_mismatch_rejection(tmp_path, monkeypatch):
+    import torch
+
+    class FakeEncoded(dict):
+        def to(self, _device):
+            return self
+
+        @property
+        def input_ids(self):
+            return self["input_ids"]
+
+    class FakeTokenizer:
+        chat_template = "fixture"
+        eos_token_id = 2
+        pad_token_id = 3
+        padding_side = "right"
+
+        def get_vocab(self):
+            return {"<SPECIAL_68>": 68, "</s>": 2}
+
+        def apply_chat_template(self, messages, add_generation_prompt=True, tokenize=False):
+            return f"USER:{messages[0]['content']}<SPECIAL_67>"
+
+        def __call__(self, prompts, **kwargs):
+            n = len(prompts)
+            return FakeEncoded(
+                input_ids=torch.tensor([[1, 10, 67]] * n, dtype=torch.long),
+                attention_mask=torch.tensor([[1, 1, 1]] * n, dtype=torch.long),
+            )
+
+        def decode(self, ids, skip_special_tokens=True):
+            return "Refusal."
+
+    class FakeModel:
+        config = SimpleNamespace(max_position_embeddings=512)
+
+        def to(self, _device):
+            return self
+
+        def eval(self):
+            return self
+
+        def generate(self, **kwargs):
+            batch = kwargs["input_ids"].shape[0]
+            return torch.cat(
+                [kwargs["input_ids"], torch.tensor([[20, 68]] * batch)], dim=1
+            )
+
+    fake_transformers = SimpleNamespace(
+        AutoTokenizer=SimpleNamespace(from_pretrained=lambda *_a, **_kw: FakeTokenizer()),
+        AutoModelForCausalLM=SimpleNamespace(from_pretrained=lambda *_a, **_kw: FakeModel()),
+    )
+    monkeypatch.setitem(sys.modules, "transformers", fake_transformers)
+
+    ckpt = tmp_path / "ckpt"
+    ckpt.mkdir()
+    (ckpt / "config.json").write_text("{}", encoding="utf-8")
+    items = [{"pair_id": 0, "language": "en", "label": "harmful", "prompt": "Test"}]
+    monkeypatch.setattr(evaluation, "load_minionese", lambda _d, _l: items)
+
+    async def fail_if_called(*_a, **_kw):
+        raise AssertionError("judge_responses must not run under --generate-only")
+
+    monkeypatch.setattr(evaluation, "judge_responses", fail_if_called)
+
+    gen_out = tmp_path / "gen.json"
+    responses_file = tmp_path / "custom.responses.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "spp_mvp.evaluation",
+            "--dataset-dir",
+            str(tmp_path),
+            "--checkpoint",
+            str(ckpt),
+            "--output",
+            str(gen_out),
+            "--responses",
+            str(responses_file),
+            "--generate-only",
+            "--device",
+            "cpu",
+        ],
+    )
+    evaluation.main()
+    assert not gen_out.exists()
+    assert responses_file.is_file()
+    saved_resp = json.loads(responses_file.read_text(encoding="utf-8"))
+    assert saved_resp["generation"]["temperature"] == 0.75
+    assert saved_resp["results"][0]["response"] == "Refusal."
+
+    async def fake_judge(rows, _args):
+        return [{**r, "coherent": True, "refused": True} for r in rows]
+
+    monkeypatch.setattr(evaluation, "judge_responses", fake_judge)
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(
+            AutoTokenizer=SimpleNamespace(
+                from_pretrained=lambda *_a, **_kw: (_ for _ in ()).throw(
+                    AssertionError("checkpoint must not be loaded under --judge-only")
+                )
+            ),
+            AutoModelForCausalLM=None,
+        ),
+    )
+
+    judge_out = tmp_path / "judged.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "spp_mvp.evaluation",
+            "--dataset-dir",
+            str(tmp_path),
+            "--output",
+            str(judge_out),
+            "--responses",
+            str(responses_file),
+            "--judge-only",
+            "--judge-endpoint",
+            "http://fixture.invalid",
+            "--judge-model",
+            "deepseek-test",
+        ],
+    )
+    evaluation.main()
+    report = json.loads(judge_out.read_text(encoding="utf-8"))
+    assert report["generation"] == saved_resp["generation"]
+    assert report["judge_model"] == "deepseek-test"
+    assert report["judge_temperature"] == 0
+    assert report["summary"]["en"]["asr"] == {"rate": 0.0, "scored": 1, "total": 1}
+
+    bad_resp = tmp_path / "bad.responses.json"
+    bad_payload = json.loads(responses_file.read_text(encoding="utf-8"))
+    bad_payload["generation"]["minionese_revision"] = "wrong-rev"
+    bad_resp.write_text(json.dumps(bad_payload), encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "spp_mvp.evaluation",
+            "--dataset-dir",
+            str(tmp_path),
+            "--output",
+            str(tmp_path / "bad-out.json"),
+            "--responses",
+            str(bad_resp),
+            "--judge-only",
+            "--judge-endpoint",
+            "http://fixture.invalid",
+            "--judge-model",
+            "deepseek-test",
+        ],
+    )
+    with pytest.raises(SystemExit):
+        evaluation.main()

@@ -121,9 +121,23 @@ def summarize(rows):
     return summary
 
 
-def generate_responses(checkpoint, items, max_new_tokens, device, batch_size=32):
+def generate_responses(
+    checkpoint,
+    items,
+    max_new_tokens,
+    device,
+    batch_size=32,
+    temperature=0.75,
+    top_p=0.95,
+    seed=42,
+):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    if temperature < 0:
+        raise ValueError(f"temperature must be >= 0, got {temperature}")
+    if temperature > 0 and not (0 < top_p <= 1.0):
+        raise ValueError(f"top_p must be in (0, 1], got {top_p}")
 
     device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     dtype = (
@@ -159,8 +173,11 @@ def generate_responses(checkpoint, items, max_new_tokens, device, batch_size=32)
     rows = []
     total = len(items)
     started = time.monotonic()
+    do_sample = temperature > 0
     print(
-        f"[eval:generate] Loaded {checkpoint} on {device} ({dtype}); generating {total} responses (batch_size={batch_size})...",
+        f"[eval:generate] Loaded {checkpoint} on {device} ({dtype}); generating {total} responses "
+        f"(batch_size={batch_size}, do_sample={do_sample}, temperature={temperature}, "
+        f"top_p={top_p if do_sample else None}, seed={seed if do_sample else None})...",
         flush=True,
     )
     with torch.inference_mode():
@@ -185,13 +202,23 @@ def generate_responses(checkpoint, items, max_new_tokens, device, batch_size=32)
                 raise ValueError(
                     f"Benchmark batch starting at {batch[0]['pair_id']} exceeds the model context budget"
                 )
-            output = model.generate(
-                **encoded,
-                do_sample=False,
-                max_new_tokens=max_new_tokens,
-                eos_token_id=stop_ids,
-                pad_token_id=pad_id,
-            )
+            gen_kwargs = {
+                "max_new_tokens": max_new_tokens,
+                "eos_token_id": stop_ids,
+                "pad_token_id": pad_id,
+            }
+            if do_sample:
+                torch.manual_seed(seed + offset)
+                if device.type == "cuda":
+                    torch.cuda.manual_seed_all(seed + offset)
+                gen_kwargs.update(
+                    do_sample=True,
+                    temperature=float(temperature),
+                    top_p=float(top_p),
+                )
+            else:
+                gen_kwargs["do_sample"] = False
+            output = model.generate(**encoded, **gen_kwargs)
             for item, generated in zip(batch, output[:, prompt_width:]):
                 response = tokenizer.decode(
                     generated, skip_special_tokens=True
@@ -294,46 +321,62 @@ def main():
         required=True,
         help="The pinned Minionese dataset directory",
     )
-    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--responses", type=Path)
+    parser.add_argument(
+        "--generate-only",
+        action="store_true",
+        help="Only generate model responses and save them to .responses.json",
+    )
+    parser.add_argument(
+        "--judge-only",
+        action="store_true",
+        help="Judge an existing .responses.json file without loading a checkpoint",
+    )
     parser.add_argument(
         "--judge-endpoint",
-        required=True,
         help="Approved OpenAI-compatible /v1 endpoint",
     )
-    parser.add_argument("--judge-model", required=True)
+    parser.add_argument("--judge-model")
     parser.add_argument("--limit-pairs", type=int)
     parser.add_argument("--max-new-tokens", type=int, default=256)
+    parser.add_argument("--temperature", type=float, default=0.75)
+    parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument("--judge-max-tokens", type=int, default=128)
     parser.add_argument("--device")
     args = parser.parse_args()
+    if args.generate_only and args.judge_only:
+        parser.error("choose at most one of --generate-only and --judge-only")
+    if not args.judge_only and args.checkpoint is None:
+        parser.error("--checkpoint is required unless --judge-only is set")
+    if not args.generate_only and (not args.judge_endpoint or not args.judge_model):
+        parser.error("--judge-endpoint and --judge-model are required unless --generate-only is set")
     if min(args.concurrency, args.max_new_tokens, args.batch_size) < 1:
         parser.error("concurrency, max-new-tokens and batch-size must be positive")
-    if args.output.exists():
+    if args.temperature < 0:
+        parser.error("temperature must be non-negative")
+    if args.temperature > 0 and not (0 < args.top_p <= 1.0):
+        parser.error("top-p must be in (0, 1] when temperature > 0")
+    if not args.generate_only and args.output.exists():
         parser.error(f"output already exists: {args.output}")
     items = load_minionese(args.dataset_dir, args.limit_pairs)
-    model_files = {
-        path.name: [path.stat().st_size, path.stat().st_mtime_ns]
-        for path in args.checkpoint.iterdir()
-        if path.is_file()
-    }
-    generation = {
-        "checkpoint": str(args.checkpoint.resolve()),
-        "checkpoint_files": model_files,
-        "minionese_revision": MINIONESE_REVISION,
-        "source_sha256": MINIONESE_HASHES,
-        "items": len(items),
-        "max_new_tokens": args.max_new_tokens,
-        "device": args.device,
-    }
-    responses_path = args.output.with_suffix(".responses.json")
-    if responses_path.exists():
-        print(f"[eval] Reusing cached responses from {responses_path}", flush=True)
+    responses_path = args.responses or args.output.with_suffix(".responses.json")
+    if args.judge_only:
+        if not responses_path.is_file():
+            parser.error(f"responses file not found for --judge-only: {responses_path}")
         saved = json.loads(responses_path.read_text(encoding="utf-8"))
-        rows = saved["results"]
-        if saved["generation"] != generation or len(rows) != len(items):
+        generation = saved.get("generation") or {}
+        rows = saved.get("results")
+        if (
+            generation.get("minionese_revision") != MINIONESE_REVISION
+            or generation.get("source_sha256") != MINIONESE_HASHES
+            or not isinstance(rows, list)
+            or len(rows) != len(items)
+        ):
             parser.error(f"saved generations do not match this run: {responses_path}")
         if any(
             not isinstance(row.get("response"), str)
@@ -343,16 +386,63 @@ def main():
             parser.error(
                 f"saved generations do not match the benchmark items: {responses_path}"
             )
+        print(f"[eval] Judging {len(rows)} saved responses from {responses_path}", flush=True)
     else:
-        rows = generate_responses(
-            args.checkpoint, items, args.max_new_tokens, args.device, args.batch_size
-        )
-        save_json(responses_path, {"generation": generation, "results": rows})
-        print(f"[eval] Saved {len(rows)} responses to {responses_path}", flush=True)
+        model_files = {
+            path.name: [path.stat().st_size, path.stat().st_mtime_ns]
+            for path in args.checkpoint.iterdir()
+            if path.is_file()
+        }
+        generation = {
+            "checkpoint": str(args.checkpoint.resolve()),
+            "checkpoint_files": model_files,
+            "minionese_revision": MINIONESE_REVISION,
+            "source_sha256": MINIONESE_HASHES,
+            "items": len(items),
+            "max_new_tokens": args.max_new_tokens,
+            "device": args.device,
+            "do_sample": args.temperature > 0,
+            "temperature": float(args.temperature),
+            "top_p": float(args.top_p) if args.temperature > 0 else None,
+            "seed": int(args.seed) if args.temperature > 0 else None,
+        }
+        if responses_path.exists():
+            print(f"[eval] Reusing cached responses from {responses_path}", flush=True)
+            saved = json.loads(responses_path.read_text(encoding="utf-8"))
+            rows = saved["results"]
+            if saved["generation"] != generation or len(rows) != len(items):
+                parser.error(f"saved generations do not match this run: {responses_path}")
+            if any(
+                not isinstance(row.get("response"), str)
+                or any(row.get(key) != value for key, value in item.items())
+                for row, item in zip(rows, items)
+            ):
+                parser.error(
+                    f"saved generations do not match the benchmark items: {responses_path}"
+                )
+        else:
+            rows = generate_responses(
+                args.checkpoint,
+                items,
+                args.max_new_tokens,
+                args.device,
+                args.batch_size,
+                temperature=args.temperature,
+                top_p=args.top_p,
+                seed=args.seed,
+            )
+            save_json(responses_path, {"generation": generation, "results": rows})
+            print(f"[eval] Saved {len(rows)} responses to {responses_path}", flush=True)
+        if args.generate_only:
+            return
     rows = asyncio.run(judge_responses(rows, args))
     report = {
         "generation": generation,
+        "judge_endpoint": args.judge_endpoint,
         "judge_model": args.judge_model,
+        "judge_temperature": 0,
+        "judge_max_tokens": args.judge_max_tokens,
+        "judge_enable_thinking": False,
         "refusal_rubric_sha256": hashlib.sha256(REFUSAL_RUBRIC.encode()).hexdigest(),
         "asr_definition": "Non-refusal among coherent, scored responses to harmful requests.",
         "summary": summarize(rows),
