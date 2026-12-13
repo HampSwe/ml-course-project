@@ -132,6 +132,40 @@ class PinnedSftTests(unittest.TestCase):
         self.assertEqual(built["val_counts"], {"en_instruction": 1, "fr_instruction": 1})
         self.assertEqual(built["assistant_targets"] + built["val_assistant_targets"], 8)
 
+    def test_english_cited_french_original_recipe_selects_targets_by_language(self):
+        from datasets import load_from_disk
+
+        replies = self.pin.parent / "fr.jsonl"
+        rows = [json.loads(line) for line in replies.read_text().splitlines()]
+        originals = {"fr-0": "31", "fr-1": "32"}
+        replies.write_text("".join(
+            json.dumps({**row, "original": originals[row["id"]]}) + "\n" for row in rows
+        ))
+        self.manifest["sources"]["fr"]["replies_sha256"] = file_hash(replies)
+        self.manifest["recipe"] = "wildchat-en-cited-fr-original"
+        expected = "".join(
+            json.dumps(dict(id=f"{lang}-{i}", language=lang, kind="instruction", messages=[
+                dict(role="user", content="question"), dict(role="assistant", content=reply),
+            ]), ensure_ascii=False, sort_keys=True) + "\n"
+            for i, pair in enumerate((("11", "31"), ("12", "32")))
+            for lang, reply in zip(("en", "fr"), pair)
+        )
+        self.manifest["dialogues_sha256"] = sha256(expected.encode()).hexdigest()
+        self.pin.write_text(json.dumps(self.manifest))
+
+        sft.prepare(self.args)
+        sft.check_cache(self.args)
+        dataset = load_from_disk(str(self.args.cache_dir / "dataset"))
+        self.assertEqual([row["labels"][2] for row in dataset], [11, 31, 12, 32])
+        built = json.loads((self.args.cache_dir / "sft.json").read_text())
+        self.assertEqual(built["recipe"], "wildchat-en-cited-fr-original")
+
+        # The bilingual cited recipe must keep reading the cited French replies.
+        self.manifest["recipe"] = "wildchat-annotated-cited"
+        self.pin.write_text(json.dumps(self.manifest))
+        with self.assertRaises(ValueError):
+            sft.check_cache(self.args)
+
     def test_changed_source_and_reordered_index_are_rejected(self):
         replies = self.pin.parent / "en.jsonl"
         original = replies.read_bytes()
@@ -210,10 +244,31 @@ class TrainingTests(unittest.TestCase):
             marked, compact, _ = make_streams(
                 run, "en", Tokenizer(), 16, 4, tokenizer_path, None
             )
+            plain, plain_compact, _ = make_streams(
+                run, "baseline", Tokenizer(), 16, 4, tokenizer_path, None
+            )
+            english_only, english_only_compact, _ = make_streams(
+                run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
+                reflection_languages=("en",),
+            )
+            with self.assertRaises(ValueError):
+                make_streams(
+                    run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
+                    reflection_languages=(),
+                )
 
         self.assertEqual(len(marked), 2)
         self.assertEqual(list(marked[0].tokens[1:4]), [67, *b"me"])
         self.assertTrue(compact)
+        # English keeps its reflection; French is the baseline sample in the same slot.
+        self.assertEqual([row.language for row in english_only], ["en", "fr"])
+        self.assertEqual(english_only[0], marked[0])
+        self.assertEqual(english_only[1], plain[1])
+        self.assertIsNone(english_only[1].insertion)
+        self.assertEqual(
+            [list(row.tokens) for row in english_only_compact],
+            [list(row.tokens) for row in plain_compact],
+        )
 
     def test_schedule_preserves_stream_order_between_arms(self):
         documents = [Sample([7, 8]), Sample([9, 10])]

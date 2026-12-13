@@ -1,0 +1,52 @@
+{
+  "recipe": "wildchat-en-cited-fr-original",
+  "order": "Alternate one English row and one French row, starting with English, in accepted ID file order.",
+  "target_field": {
+    "en": "cited",
+    "fr": "original"
+  },
+  "derived_from": {
+    "manifest": "sft-cited-30k.json",
+    "dialogues_sha256": "9e64e03f833a518d695bf36099935b5115fc6e10e05d810be023883a0a0da1f2"
+  },
+  "sources": {
+    "en": {
+      "replies": "dlab-en-replies.jsonl",
+      "replies_sha256": "de4dd1b4385f159c388fe3e88f9703b1f378a6eecab3f36b71ed7696fe8302f6",
+      "ids": "dlab-en-15k-reply-ids.txt",
+      "ids_sha256": "5506e70abac8a3f6d5d77e8f20bdac4c61fd4845a61818db64aa3d677f58e0bb",
+      "count": 15000,
+      "metadata": "dlab-en-replies.metadata.json",
+      "dataset": "dlab-spp/sp-sft-normal-300k",
+      "revision": "71bbcecafffd9c8d25ad645bc743b2dfdfcfd956",
+      "variant": "messages_cite"
+    },
+    "fr": {
+      "replies": "wildchat-fr-original-replies.jsonl",
+      "replies_sha256": "f90e915c11c94da2298eea4b653841798334a9ed9de85bee7fb62e01efb7fcd0",
+      "ids": "aiaas-deepseek-fr-15k-reply-ids.txt",
+      "ids_sha256": "7d55e8bec84f3e8d00fe4490fecb2f66b251825e40f2fc5388f57a8f6c4f8ad3",
+      "count": 15000,
+      "metadata": "wildchat-fr-original-replies.metadata.json",
+      "dataset": "allenai/WildChat-1M, original first assistant turn for the frozen French prompts",
+      "revision": "7d6490e462285cf85d91eabea0f9a954fbddcd1f",
+      "variant": "conversation[1].content"
+    }
+  },
+  "model": "swiss-ai/Apertus-v1.1-0.5B",
+  "model_revision": "1b7276176e564fc0cc7d7c3b991a8d653c8b8792",
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "chat_template_revision": "a140fd61fb57422c36a26301caea17edee799874",
+  "chat_template_sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19",
+  "sequence_length": 2048,
+  "dialogues_sha256": "3749b38590f1f98a2d9cd480a022919998260007556c22c36208a4c323eff51b",
+  "assistant_targets": 8707146,
+  "assistant_targets_by_language": {
+    "en": 4299875,
+    "fr": 4407271
+  },
+  "dialogues_at_sequence_limit_by_language": {
+    "en": 279,
+    "fr": 8
+  }
+}

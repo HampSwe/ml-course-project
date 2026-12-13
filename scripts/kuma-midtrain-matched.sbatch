@@ -18,6 +18,11 @@
 # Launch both arms in parallel on 2+2=4 GPUs:
 #   sbatch --job-name=mt-plain --export=ALL,ARM=baseline scripts/kuma-midtrain-matched.sbatch
 #   sbatch --job-name=mt-refl  --export=ALL,ARM=en       scripts/kuma-midtrain-matched.sbatch
+#
+# ARM=en inserts a reflection into every marked document, English and French.
+# ARM=en-only inserts reflections into the English marked documents only; the
+# French marked documents keep their place in the schedule as ordinary text:
+#   sbatch --job-name=mt-en-only --export=ALL,ARM=en-only scripts/kuma-midtrain-matched.sbatch
 
 set -euo pipefail
 
@@ -49,9 +54,11 @@ if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
 PY
 
 arm=${ARM:-baseline}
+trainer_arm=$arm
 case "$arm" in
     baseline|en) ;;
-    *) echo "ARM must be baseline or en (got: $arm)" >&2; exit 2 ;;
+    en-only) trainer_arm=en ;;
+    *) echo "ARM must be baseline, en or en-only (got: $arm)" >&2; exit 2 ;;
 esac
 
 shared_finalized=/work/cs-433/safemulti/inputs/finalized-corpus
@@ -172,6 +179,9 @@ extra_args=()
 if [[ "$arm" != baseline ]]; then
     extra_args+=(--reflections "$reflections")
 fi
+if [[ "$arm" == en-only ]]; then
+    extra_args+=(--reflection-languages en)
+fi
 
 # 2. Matched mid-training
 out_dir="$run/midtrain/$arm"
@@ -179,7 +189,7 @@ if [[ ! -f "$out_dir/midtraining.json" ]]; then
     echo "=== [2/2] Running matched $arm mid-training ($midtrain_epochs ep -> $midtrain_steps steps, B=$global_batch_size [${num_gpus}x GPU, bs=$midtrain_batch_size, ga=$midtrain_grad_accum], lr=$midtrain_lr, warmup=$warmup_ratio) ==="
     "$torchrun_bin" --standalone --nproc_per_node="$num_gpus" -m spp_mvp.training \
         --run-dir "$run" \
-        --arm "$arm" \
+        --arm "$trainer_arm" \
         "${extra_args[@]}" \
         --model "$model" \
         --model-revision "$model_rev" \

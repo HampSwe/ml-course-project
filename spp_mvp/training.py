@@ -15,6 +15,7 @@ from spp_mvp.tracking import configure_wandb
 BASE_MODEL = "swiss-ai/Apertus-v1.1-0.5B"
 BASE_REVISION = "1b7276176e564fc0cc7d7c3b991a8d653c8b8792"
 ARMS = ("baseline", "en", "google", "llm", "human")
+LANGUAGES = ("en", "fr")
 ASSISTANT_START = "<SPECIAL_67>"
 ASSISTANT_END = "<SPECIAL_68>"
 ASSISTANT_START_ID = 67
@@ -106,7 +107,15 @@ def make_streams(
     model_path,
     revision,
     reflections_path=None,
+    reflection_languages=LANGUAGES,
 ):
+    """Build the marked and ordinary streams.
+
+    Marked documents in a language outside ``reflection_languages`` keep their
+    place in the marked stream as ordinary text, exactly as in the baseline arm.
+    """
+    if not reflection_languages or not set(reflection_languages) <= set(LANGUAGES):
+        raise ValueError("Reflection languages must be a nonempty subset of en and fr")
     corpus_path = run_dir / "corpus.jsonl"
     corpus_metadata = verified_artifact(corpus_path, "corpus_sha256")
     tokenizer_file, _ = pinned_tokenizer_file(model_path, revision)
@@ -229,7 +238,7 @@ def make_streams(
                 f"{doc_id}: insertion point disagrees with the Apertus tokenized prefix"
             )
         document.append(tokenizer.eos_token_id)
-        if arm == "baseline":
+        if arm == "baseline" or row["language"] not in reflection_languages:
             marked.append(Sample(array("I", document), language=row["language"]))
             continue
         reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
@@ -406,6 +415,9 @@ def train(args):
         args.model,
         args.model_revision,
         reflections_path=getattr(args, "reflections", None),
+        reflection_languages=tuple(
+            getattr(args, "reflection_languages", None) or LANGUAGES
+        ),
     )
     train_marked, train_compact, eval_datasets = split_validation_streams(
         marked, compact, val_marked_per_lang, val_compact, args.seed
@@ -540,6 +552,14 @@ def main():
         type=Path,
         default=None,
         help="Optional combined reflections JSONL matching the annotated corpus doc_ids",
+    )
+    parser.add_argument(
+        "--reflection-languages",
+        nargs="+",
+        choices=LANGUAGES,
+        default=list(LANGUAGES),
+        help="Insert reflections only into marked documents of these languages; "
+        "other marked documents stay in the same stream as ordinary text",
     )
     parser.add_argument("--model", default=BASE_MODEL)
     parser.add_argument("--model-revision", default=BASE_REVISION)

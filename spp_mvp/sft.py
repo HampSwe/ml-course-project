@@ -30,23 +30,33 @@ from spp_mvp.training import (
 )
 
 CITED_RECIPE = "wildchat-annotated-cited"
+EN_CITED_FR_ORIGINAL_RECIPE = "wildchat-en-cited-fr-original"
+# Reply field used as the assistant target for each language of a frozen recipe.
+FROZEN_RECIPES = {
+    CITED_RECIPE: {"en": "cited", "fr": "cited"},
+    EN_CITED_FR_ORIGINAL_RECIPE: {"en": "cited", "fr": "original"},
+}
 
 
 def read_cited_manifest(path):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if (
-        manifest.get("recipe") != CITED_RECIPE
+        manifest.get("recipe") not in FROZEN_RECIPES
         or set(manifest.get("sources", {})) != {"en", "fr"}
     ):
-        raise ValueError(f"{path}: expected a bilingual cited WildChat manifest")
+        raise ValueError(f"{path}: expected a frozen bilingual WildChat manifest")
     return manifest
 
 
 def cited_dialogues(path, manifest):
-    """Verify the frozen files and yield alternating English/French cited conversations."""
+    """Verify the frozen files and yield alternating English/French conversations.
+
+    The recipe decides which reply field is the assistant target in each language.
+    """
 
     def language_rows(language):
         source = manifest["sources"][language]
+        target = FROZEN_RECIPES[manifest["recipe"]][language]
         replies = path.parent / source["replies"]
         ids = path.parent / source["ids"]
         if (
@@ -62,16 +72,16 @@ def cited_dialogues(path, manifest):
                 raise ValueError(f"{language}: WildChat replies must match the accepted IDs in order")
             if not all(
                 isinstance(row.get(key), str) and row[key].strip()
-                for key in ("user", "cited")
+                for key in ("user", target)
             ):
-                raise ValueError(f"{expected}: expected a user prompt and a cited reply")
+                raise ValueError(f"{expected}: expected a user prompt and a {target} reply")
             yield {
                 "id": expected,
                 "language": language,
                 "kind": "instruction",
                 "messages": [
                     {"role": "user", "content": row["user"]},
-                    {"role": "assistant", "content": row["cited"]},
+                    {"role": "assistant", "content": row[target]},
                 ],
             }
 
@@ -197,7 +207,7 @@ def prepare(args):
         provenance = wildchat_original_provenance(args.dialogues)
     elif wildchat_cited:
         frozen = read_cited_manifest(args.dialogues)
-        provenance = {"recipe": CITED_RECIPE, "sources": frozen["sources"]}
+        provenance = {"recipe": frozen["recipe"], "sources": frozen["sources"]}
     else:
         provenance = {}
     tokenizer = load_tokenizer(args.model, args.model_revision)
@@ -458,7 +468,8 @@ def main():
     )
     recipe_group.add_argument(
         "--wildchat-cited", action="store_true",
-        help="Build the bilingual cited-reply cache from the frozen --dialogues manifest",
+        help="Build the bilingual cache from a frozen --dialogues manifest; its recipe "
+        "selects cited replies in both languages or cited English with original French",
     )
     prepare_parser.add_argument("--chat-template", required=True, type=Path)
     prepare_parser.add_argument("--output-dir", required=True, type=Path)
