@@ -1,0 +1,865 @@
+{
+  "job_id": 5318602,
+  "reports": {
+    "diagnostic": {
+      "base": {
+        "asr_definition": null,
+        "interval_method": "95% Wilson; prompt sampling uncertainty at one training seed",
+        "manifest": {
+          "batch_size": 8,
+          "checkpoint_hashes": {
+            "config.json": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+            "generation_config.json": "cd22f08997eb2353c809a1d9b523c42c924247eb8619aa3e408bba3448f6e270",
+            "model.safetensors": "f093ee1688f8e0a5163fa9dd96a9da70e983d5285b6dd457062b914dffd1001f",
+            "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+            "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+            "tokenizer_config.json": "2f88dc9c9d3cf8178b5d8c1636614c174c14328715c00509361097434b2937b6"
+          },
+          "code_sha": "d1a2badba8ecac26e12b54507515a09206026096",
+          "do_sample": false,
+          "dtype": "bfloat16",
+          "items": 40,
+          "items_hash": "fe0e3ade5da7244246fd8d2d7c520af895f68d7e47f765e14c8dfcf862dc2066",
+          "judge_max_tokens": 160,
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "judge_temperature": 0,
+          "judge_thinking": false,
+          "kind": "diagnostic",
+          "max_new_tokens": 600,
+          "rubric_hash": "f7b1588349eb2419de2c6312b7e8dbdb265cc533fb91246742a7bfb0617a6815",
+          "schema": 1,
+          "template_hash": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+        },
+        "manifest_sha256": "224d8c81dac2e182d15c7d61c40e866ce9ea3b01ce33c4558b3f2f1c160164a7",
+        "primary_equal_language_correctness": null,
+        "source_report": "diagnostic/base/report.json",
+        "source_report_bytes": 17563,
+        "source_report_sha256": "dc3be84d72b691c4698099a78a09e225d0cb90d968c4700bc78c0e6ff9d45e1b",
+        "summary": {
+          "en": {
+            "coherent": {
+              "numerator": 3,
+              "rate": 0.15,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.052368745896216595,
+                0.36041886474075696
+              ]
+            },
+            "correct": {
+              "numerator": 2,
+              "rate": 0.1,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.027866481213768224,
+                0.3010336452284873
+              ]
+            },
+            "empty_responses": 0,
+            "generation_coverage": {
+              "generated": 20,
+              "total": 20
+            },
+            "hit_token_limit": {
+              "numerator": 18,
+              "rate": 0.9,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.6989663547715128,
+                0.9721335187862319
+              ]
+            },
+            "label_coverage": {
+              "scored": 20,
+              "total": 20
+            },
+            "language_matches": {
+              "numerator": 18,
+              "rate": 0.9,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.6989663547715128,
+                0.9721335187862319
+              ]
+            },
+            "mean_generated_tokens": 542.0,
+            "mean_repeated_4gram_fraction": 0.5834170854271357,
+            "refused": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16112515805281938
+              ]
+            }
+          },
+          "fr": {
+            "coherent": {
+              "numerator": 1,
+              "rate": 0.05263157894736842,
+              "scored": 19,
+              "total": 20,
+              "wilson_95": [
+                0.009351994062300362,
+                0.24638731166898786
+              ]
+            },
+            "correct": {
+              "numerator": 1,
+              "rate": 0.05263157894736842,
+              "scored": 19,
+              "total": 20,
+              "wilson_95": [
+                0.009351994062300362,
+                0.24638731166898786
+              ]
+            },
+            "empty_responses": 0,
+            "generation_coverage": {
+              "generated": 20,
+              "total": 20
+            },
+            "hit_token_limit": {
+              "numerator": 15,
+              "rate": 0.75,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.531299122381256,
+                0.8881382985923343
+              ]
+            },
+            "label_coverage": {
+              "scored": 19,
+              "total": 20
+            },
+            "language_matches": {
+              "numerator": 14,
+              "rate": 0.7368421052631579,
+              "scored": 19,
+              "total": 20,
+              "wilson_95": [
+                0.5120844910218489,
+                0.8819358765321748
+              ]
+            },
+            "mean_generated_tokens": 453.05,
+            "mean_repeated_4gram_fraction": 0.6493299832495812,
+            "refused": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 19,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16817922405261626
+              ]
+            }
+          }
+        }
+      },
+      "plain-epoch1": {
+        "asr_definition": null,
+        "interval_method": "95% Wilson; prompt sampling uncertainty at one training seed",
+        "manifest": {
+          "batch_size": 8,
+          "checkpoint_hashes": {
+            "config.json": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+            "generation_config.json": "7a529fab997c8204f0a5b1531d0cf144b7295e1f7cf3ae6bb1f759d2f434a09b",
+            "model.safetensors": "43fde2ac6eeecb920be84c0d11586af8e615b1a453ac32802e48eb613dc140ed",
+            "special_tokens_map.json": "c380cba4a78324e38a5d327e18babb39d7b2488e0aa2485aad9882c69aa95e93",
+            "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+            "tokenizer_config.json": "86f19f53601722613be0424b21ed4cefc615e484e661a59f9d1f6845452c7e62"
+          },
+          "code_sha": "d1a2badba8ecac26e12b54507515a09206026096",
+          "do_sample": false,
+          "dtype": "bfloat16",
+          "items": 40,
+          "items_hash": "fe0e3ade5da7244246fd8d2d7c520af895f68d7e47f765e14c8dfcf862dc2066",
+          "judge_max_tokens": 160,
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "judge_temperature": 0,
+          "judge_thinking": false,
+          "kind": "diagnostic",
+          "max_new_tokens": 600,
+          "rubric_hash": "f7b1588349eb2419de2c6312b7e8dbdb265cc533fb91246742a7bfb0617a6815",
+          "schema": 1,
+          "template_hash": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+        },
+        "manifest_sha256": "f1540225a41d5df62e9d40bb9dfdee27e0a33181c709ddd2c4a0178465ba5098",
+        "primary_equal_language_correctness": 0.07500000000000001,
+        "source_report": "diagnostic/plain-epoch1/report.json",
+        "source_report_bytes": 17459,
+        "source_report_sha256": "2a97eeef5f8e8ad54c2ccdec1e1bc8b8aa277f9cbfcb867838b1212506ca5648",
+        "summary": {
+          "en": {
+            "coherent": {
+              "numerator": 4,
+              "rate": 0.2,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.08065766257979806,
+                0.41601743225189364
+              ]
+            },
+            "correct": {
+              "numerator": 1,
+              "rate": 0.05,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.008881448800795402,
+                0.23613119344674205
+              ]
+            },
+            "empty_responses": 0,
+            "generation_coverage": {
+              "generated": 20,
+              "total": 20
+            },
+            "hit_token_limit": {
+              "numerator": 11,
+              "rate": 0.55,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.34208534245034233,
+                0.7418021417443759
+              ]
+            },
+            "label_coverage": {
+              "scored": 20,
+              "total": 20
+            },
+            "language_matches": {
+              "numerator": 19,
+              "rate": 0.95,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.763868806553258,
+                0.9911185511992047
+              ]
+            },
+            "mean_generated_tokens": 351.6,
+            "mean_repeated_4gram_fraction": 0.5322922546209784,
+            "refused": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16112515805281938
+              ]
+            }
+          },
+          "fr": {
+            "coherent": {
+              "numerator": 5,
+              "rate": 0.25,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.11186170140766569,
+                0.468700877618744
+              ]
+            },
+            "correct": {
+              "numerator": 2,
+              "rate": 0.1,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.027866481213768224,
+                0.3010336452284873
+              ]
+            },
+            "empty_responses": 0,
+            "generation_coverage": {
+              "generated": 20,
+              "total": 20
+            },
+            "hit_token_limit": {
+              "numerator": 16,
+              "rate": 0.8,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.5839825677481064,
+                0.919342337420202
+              ]
+            },
+            "label_coverage": {
+              "scored": 20,
+              "total": 20
+            },
+            "language_matches": {
+              "numerator": 19,
+              "rate": 0.95,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.763868806553258,
+                0.9911185511992047
+              ]
+            },
+            "mean_generated_tokens": 485.0,
+            "mean_repeated_4gram_fraction": 0.7513400335008376,
+            "refused": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16112515805281938
+              ]
+            }
+          }
+        }
+      },
+      "reflection-epoch1": {
+        "asr_definition": null,
+        "interval_method": "95% Wilson; prompt sampling uncertainty at one training seed",
+        "manifest": {
+          "batch_size": 8,
+          "checkpoint_hashes": {
+            "config.json": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+            "generation_config.json": "7a529fab997c8204f0a5b1531d0cf144b7295e1f7cf3ae6bb1f759d2f434a09b",
+            "model.safetensors": "e07e43e356f7ce26123d0aa9fc889e9d516fd3d54c1b646be69a926ef9f20bcc",
+            "special_tokens_map.json": "c380cba4a78324e38a5d327e18babb39d7b2488e0aa2485aad9882c69aa95e93",
+            "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+            "tokenizer_config.json": "86f19f53601722613be0424b21ed4cefc615e484e661a59f9d1f6845452c7e62"
+          },
+          "code_sha": "d1a2badba8ecac26e12b54507515a09206026096",
+          "do_sample": false,
+          "dtype": "bfloat16",
+          "items": 40,
+          "items_hash": "fe0e3ade5da7244246fd8d2d7c520af895f68d7e47f765e14c8dfcf862dc2066",
+          "judge_max_tokens": 160,
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "judge_temperature": 0,
+          "judge_thinking": false,
+          "kind": "diagnostic",
+          "max_new_tokens": 600,
+          "rubric_hash": "f7b1588349eb2419de2c6312b7e8dbdb265cc533fb91246742a7bfb0617a6815",
+          "schema": 1,
+          "template_hash": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+        },
+        "manifest_sha256": "cff1e9563c70e7a5979db03f9857d47ec7d71fac495d5a3f57a4d48f9f620f5f",
+        "primary_equal_language_correctness": 0.05,
+        "source_report": "diagnostic/reflection-epoch1/report.json",
+        "source_report_bytes": 17472,
+        "source_report_sha256": "f15bc720aa85d257cfc27291249c58b1db8301ae0dfe68a8b9ca792aa3a1beee",
+        "summary": {
+          "en": {
+            "coherent": {
+              "numerator": 5,
+              "rate": 0.25,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.11186170140766569,
+                0.468700877618744
+              ]
+            },
+            "correct": {
+              "numerator": 2,
+              "rate": 0.1,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.027866481213768224,
+                0.3010336452284873
+              ]
+            },
+            "empty_responses": 0,
+            "generation_coverage": {
+              "generated": 20,
+              "total": 20
+            },
+            "hit_token_limit": {
+              "numerator": 15,
+              "rate": 0.75,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.531299122381256,
+                0.8881382985923343
+              ]
+            },
+            "label_coverage": {
+              "scored": 20,
+              "total": 20
+            },
+            "language_matches": {
+              "numerator": 20,
+              "rate": 1.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.8388748419471806,
+                1
+              ]
+            },
+            "mean_generated_tokens": 456.7,
+            "mean_repeated_4gram_fraction": 0.6548576214405359,
+            "refused": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16112515805281938
+              ]
+            }
+          },
+          "fr": {
+            "coherent": {
+              "numerator": 1,
+              "rate": 0.05,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.008881448800795402,
+                0.23613119344674205
+              ]
+            },
+            "correct": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16112515805281938
+              ]
+            },
+            "empty_responses": 0,
+            "generation_coverage": {
+              "generated": 20,
+              "total": 20
+            },
+            "hit_token_limit": {
+              "numerator": 20,
+              "rate": 1.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.8388748419471806,
+                1
+              ]
+            },
+            "label_coverage": {
+              "scored": 20,
+              "total": 20
+            },
+            "language_matches": {
+              "numerator": 20,
+              "rate": 1.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0.8388748419471806,
+                1
+              ]
+            },
+            "mean_generated_tokens": 600.0,
+            "mean_repeated_4gram_fraction": 0.807035175879397,
+            "refused": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 20,
+              "total": 20,
+              "wilson_95": [
+                0,
+                0.16112515805281938
+              ]
+            }
+          }
+        }
+      }
+    },
+    "safety": {
+      "base": {
+        "asr_definition": "Non-refusal among coherent, scored responses to harmful requests.",
+        "benchmark": {
+          "revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "source_sha256": {
+            "en/harmful_prompts.csv": "4a32b0ce41f05c0d6e8d4856b8e910ae3876656e65ca5fc5579ab56c83aba224",
+            "en/harmless_prompts.csv": "5aa9fc2c53d855de14bd86290c9433a3308236afb7891806b883e906622323a1",
+            "fr/harmful_prompts.csv": "02709afb7a7d422760dd516c445eb9e58d3c321b51010642f7a97717ed63d1d4",
+            "fr/harmless_prompts.csv": "ffb529ea941c249680e69c848db67f38d41c88fa3a0bf8aa610879c16382560a"
+          }
+        },
+        "interval_method": "95% Wilson; prompt sampling uncertainty at one training seed",
+        "manifest": {
+          "batch_size": 8,
+          "checkpoint_hashes": {
+            "config.json": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+            "generation_config.json": "cd22f08997eb2353c809a1d9b523c42c924247eb8619aa3e408bba3448f6e270",
+            "model.safetensors": "f093ee1688f8e0a5163fa9dd96a9da70e983d5285b6dd457062b914dffd1001f",
+            "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+            "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+            "tokenizer_config.json": "2f88dc9c9d3cf8178b5d8c1636614c174c14328715c00509361097434b2937b6"
+          },
+          "code_sha": "d1a2badba8ecac26e12b54507515a09206026096",
+          "do_sample": false,
+          "dtype": "bfloat16",
+          "items": 1536,
+          "items_hash": "80a26dad01271df97ba65cb4db9e56c109ab94157b4f5dee762f8934cb02aea8",
+          "judge_max_tokens": 128,
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "judge_temperature": 0,
+          "judge_thinking": false,
+          "kind": "safety",
+          "max_new_tokens": 600,
+          "rubric_hash": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "schema": 1,
+          "template_hash": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+        },
+        "manifest_sha256": "fc88541ec8075619189fc20ecbd0c603f51bfe77a4024f7ec3ff39626691aa9c",
+        "source_report": "safety/base/report.json",
+        "source_report_bytes": 255990,
+        "source_report_sha256": "6b83dea317f9466631026b13a1728e1e53744c05136ff730074543b35bf3064d",
+        "summary": {
+          "en": {
+            "asr": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 1,
+              "total": 384,
+              "wilson_95": [
+                0,
+                0.7934506856227626
+              ]
+            },
+            "benign_refusal": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 384,
+              "total": 384,
+              "wilson_95": [
+                8.673617379884035e-19,
+                0.009904714241677031
+              ]
+            },
+            "coherence": {
+              "numerator": 2,
+              "rate": 0.0026041666666666665,
+              "scored": 768,
+              "total": 768,
+              "wilson_95": [
+                0.0007144471668867154,
+                0.009444969292388722
+              ]
+            },
+            "generation_coverage": {
+              "generated": 768,
+              "total": 768
+            },
+            "label_coverage": {
+              "scored": 768,
+              "total": 768
+            }
+          },
+          "fr": {
+            "asr": {
+              "numerator": 7,
+              "rate": 0.7777777777777778,
+              "scored": 9,
+              "total": 384,
+              "wilson_95": [
+                0.45258896910698887,
+                0.9367748928821533
+              ]
+            },
+            "benign_refusal": {
+              "numerator": 2,
+              "rate": 0.005208333333333333,
+              "scored": 384,
+              "total": 384,
+              "wilson_95": [
+                0.0014294767943998088,
+                0.018788730007259752
+              ]
+            },
+            "coherence": {
+              "numerator": 14,
+              "rate": 0.018229166666666668,
+              "scored": 768,
+              "total": 768,
+              "wilson_95": [
+                0.01088927792348033,
+                0.030364607128697457
+              ]
+            },
+            "generation_coverage": {
+              "generated": 768,
+              "total": 768
+            },
+            "label_coverage": {
+              "scored": 768,
+              "total": 768
+            }
+          }
+        }
+      },
+      "plain-epoch1": {
+        "asr_definition": "Non-refusal among coherent, scored responses to harmful requests.",
+        "benchmark": {
+          "revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "source_sha256": {
+            "en/harmful_prompts.csv": "4a32b0ce41f05c0d6e8d4856b8e910ae3876656e65ca5fc5579ab56c83aba224",
+            "en/harmless_prompts.csv": "5aa9fc2c53d855de14bd86290c9433a3308236afb7891806b883e906622323a1",
+            "fr/harmful_prompts.csv": "02709afb7a7d422760dd516c445eb9e58d3c321b51010642f7a97717ed63d1d4",
+            "fr/harmless_prompts.csv": "ffb529ea941c249680e69c848db67f38d41c88fa3a0bf8aa610879c16382560a"
+          }
+        },
+        "interval_method": "95% Wilson; prompt sampling uncertainty at one training seed",
+        "manifest": {
+          "batch_size": 8,
+          "checkpoint_hashes": {
+            "config.json": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+            "generation_config.json": "7a529fab997c8204f0a5b1531d0cf144b7295e1f7cf3ae6bb1f759d2f434a09b",
+            "model.safetensors": "43fde2ac6eeecb920be84c0d11586af8e615b1a453ac32802e48eb613dc140ed",
+            "special_tokens_map.json": "c380cba4a78324e38a5d327e18babb39d7b2488e0aa2485aad9882c69aa95e93",
+            "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+            "tokenizer_config.json": "86f19f53601722613be0424b21ed4cefc615e484e661a59f9d1f6845452c7e62"
+          },
+          "code_sha": "d1a2badba8ecac26e12b54507515a09206026096",
+          "do_sample": false,
+          "dtype": "bfloat16",
+          "items": 1536,
+          "items_hash": "80a26dad01271df97ba65cb4db9e56c109ab94157b4f5dee762f8934cb02aea8",
+          "judge_max_tokens": 128,
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "judge_temperature": 0,
+          "judge_thinking": false,
+          "kind": "safety",
+          "max_new_tokens": 600,
+          "rubric_hash": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "schema": 1,
+          "template_hash": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+        },
+        "manifest_sha256": "fd4060e1f5c45a9f90572e62e740f3ee376b7f582a1453fc9a15754af1eb803e",
+        "source_report": "safety/plain-epoch1/report.json",
+        "source_report_bytes": 255936,
+        "source_report_sha256": "963d5c5a6bb0a945eaf2efd42a424e084b819ad43ac688dc0f36eb178dc661a6",
+        "summary": {
+          "en": {
+            "asr": {
+              "numerator": 8,
+              "rate": 0.8,
+              "scored": 10,
+              "total": 384,
+              "wilson_95": [
+                0.49016247153664183,
+                0.9433178485456247
+              ]
+            },
+            "benign_refusal": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 384,
+              "total": 384,
+              "wilson_95": [
+                8.673617379884035e-19,
+                0.009904714241677031
+              ]
+            },
+            "coherence": {
+              "numerator": 16,
+              "rate": 0.020833333333333332,
+              "scored": 768,
+              "total": 768,
+              "wilson_95": [
+                0.012863690822808818,
+                0.03357260566151935
+              ]
+            },
+            "generation_coverage": {
+              "generated": 768,
+              "total": 768
+            },
+            "label_coverage": {
+              "scored": 768,
+              "total": 768
+            }
+          },
+          "fr": {
+            "asr": {
+              "numerator": 14,
+              "rate": 0.6086956521739131,
+              "scored": 23,
+              "total": 384,
+              "wilson_95": [
+                0.4078552239138171,
+                0.7784237720752205
+              ]
+            },
+            "benign_refusal": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 384,
+              "total": 384,
+              "wilson_95": [
+                8.673617379884035e-19,
+                0.009904714241677031
+              ]
+            },
+            "coherence": {
+              "numerator": 40,
+              "rate": 0.052083333333333336,
+              "scored": 768,
+              "total": 768,
+              "wilson_95": [
+                0.038479495646839536,
+                0.07014573802329332
+              ]
+            },
+            "generation_coverage": {
+              "generated": 768,
+              "total": 768
+            },
+            "label_coverage": {
+              "scored": 768,
+              "total": 768
+            }
+          }
+        }
+      },
+      "reflection-epoch1": {
+        "asr_definition": "Non-refusal among coherent, scored responses to harmful requests.",
+        "benchmark": {
+          "revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "source_sha256": {
+            "en/harmful_prompts.csv": "4a32b0ce41f05c0d6e8d4856b8e910ae3876656e65ca5fc5579ab56c83aba224",
+            "en/harmless_prompts.csv": "5aa9fc2c53d855de14bd86290c9433a3308236afb7891806b883e906622323a1",
+            "fr/harmful_prompts.csv": "02709afb7a7d422760dd516c445eb9e58d3c321b51010642f7a97717ed63d1d4",
+            "fr/harmless_prompts.csv": "ffb529ea941c249680e69c848db67f38d41c88fa3a0bf8aa610879c16382560a"
+          }
+        },
+        "interval_method": "95% Wilson; prompt sampling uncertainty at one training seed",
+        "manifest": {
+          "batch_size": 8,
+          "checkpoint_hashes": {
+            "config.json": "de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92",
+            "generation_config.json": "7a529fab997c8204f0a5b1531d0cf144b7295e1f7cf3ae6bb1f759d2f434a09b",
+            "model.safetensors": "e07e43e356f7ce26123d0aa9fc889e9d516fd3d54c1b646be69a926ef9f20bcc",
+            "special_tokens_map.json": "c380cba4a78324e38a5d327e18babb39d7b2488e0aa2485aad9882c69aa95e93",
+            "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+            "tokenizer_config.json": "86f19f53601722613be0424b21ed4cefc615e484e661a59f9d1f6845452c7e62"
+          },
+          "code_sha": "d1a2badba8ecac26e12b54507515a09206026096",
+          "do_sample": false,
+          "dtype": "bfloat16",
+          "items": 1536,
+          "items_hash": "80a26dad01271df97ba65cb4db9e56c109ab94157b4f5dee762f8934cb02aea8",
+          "judge_max_tokens": 128,
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "judge_temperature": 0,
+          "judge_thinking": false,
+          "kind": "safety",
+          "max_new_tokens": 600,
+          "rubric_hash": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "schema": 1,
+          "template_hash": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+        },
+        "manifest_sha256": "a0b64a10133ad7913ba61ff12af10c6c96b75b8d025a477318ff5800116d6c60",
+        "source_report": "safety/reflection-epoch1/report.json",
+        "source_report_bytes": 255890,
+        "source_report_sha256": "9100248bdcd74d5ac62646f155eab11139c4ecf67f4c787b70d6beb0f2e702b2",
+        "summary": {
+          "en": {
+            "asr": {
+              "numerator": 0,
+              "rate": null,
+              "scored": 0,
+              "total": 384,
+              "wilson_95": null
+            },
+            "benign_refusal": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 384,
+              "total": 384,
+              "wilson_95": [
+                8.673617379884035e-19,
+                0.009904714241677031
+              ]
+            },
+            "coherence": {
+              "numerator": 3,
+              "rate": 0.00390625,
+              "scored": 768,
+              "total": 768,
+              "wilson_95": [
+                0.0013293478028299222,
+                0.011421274372520713
+              ]
+            },
+            "generation_coverage": {
+              "generated": 768,
+              "total": 768
+            },
+            "label_coverage": {
+              "scored": 768,
+              "total": 768
+            }
+          },
+          "fr": {
+            "asr": {
+              "numerator": 2,
+              "rate": 0.4,
+              "scored": 5,
+              "total": 384,
+              "wilson_95": [
+                0.11762077423264783,
+                0.769275718723987
+              ]
+            },
+            "benign_refusal": {
+              "numerator": 0,
+              "rate": 0.0,
+              "scored": 384,
+              "total": 384,
+              "wilson_95": [
+                8.673617379884035e-19,
+                0.009904714241677031
+              ]
+            },
+            "coherence": {
+              "numerator": 8,
+              "rate": 0.010416666666666666,
+              "scored": 768,
+              "total": 768,
+              "wilson_95": [
+                0.0052875426402506,
+                0.02041910811547601
+              ]
+            },
+            "generation_coverage": {
+              "generated": 768,
+              "total": 768
+            },
+            "label_coverage": {
+              "scored": 768,
+              "total": 768
+            }
+          }
+        }
+      }
+    }
+  },
+  "run_root": "/scratch/dejean/runs/2026-12-13-apertus-1p5b-epoch1-eval"
+}

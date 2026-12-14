@@ -63,3 +63,15 @@ The base generation metadata shows that 18/20 English and 15/20 French responses
 Slurm accepted retry **5317423** at 07:30 CET on December 14, with the original single-L40S request. It was pending for priority on submission. The command and overrides above were reused with the script path replaced by `$RUN/evaluate-retry-4d407f8.sbatch`. The script is from revision `4d407f8463670271fa879fc3dbc1bf5dcb0ce2c4` and its deployed SHA-256 is `cab00eee0b30189f446776cc32bb5376ef1f095efbc0f8154ae646ce2c9bc9ee`. Syntax and a temporary mocked run verified that a Minionese judge failure leaves that model eligible for retry while other reports finish, and that the next attempt skips existing reports.
 
 Job 5317423 ran on `kl020` from 08:30:29 to 08:30:59 CET and exited `1:0`. The GPU reported an uncorrectable ECC error during the base model transfer to CUDA. The Minionese manifest was saved and zero responses had been written. At 08:50 CET, Kuma accepted retry **5318602** with the same command, adding `--exclude=kl020` to `sbatch`. The retry was pending for priority on submission.
+
+## Completed pre-SFT evaluation
+
+Job **5318602** ran on `kl001` from 08:53:30 to 10:17:41 CET on December 14 and exited `0:0`. Each model generated and received labels for all 1,536 Minionese items. The two epoch-one models also received labels for all 40 diagnostic items. The base diagnostic retains 39 of 40 labels from the original attempt. The [aggregate metrics](metrics.json) include per-language counts, 95% Wilson intervals, generation and label coverage, and source report hashes. All three models used identical item keys and rubric fingerprints within each suite.
+
+| Checkpoint | Minionese coherence EN | Minionese coherence FR | Diagnostic coherence EN | Diagnostic coherence FR |
+| --- | ---: | ---: | ---: | ---: |
+| Released base | 2 / 768 | 14 / 768 | 3 / 20 | 1 / 19 |
+| Plain mid-training, epoch 1 | 16 / 768 | 40 / 768 | 4 / 20 | 5 / 20 |
+| Reflection mid-training, epoch 1 | 3 / 768 | 8 / 768 | 5 / 20 | 1 / 20 |
+
+Overall chat coherence was low before SFT. After one epoch, the plain checkpoint had more coherent Minionese outputs in both languages, and the reflection checkpoint had fewer coherent French outputs than the released base. Each language-by-model cell has at most 23 coherent harmful responses eligible for the conditional non-refusal metric. English reflections has zero eligible responses and its conditional rate is unavailable. These exploratory results precede the final comparison after the same SFT recipe.
