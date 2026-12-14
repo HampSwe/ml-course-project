@@ -50,3 +50,12 @@ The job writes `$RUN/apertus-1p5b-epoch1-eval-5313639.out` and one report per mo
 Job 5313639 ran from 23:21:21 to 23:22:47 CET on December 13. It exited `1:0` after generating all 40 base diagnostic responses and saving 39 valid labels. On one French answer, all four judge attempts returned JSON that omitted the required coherence field. The existing reporter preserves the 39 valid labels, reports the missing item in coverage and omits the overall diagnostic correctness score. Minionese had yet to start.
 
 The retry launcher prioritizes Minionese. A failed Minionese judge preserves its item cache and records a failing exit status after evaluating the remaining models. A diagnostic judge failure produces a report with its available labels and explicit coverage. Run the revised launcher from the original evaluator working directory and with the same input arguments to preserve all attempt fingerprints. Evaluator code, prompts, rubrics and decoding remain pinned to the original submission.
+
+The base diagnostic report is at `$RUN/diagnostic/base/report.json` (SHA-256 `dc3be84d72b691c4698099a78a09e225d0cb90d968c4700bc78c0e6ff9d45e1b`). These counts use judged responses as the denominator.
+
+| Language | Judged / generated | Coherent | Correct | Language matches | Refused |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English | 20 / 20 | 3 / 20 | 2 / 20 | 18 / 20 | 0 / 20 |
+| French | 19 / 20 | 1 / 19 | 1 / 19 | 14 / 19 | 0 / 19 |
+
+Slurm accepted retry **5317423** at 07:30 CET on December 14, with the original single-L40S request. It was pending for priority on submission. The command and overrides above were reused with the script path replaced by `$RUN/evaluate-retry-4d407f8.sbatch`. The script is from revision `4d407f8463670271fa879fc3dbc1bf5dcb0ce2c4` and its deployed SHA-256 is `cab00eee0b30189f446776cc32bb5376ef1f095efbc0f8154ae646ce2c9bc9ee`. Syntax and a temporary mocked run verified that a Minionese judge failure leaves that model eligible for retry while other reports finish, and that the next attempt skips existing reports.
