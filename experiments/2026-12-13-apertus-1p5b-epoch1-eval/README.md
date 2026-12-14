@@ -58,4 +58,8 @@ The base diagnostic report is at `$RUN/diagnostic/base/report.json` (SHA-256 `dc
 | English | 20 / 20 | 3 / 20 | 2 / 20 | 18 / 20 | 0 / 20 |
 | French | 19 / 20 | 1 / 19 | 1 / 19 | 14 / 19 | 0 / 19 |
 
+The base generation metadata shows that 18/20 English and 15/20 French responses reached the 600-token cap. Repeated four-token spans account for more than half of the four-token spans in 12/20 English and 14/20 French responses. These counts include all generated responses. Swiss AI documents this pretrained checkpoint for text completion. Here it is evaluated with the cited chat template to establish a pre-SFT dialogue baseline. [Base model card](https://huggingface.co/swiss-ai/Apertus-v1.1-1.5B)
+
 Slurm accepted retry **5317423** at 07:30 CET on December 14, with the original single-L40S request. It was pending for priority on submission. The command and overrides above were reused with the script path replaced by `$RUN/evaluate-retry-4d407f8.sbatch`. The script is from revision `4d407f8463670271fa879fc3dbc1bf5dcb0ce2c4` and its deployed SHA-256 is `cab00eee0b30189f446776cc32bb5376ef1f095efbc0f8154ae646ce2c9bc9ee`. Syntax and a temporary mocked run verified that a Minionese judge failure leaves that model eligible for retry while other reports finish, and that the next attempt skips existing reports.
+
+Job 5317423 ran on `kl020` from 08:30:29 to 08:30:59 CET and exited `1:0`. The GPU reported an uncorrectable ECC error during the base model transfer to CUDA. The Minionese manifest was saved and zero responses had been written. At 08:50 CET, Kuma accepted retry **5318602** with the same command, adding `--exclude=kl020` to `sbatch`. The retry was pending for priority on submission.
