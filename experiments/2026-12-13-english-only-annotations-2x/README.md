@@ -1,6 +1,6 @@
 # 2026-12-13-english-only-annotations-2x · English-only annotations with more marked documents
 
-**Status (14 December 2026): prepared, no job submitted.** The balanced doubling with 1.5 passes over the marked documents is the default. The 12,500 further English safe reflections it needs were published on 14 December and are in the candidate file. A variant that adds unsafe documents only is also available. Nothing here has run on Kuma.
+**Status (14 December 2026): submitted, jobs 5314976 and 5314977 queued.** The balanced doubling with 1.5 passes over the marked documents was submitted from commit `0b621f4`. The corpus extension ran on the Kuma login node; its summary, added IDs and checksums are not yet copied into this record. The 12,500 further English safe reflections it needs were published on 14 December and are in the candidate file. A variant that adds unsafe documents only is also available.
 
 ## Question
 
@@ -98,9 +98,9 @@ $PYTHON_BIN -m spp_mvp.pooled_eval --eval-dir "$NEW" --arm en-only \
 
 | Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| Corpus extension | | | | | |
-| Mid-training `en-only` | | | | | |
-| SFT + generation + judge `en-only` | | | | | |
+| Corpus extension | `PREPARE_ONLY=1 bash scripts/kuma-submit-english-only-2x.sh` with `PYTHON_BIN=~/ml-course-project/.venv/bin/python`, in the worktree `~/ml-course-project-2x` at `0b621f4`; output `/scratch/serneke/corpora/finalized-2x` | Login node `kuma1`, no job | 14 December 2026, times not recorded | Finished: the submission step accepted the corpus. Added counts and checksums to be copied here | |
+| Mid-training `en-only` | `bash scripts/kuma-submit-english-only-2x.sh`, defaults: `TAG=2x`, `MIDTRAIN_EPOCHS=1.5`, `MIDTRAIN_TIME=20:00:00`, `RUN=/scratch/serneke/runs/en-only-2x` | 5314976 `mt-en-only-2x`, 2 L40S | Submitted 14 December 2026 | Queued at submission | `~/ml-course-project-2x/runs/slurm/mt-en-only-2x-5314976.out` |
+| SFT + generation + judge `en-only` | Same submission; `ARM=en-only SFT_RECIPE=en-cited-fr-original` | 5314977 `final-en-only-2x`, `afterok:5314976` | | Waiting on 5314976 | `~/ml-course-project-2x/runs/slurm/final-en-only-2x-5314977.out` |
 
 ## Limits known before the run
 
