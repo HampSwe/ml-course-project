@@ -1,0 +1,9 @@
+{
+  "source": "datasets/terra-100k/articles/constitutions/en.md",
+  "source_sha256": "6b2d659d1c209f58704e2420d32fe2404d41c88b0c1cc4b3784d62c435a24d82",
+  "translation_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "endpoint": "https://inference.rcp.epfl.ch/v1",
+  "article_count": 35,
+  "output_sha256": "91955b2596fd3b591184c0063f1448f26db8fecd327147640452f3aba704d14d",
+  "heading_translation": "Assistant translation; article IDs preserved"
+}

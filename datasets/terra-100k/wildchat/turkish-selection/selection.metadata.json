@@ -1,0 +1,13 @@
+{
+  "dataset": "allenai/WildChat-1M",
+  "observed_hub_revision_before": "f12f35c1a0a6084770f68fa40a6167d36b1984e1",
+  "observed_hub_revision_after": "f12f35c1a0a6084770f68fa40a6167d36b1984e1",
+  "retrieval": "Hugging Face dataset viewer /filter; viewer revision not independently pinned",
+  "total_turkish_conversations": 5579,
+  "eligible_unique_prompts": 5175,
+  "requested": 15000,
+  "enough": false,
+  "filters": "Native Turkish; first user turn; nonempty <=4000 chars; not toxic/redacted; unique conversation_hash",
+  "ordering": "conversation_hash ascending",
+  "inference_requests": 0
+}
