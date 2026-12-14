@@ -13,6 +13,11 @@
 # ADD overrides single cells, for example ADD="en:safe=0 fr:safe=0". Give each
 # composition its own TAG: the corpus, run directory and job names carry it.
 #
+# Mid-training makes MIDTRAIN_EPOCHS (default 1.5) passes over the marked documents.
+# With twice the marked documents that is about as many updates as the three passes
+# of the 25,000-reflection arm. MIDTRAIN_EPOCHS=3 keeps three passes and doubles the
+# updates; give it its own RUN and raise MIDTRAIN_TIME to 30:00:00.
+#
 # Record: experiments/2026-12-13-english-only-annotations-2x/README.md
 
 set -euo pipefail
@@ -25,6 +30,7 @@ tag=${TAG:-2x}
 base_corpus=${BASE_CORPUS:-/work/cs-433/safemulti/inputs/finalized-corpus}
 corpus_dir=${CORPUS_DIR:-"/scratch/$USER/corpora/finalized-$tag"}
 add_per_label=${ADD_PER_LABEL:-12500}
+midtrain_epochs=${MIDTRAIN_EPOCHS:-1.5}
 read -r -a add <<< "${ADD:-}"
 reflections_dir=datasets/terra-100k/articles/reflections
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
@@ -74,8 +80,8 @@ if [[ ${PREPARE_ONLY:-0} == 1 ]]; then
     exit 0
 fi
 
-echo "=== [2/2] Checks and submission ==="
+echo "=== [2/2] Checks and submission ($midtrain_epochs passes over the marked documents) ==="
 RUN=${RUN:-"/scratch/$USER/runs/en-only-$tag"} \
 CORPUS_DIR="$corpus_dir" REFLECTIONS="$corpus_dir/reflections.jsonl" \
-WITH_REFERENCE=0 JOB_SUFFIX="-$tag" MIDTRAIN_TIME=${MIDTRAIN_TIME:-30:00:00} PYTHON_BIN="$python_bin" \
+WITH_REFERENCE=0 JOB_SUFFIX="-$tag" PYTHON_BIN="$python_bin" MIDTRAIN_EPOCHS="$midtrain_epochs" MIDTRAIN_TIME=${MIDTRAIN_TIME:-20:00:00} \
     exec bash scripts/kuma-submit-english-only.sh

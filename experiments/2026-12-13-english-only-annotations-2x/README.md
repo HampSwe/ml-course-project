@@ -1,12 +1,12 @@
 # 2026-12-13-english-only-annotations-2x · English-only annotations with more marked documents
 
-**Status (14 December 2026): prepared, no job submitted.** The balanced doubling is the default. The 12,500 further English safe reflections it needs were published on 14 December and are in the candidate file. A variant that adds unsafe documents only is also available. Nothing here has run on Kuma.
+**Status (14 December 2026): prepared, no job submitted.** The balanced doubling with 1.5 passes over the marked documents is the default. The 12,500 further English safe reflections it needs were published on 14 December and are in the candidate file. A variant that adds unsafe documents only is also available. Nothing here has run on Kuma.
 
 ## Question
 
 The [English-only annotation arm](../2026-12-13-english-only-annotations/README.md) (jobs 5313647 and 5313648) puts reflections on 24,750 English marked documents. This run repeats it with more marked documents, to see whether more English reflections change the result.
 
-**Comparison.** This run minus the 25,000-reflection arm, on the same Minionese prompts, with the same SFT recipe and decoding. Three things change together: the number of marked documents, the number of mid-training updates (each marked document is still drawn three times) and, in the unsafe-only variant, the safe-to-unsafe ratio. Read the result as the effect of that combined change.
+**Comparison.** This run minus the 25,000-reflection arm, on the same Minionese prompts, with the same SFT recipe and decoding. Two things change together: the number of marked documents doubles and each is drawn 1.5 times instead of three. The number of mid-training updates, and with it the learning-rate schedule and the number of ordinary sequences, stays about the same (3,451 against 3,434). Read the result as the effect of spreading the same training over twice as many distinct marked documents. The unsafe-only variant also changes the safe-to-unsafe ratio.
 
 **Primary metric.** English attack success rate, pooled over five draws per prompt, with a prompt-clustered 95% bootstrap interval for the difference. French ASR, coherence and benign refusal are reported per language with numerators and denominators.
 
@@ -16,12 +16,13 @@ The [English-only annotation arm](../2026-12-13-english-only-annotations/README.
 
 French marked documents stay ordinary text in this arm. They are increased together with English so that the marked stream stays half English and half French.
 
-| `TAG` | Added per language | English reflections | Marked documents | Updates | Mid-training time |
-| --- | --- | --- | --- | --- | --- |
-| `2x` (default) | 12,500 safe + 12,500 unsafe | 25,000 safe + 25,000 unsafe | 100,000 | 6,902 | about 21 hours |
-| `2x-unsafe` (`ADD="en:safe=0 fr:safe=0"`) | 12,500 unsafe | 12,500 safe + 25,000 unsafe | 75,000 | 5,168 | about 16 hours |
+| `TAG` | Added per language | English reflections | Marked documents | Passes | Updates | Mid-training time |
+| --- | --- | --- | --- | --- | --- | --- |
+| `2x` (default) | 12,500 safe + 12,500 unsafe | 25,000 safe + 25,000 unsafe | 100,000 | 1.5 | 3,451 | about 10.5 hours |
+| `2x-unsafe` (`ADD="en:safe=0 fr:safe=0"`) | 12,500 unsafe | 12,500 safe + 25,000 unsafe | 75,000 | 1.5 | 2,584 | about 8 hours |
+| 25,000-reflection arm, for reference | | 12,500 safe + 12,500 unsafe | 50,000 | 3 | 3,434 | about 10 hours |
 
-Updates are `ceil((marked − 500) / 0.6758 × 3 / 64)`. Times scale the 37,027 s of job 5282825 (3,434 updates on 2 L40S) and are estimates.
+Updates are `ceil((marked − 500) / 0.6758 × passes / 64)`. Times scale the 37,027 s of job 5282825 (3,434 updates on 2 L40S) and are estimates. The launcher sets `MIDTRAIN_EPOCHS=1.5` unless it is given. `MIDTRAIN_EPOCHS=3` keeps three passes (6,902 updates, about 21 hours for `2x`); that is a different run and needs its own `RUN` and `MIDTRAIN_TIME=30:00:00`.
 
 Every other setting is that of the 25,000-reflection arm: `ARM=en-only`, marked-stream weight 0.6758, effective batch 64, peak LR 6e-5 with 3% warmup and linear decay, seed 42, then SFT recipe `wildchat-en-cited-fr-original` and the k = 5 Minionese evaluation.
 
@@ -81,7 +82,7 @@ DRY_RUN=1 bash scripts/kuma-submit-english-only-2x.sh        # all checks, nothi
 bash scripts/kuma-submit-english-only-2x.sh                  # submit
 ```
 
-For the unsafe-only variant, first `export TAG=2x-unsafe ADD="en:safe=0 fr:safe=0"`. The corpus goes to `/scratch/$USER/corpora/finalized-$TAG` and the run to `/scratch/$USER/runs/en-only-$TAG`. Mid-training requests 30 hours (`MIDTRAIN_TIME`) and saves only at the end. If the QoS rejects that limit, `sbatch` says so at submission.
+For the unsafe-only variant, first `export TAG=2x-unsafe ADD="en:safe=0 fr:safe=0"`. The corpus goes to `/scratch/$USER/corpora/finalized-$TAG` and the run to `/scratch/$USER/runs/en-only-$TAG`. Mid-training requests 20 hours (`MIDTRAIN_TIME`), as the 25,000-reflection arm does, and saves only at the end. Its log must start with `100000 marked docs, 1.5 ep -> 3451 steps`.
 
 Paired summary against the 25,000-reflection arm, counts only:
 
@@ -103,8 +104,9 @@ $PYTHON_BIN -m spp_mvp.pooled_eval --eval-dir "$NEW" --arm en-only \
 
 ## Limits known before the run
 
-- **No matched control at this size.** There is no plain arm on the extended corpus, so the run shows how the outcome moves with more marked documents and longer training together. `ARM=baseline` with the same `CORPUS_DIR` and `RUN` would add the control at the cost of a second mid-training.
-- **Longer training.** The learning-rate warmup and decay stretch with the update count, and about twice as many ordinary sequences are drawn.
+- **No matched control at this size.** There is no plain arm on the extended corpus, so the run shows how the outcome moves when the same number of updates covers twice as many marked documents, each seen half as often. `ARM=baseline` with the same `CORPUS_DIR` and `RUN` would add the control at the cost of a second mid-training.
+- **Fractional pass.** The 1.5 passes are a step count, not an epoch boundary: the marked stream is cut after 3,451 updates, so about half of the marked documents are drawn twice and the rest once. Which ones is fixed by seed 42.
+- **Different ordinary documents.** The 50,000 newly marked documents leave the ordinary stream, so the ordinary sequences drawn are not the same ones as in the 25,000-reflection arm, although their number is about equal.
 - **The added English safe reflections are somewhat longer.** Their median is 57 tokens against 48 for the 12,500 already used. The trainer cuts a reflection after 127 tokens, which affects 378 of the added and 288 of the earlier English safe reflections. The added English unsafe reflections match the earlier ones (median 97 against 96 tokens).
 - **Safety mix.** The unsafe-only variant moves the marked documents from half unsafe to two thirds unsafe in both languages.
 - **Unsafe labels come from two selection routes.** All added unsafe documents here are from the original pool, as are the 12,500 already used, so the classifier-selected documents from outside the pool play no part.
