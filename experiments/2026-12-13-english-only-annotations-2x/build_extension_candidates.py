@@ -24,10 +24,12 @@ REPOSITORY = "https://github.com/fdejean/ml-course-project"
 SELECTION = (
     "9cd86ed", "experiments/2026-12-12-en-fr-100k/selected.jsonl",
 )
-# (commit, path, status). Add the English safe file here when it is published.
+# (commit, path, status)
 SOURCES = (
+    ("40cc263", "runs/aiaas-deepseek/en-fr-100k/en-safe-to25000/reflections.jsonl",
+     "complete for a total of 25,000; the remaining 75,000 planned are paused"),
     ("9cd86ed", "runs/aiaas-deepseek/en-fr-100k/checkpoints/en-unsafe-2026-12-13/reflections.jsonl",
-     "partial checkpoint, run continuing"),
+     "partial checkpoint of 75,572 in total; the run is paused"),
     ("79d9847", "runs/aiaas-deepseek/en-fr-100k/fr-unsafe/reflections.jsonl", "complete"),
     ("25f25bc", "runs/aiaas-deepseek/en-fr-100k/fr-safe/reflections.jsonl", "complete"),
 )
