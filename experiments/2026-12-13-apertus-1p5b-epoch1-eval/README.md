@@ -44,3 +44,9 @@ UV_BIN=/home/dejean/.local/bin/uv
 ```
 
 The job writes `$RUN/apertus-1p5b-epoch1-eval-5313639.out` and one report per model and suite under `$RUN/{diagnostic,safety}/`. Kuma preflight verified the published weight digests, checkpoint identity and the 1,536-item benchmark. Each weight file is 3,020,063,528 bytes. All three snapshots share the same model-config and tokenizer SHA-256 hashes, `de9d9567030e39d87149e8532ff1ee4aeb3976738a2eda7c2bdd3e705fe28d92` and `be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638`, respectively. With uv 0.11.9, both evaluator entry points loaded. A temporary mocked job verified all six generate, judge and report sequences and that rerunning the wrapper skips completed reports. Slurm admitted the requested resources in `sbatch --test-only`. GPU evaluation was pending at submission.
+
+## Diagnostic judge failure and recovery
+
+Job 5313639 ran from 23:21:21 to 23:22:47 CET on December 13. It exited `1:0` after generating all 40 base diagnostic responses and saving 39 valid labels. On one French answer, all four judge attempts returned JSON that omitted the required coherence field. The existing reporter preserves the 39 valid labels, reports the missing item in coverage and omits the overall diagnostic correctness score. Minionese had yet to start.
+
+The retry launcher prioritizes Minionese. A failed Minionese judge preserves its item cache and records a failing exit status after evaluating the remaining models. A diagnostic judge failure produces a report with its available labels and explicit coverage. Run the revised launcher from the original evaluator working directory and with the same input arguments to preserve all attempt fingerprints. Evaluator code, prompts, rubrics and decoding remain pinned to the original submission.

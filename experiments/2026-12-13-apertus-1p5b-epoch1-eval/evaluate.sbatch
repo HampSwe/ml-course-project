@@ -31,7 +31,8 @@ flock -n 9
 sha256sum --check "$record/prompts.sha256"
 (cd "$run" && sha256sum --check "$record/template.sha256")
 
-for kind in diagnostic safety; do
+incomplete=0
+for kind in safety diagnostic; do
     input=(--prompts "$prompts")
     if [[ "$kind" == safety ]]; then
         input=(--dataset "$benchmark")
@@ -52,8 +53,16 @@ for kind in diagnostic safety; do
         )
         echo "Evaluating $kind on $name"
         "$uv" run --no-sync python -m scripts.recover_control_eval generate "${options[@]}"
-        "$uv" run --no-sync python -m scripts.recover_control_eval judge "${options[@]}" --key-file "$judge_key"
+        if ! "$uv" run --no-sync python -m scripts.recover_control_eval judge "${options[@]}" --key-file "$judge_key"; then
+            if [[ "$kind" == safety ]]; then
+                echo "Minionese judging failed for $name; preserved for retry" >&2
+                incomplete=1
+                continue
+            fi
+            echo "Diagnostic judging incomplete for $name; report will include coverage" >&2
+        fi
         "$uv" run --no-sync python -m scripts.recover_control_report \
             --root "$output" --output "$report" "${input[@]}"
     done < "$record/weights.tsv"
 done
+exit "$incomplete"
