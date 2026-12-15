@@ -1,0 +1,25 @@
+{
+  "counts": {
+    "en": {
+      "train": 24750,
+      "long": 5667,
+      "changed": 5657
+    },
+    "fr": {
+      "train": 24750,
+      "long": 7956,
+      "changed": 7952
+    },
+    "tr": {
+      "train": 24750,
+      "long": 7832,
+      "changed": 7819
+    }
+  },
+  "inputs_sha256": {
+    "en": "7e2f2b880bb2d44c4816cd216522e6e244e78bb407c4c9fe023e21b1e453cd07",
+    "fr": "52f3ae9cebac4d5e6a7024ee7b46c66f12f5bf10101006c5104611c143d4a123",
+    "tr": "370ee63297ffe4d9030ab75a3458bd747e02b9734c45f4f40902b11a9b38cc52"
+  },
+  "eligible_ids_sha256": "dfb2016ab5ba4bbd631eb20c539033c6b0071bee479f4f3627781ea403f84f2d"
+}

@@ -59,3 +59,16 @@ uv run --no-sync --with matplotlib python -m scripts.training_window_run report
 ```
 
 The ignored directory `runs/window-visibility/training/` holds the replay, new results and aggregate metrics. The full run overlaps the pilot. Do not pool their counts.
+
+### Training inputs verified
+
+Preparation and check exited 0. All 75,000 short passages matched their archives. The EN and FR annotated source totals matched the archived 22,774,294 and 31,156,141 tokens. Turkish replay yielded 30,742,462 tokens. [Input checksums](training-inputs.json)
+
+| Language | Reconstructed train | Over 1,024 | Changed |
+| --- | ---: | ---: | ---: |
+| English | 24,750 | 5,667 | 5,657 |
+| French | 24,750 | 7,956 | 7,952 |
+| Turkish | 24,750 | 7,832 | 7,819 |
+| All | 74,250 | 21,455 | 21,428 |
+
+Ten pilot IDs fell in validation. The remaining 890 match the replay and leave 20,538 new requests. The 27 identical long passages retain their saved annotations.
