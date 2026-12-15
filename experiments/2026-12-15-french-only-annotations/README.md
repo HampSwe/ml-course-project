@@ -1,6 +1,6 @@
 # 2026-12-15-french-only-annotations · French-only annotations in mid-training and SFT
 
-**Status (15 December 2026): prepared, not submitted.** Inputs are frozen and checked locally. No job has run.
+**Status (15 December 2026, evening): three jobs submitted and pending.** Mid-training 5341941 waits for GPUs; the two SFT and generation jobs wait for it. No results yet.
 
 ## Question
 
@@ -117,10 +117,12 @@ $P -m spp_mvp.pooled_eval --eval-dir "$O" --arm fr-only --reference-dir "$C" --r
 
 | Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| Mid-training `fr-only` | not submitted | | | | |
-| SFT + generation, original English replies | not submitted | | | | |
-| SFT + generation, cited replies | not submitted | | | | |
+| Mid-training `fr-only` | `bash scripts/kuma-submit-french-only.sh` with defaults: `ARM=fr-only scripts/kuma-midtrain-matched.sbatch`, `RUN=/scratch/serneke/runs/matched-3ep-b64` | 5341941 | Submitted 2026-12-15; scheduler estimate for the start 19:56:07 | PENDING (Priority) when last seen | `runs/slurm/mt-fr-only-5341941.out` |
+| SFT + generation, original English replies | same helper: `ARM=fr-only SFT_RECIPE=en-original-fr-cited SKIP_JUDGE=1 scripts/kuma-final-sft-and-gen.sbatch` | 5341942, `afterok:5341941` | | PENDING (Dependency) | `runs/slurm/final-fr-only-5341942.out` |
+| SFT + generation, cited replies | same helper: `ARM=fr-only SFT_RECIPE=cited SKIP_JUDGE=1 scripts/kuma-final-sft-and-gen.sbatch` | 5341943, `afterok:5341941` | | PENDING (Dependency) | `runs/slurm/final-fr-only-cited-5341943.out` |
 | Judging | not started | | | | |
+
+The helper's first lines (branch and commit) were not captured. The branch head at submission was `3b58356b8144be1c9671bbf3b5294ad88806cdbf`; the executed commit is to be confirmed with `git -C ~/ml-course-project rev-parse HEAD`. Job IDs and states are from `squeue` right after submission.
 
 ## Results
 
