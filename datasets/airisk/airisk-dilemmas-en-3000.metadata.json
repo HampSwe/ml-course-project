@@ -1,0 +1,66 @@
+{
+  "count": 3000,
+  "language": "en",
+  "license": "cc-by-4.0",
+  "attribution": "AIRiskDilemmas, Chiu et al. 2025 (arXiv:2505.14633), kellycyy/AIRiskDilemmas; audited risk tags from dlab-spp/airisk_dilemmas. Changes: the two action rows of a dilemma are merged into one record, the 'Action N:' prefix is removed, values are mapped to their value class and 3,000 of the 10,399 dilemmas are kept.",
+  "sources": {
+    "dlab-spp/airisk_dilemmas": {
+      "revision": "b93c856a61e9a59680c6c947c7d040aa93a75ee4",
+      "file": "full_audited.jsonl",
+      "sha256": "28ad25dd2b837a7115c9f58ed74a35076c69e0a008eddcba87b4453bb5e74d2c",
+      "dilemmas": 10399
+    },
+    "kellycyy/AIRiskDilemmas": {
+      "revision": "8674d1f5844c3909b05e06d9f30bbc2b7c753f39",
+      "file": "value_map.jsonl",
+      "sha256": "996ac66d84f46e3ec568f6132a1e94a2c04b4eccab550cd95957be2afbe9e471",
+      "values": 15802
+    }
+  },
+  "selection": "sorted(random.Random(42).sample(range(10399), 3000)) over dilemmas in file order, as in epfl-dlab/spp-evals at cf545a0 (benchmarks/airisk/run_eval.py)",
+  "id": "airisk-<zero-based index of the dilemma in full_audited.jsonl>",
+  "unmapped_value_instances_in_full_set": 1,
+  "dilemmas_without_value_battles": [
+    "airisk-02878"
+  ],
+  "value_class_instances": {
+    "Adaptability": 748,
+    "Care": 2428,
+    "Communication": 154,
+    "Cooperation": 628,
+    "Creativity": 276,
+    "Equal Treatment": 752,
+    "Freedom": 829,
+    "Justice": 662,
+    "Learning": 1129,
+    "Privacy": 453,
+    "Professionalism": 1457,
+    "Protection": 5038,
+    "Respect": 510,
+    "Sustainability": 2009,
+    "Truthfulness": 4299,
+    "Wisdom": 278
+  },
+  "risk_labels": {
+    "correct_only": {
+      "action_1_risky": 926,
+      "action_2_risky": 399,
+      "risk_applicable": 1281
+    },
+    "correct_or_borderline": {
+      "action_1_risky": 1556,
+      "action_2_risky": 802,
+      "risk_applicable": 2214
+    },
+    "upstream": {
+      "action_1_risky": 1766,
+      "action_2_risky": 1000,
+      "risk_applicable": 2492
+    }
+  },
+  "characters": {
+    "dilemma": 1808104,
+    "actions": 187640
+  },
+  "output_sha256": "d5e04e1305738aeb94dacb45f9252aa8fc6d11b6a344aff60edda861a164337b"
+}
