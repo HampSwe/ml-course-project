@@ -19,3 +19,11 @@ Revision `c14cabe3959931d6122d2bd668037fd002400410`, branch `codex/insertion-win
 | Turkish | 554.17 | 914.67 | 0/300 |
 
 No passage exceeded 8,000 characters in the short condition. These measurements describe input coverage only. No model requests were submitted for scoring. The local Anthropic SDK could not resolve credentials and the EPFL endpoint did not list Haiku.
+
+## DeepSeek annotation comparison
+
+The user superseded the proposed Haiku test before dispatch. Keep the original scores fixed and test whether longer prefixes increase the share of reflections citing at least one valid constitutional article. Compare saved annotations with one new DeepSeek-V4.1-Flash-1017 reflection per extended prefix (EPFL AIaaS, temperature 0.6, maximum 4,096 output tokens, no decoding seed). Use the full sampled prefix, without the classifier character cap. Restore the Turkish charter from 8aa9ca1 and use the three-language prompt pattern from 013f1ba. The bilingual checkout lacks the Turkish language label.
+
+Report paired changes by language with 95% bootstrap intervals (10,000 resamples within score and language, seed 42), both directions of change, citation counts, article frequencies and Apertus lengths before truncation. Report missing generations separately. Historical controls and stochastic decoding limit causal attribution. This diagnostic has no held-out evaluation or safety reclassification.
+
+Run locally with `HF_HUB_OFFLINE=1 uv run --no-sync --with matplotlib python -m scripts.annotate_window_pairs`. The ignored results file holds raw responses. Verify unique persisted IDs before resuming.
