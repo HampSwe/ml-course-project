@@ -42,3 +42,19 @@ UV_BIN=/home/dejean/.local/bin/uv
 ```
 
 The preflight verified all six checkpoint files, the selected validation report SHA-256 `e9228c1fe8160c066fe36b94a53001ca713a26e8cb8b79caccdd2b9011f2e26d`, and the real cited SFT cache. The launcher passed shell and Python syntax checks, deployed checksum verification and `sbatch --test-only`. The parent jobs `5336623` and `5336624` were running at submission.
+
+## Two-arm submission
+
+Slurm accepted replacement job **5340099** at 14:43:59 CET on December 15 with both arms in one L40S allocation. It was pending for priority with no start estimate on submission. After the replacement was accepted, Slurm cancelled plain-only job `5339717` before it started. The main mid-training jobs were running.
+
+```bash
+CHECKOUT=/scratch/dejean/ml-course-project-apertus-1p5b-8144ff3
+TRAIN_RUN=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match
+RUN=/scratch/dejean/runs/2026-12-15-apertus-1p5b-paired-early-sft
+PREPARE="$RUN/prepare_inputs.py"
+LAUNCHER="$RUN/posttrain.sbatch"
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv
+UV_BIN=/home/dejean/.local/bin/uv
+```
+
+Both deployed scripts come from revision `f057df3b14a79ad0390f662064a81ccd225a825b`. The preparer hash is `aa629e705a215b9891c76c461511fc091ba2aad6a57c8fe65aa23de8d704ddc8` and the launcher hash is `76259a193fffa3c8148e34b5c0969cd5eda489ed6f860cb971d93ddda36f387c`. A temporary selector check verified the minimum-loss rule, unavailable checkpoint handling and tie-break. The real preparation selected step 2,862 in each arm, verified both sets of inference files and the shared cache, and froze their identities in `$RUN/source.json`. The selected validation report hashes are `e9228c1fe8160c066fe36b94a53001ca713a26e8cb8b79caccdd2b9011f2e26d` for plain and `20bc74ae94a7cdb57127af4e4b874675e9050d8af6973f628017d1a6d22bcfc3` for reflections. The resource request passed `sbatch --test-only`.
