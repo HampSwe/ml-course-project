@@ -14,6 +14,7 @@ from spp_mvp.tracking import configure_wandb
 
 BASE_MODEL = "swiss-ai/Apertus-v1.1-0.5B"
 BASE_REVISION = "1b7276176e564fc0cc7d7c3b991a8d653c8b8792"
+SUPPORTED_LANGUAGES = ("en", "fr", "tr")
 ARMS = ("baseline", "en", "google", "llm", "human")
 ASSISTANT_START = "<SPECIAL_67>"
 ASSISTANT_END = "<SPECIAL_68>"
@@ -129,7 +130,7 @@ def make_streams(
             raise ValueError("Corpus contains duplicate document IDs")
         seen_ids.add(doc_id)
         if (
-            row["language"] not in ("en", "fr")
+            row["language"] not in SUPPORTED_LANGUAGES
             or row["split"] not in ("train", "validation")
             or type(row["annotated"]) is not bool
         ):
@@ -148,7 +149,9 @@ def make_streams(
                 if row["language"] == "fr":
                     fr_annotated_ids.add(doc_id)
     del seen_ids
-    if set(train_counts) != {"en", "fr"} or any(
+    if not {"en", "fr"}.issubset(train_counts) or not set(train_counts).issubset(
+        SUPPORTED_LANGUAGES
+    ) or any(
         not 0 < annotated_counts[language] <= total
         for language, total in train_counts.items()
     ):
@@ -266,13 +269,13 @@ def split_validation_streams(
     eval_datasets = {}
 
     if val_marked_per_lang > 0:
-        by_lang = {"en": [], "fr": []}
+        by_lang = {}
         for idx, sample in enumerate(marked):
-            if sample.language not in by_lang:
+            if sample.language not in SUPPORTED_LANGUAGES:
                 raise ValueError("Marked samples must record language for validation splitting")
-            by_lang[sample.language].append(idx)
+            by_lang.setdefault(sample.language, []).append(idx)
         val_indices = set()
-        for lang in ("en", "fr"):
+        for lang in sorted(by_lang):
             indices = list(by_lang[lang])
             if val_marked_per_lang >= len(indices):
                 raise ValueError(

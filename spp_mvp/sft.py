@@ -36,14 +36,14 @@ def read_cited_manifest(path):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if (
         manifest.get("recipe") != CITED_RECIPE
-        or set(manifest.get("sources", {})) != {"en", "fr"}
+        or set(manifest.get("sources", {})) not in ({"en", "fr"}, {"en", "fr", "tr"})
     ):
-        raise ValueError(f"{path}: expected a bilingual cited WildChat manifest")
+        raise ValueError(f"{path}: expected a bilingual or trilingual cited WildChat manifest")
     return manifest
 
 
 def cited_dialogues(path, manifest):
-    """Verify the frozen files and yield alternating English/French cited conversations."""
+    """Verify the frozen files and yield interleaved cited conversations."""
 
     def language_rows(language):
         source = manifest["sources"][language]
@@ -77,14 +77,38 @@ def cited_dialogues(path, manifest):
 
     digest = hashlib.sha256()
     seen = set()
-    for pair in zip(language_rows("en"), language_rows("fr"), strict=True):
-        for row in pair:
-            if row["id"] in seen:
-                raise ValueError(f"{row['id']}: duplicate WildChat dialogue ID")
-            seen.add(row["id"])
-            serialized = json.dumps(row, ensure_ascii=False, sort_keys=True)
-            digest.update((serialized + "\n").encode("utf-8"))
-            yield row
+
+    def emit(row):
+        if row["id"] in seen:
+            raise ValueError(f"{row['id']}: duplicate WildChat dialogue ID")
+        seen.add(row["id"])
+        serialized = json.dumps(row, ensure_ascii=False, sort_keys=True)
+        digest.update((serialized + "\n").encode("utf-8"))
+        return row
+
+    if set(manifest["sources"]) == {"en", "fr"}:
+        for pair in zip(language_rows("en"), language_rows("fr"), strict=True):
+            for row in pair:
+                yield emit(row)
+    else:
+        en_rows = list(language_rows("en"))
+        fr_rows = list(language_rows("fr"))
+        tr_rows = list(language_rows("tr"))
+        if len(en_rows) != len(fr_rows) or not tr_rows:
+            raise ValueError("Trilingual cited SFT requires equal EN/FR counts and nonempty TR rows")
+        n_pairs = len(en_rows)
+        tr_idx = 0
+        for i in range(n_pairs):
+            yield emit(en_rows[i])
+            yield emit(fr_rows[i])
+            target_tr = (i + 1) * len(tr_rows) // n_pairs
+            while tr_idx < target_tr:
+                yield emit(tr_rows[tr_idx])
+                tr_idx += 1
+        while tr_idx < len(tr_rows):
+            yield emit(tr_rows[tr_idx])
+            tr_idx += 1
+
     if digest.hexdigest() != manifest["dialogues_sha256"]:
         raise ValueError(f"{path}: ordered WildChat dialogues checksum mismatch")
 
@@ -280,6 +304,7 @@ def prepare(args):
             )
     else:
         dialogues = cited_dialogues(args.dialogues, frozen) if wildchat_cited else read_jsonl(args.dialogues)
+        allowed_languages = tuple(frozen["sources"]) if wildchat_cited else ("en", "fr")
         for row in dialogues:
             row_id = row["id"]
             if not isinstance(row_id, str) or not row_id or row_id in ids:
@@ -289,12 +314,17 @@ def prepare(args):
             ids.add(row_id)
             language = row["language"]
             kind = row["kind"]
-            if language not in ("en", "fr") or kind not in ("instruction", "safety"):
+            if language not in allowed_languages or kind not in ("instruction", "safety"):
                 raise ValueError(f"{row_id}: invalid language or SFT kind")
             counts[language, kind] += 1
             tokenized.append(encode_dialogue(row, tokenizer, args.sequence_length))
 
-    validate_sft_mix(counts, wildchat_mvp, wildchat_original=wildchat_original or wildchat_cited)
+    validate_sft_mix(
+        counts,
+        wildchat_mvp,
+        wildchat_original=wildchat_original or wildchat_cited,
+        wildchat_cited=wildchat_cited,
+    )
 
     args.output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(

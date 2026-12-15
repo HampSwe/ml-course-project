@@ -90,6 +90,7 @@ minionese_dir=${MINIONESE_DIR:-"$repo/inputs/minionese/dataset"}
 eval_temperature=${EVAL_TEMPERATURE:-0.7}
 eval_top_p=${EVAL_TOP_P:-1.0}
 eval_batch_size=${EVAL_BATCH_SIZE:-16}
+eval_languages=${EVAL_LANGUAGES:-"en,fr"}
 seeds_str=${SEEDS:-"42 10042 20042 30042 40042"}
 
 if [[ ! -r "$ckpt/model.safetensors" || ! -f "$ckpt/config.json" ]]; then
@@ -110,11 +111,12 @@ for seed in "${seeds[@]}"; do
         echo "=== Skipping existing $out_file ==="
         continue
     fi
-    echo "=== Generating $arm (seed=$seed, T=$eval_temperature, top_p=$eval_top_p, bs=$eval_batch_size) ==="
+    echo "=== Generating $arm (langs=$eval_languages, seed=$seed, T=$eval_temperature, top_p=$eval_top_p, bs=$eval_batch_size) ==="
     "$python_bin" -m spp_mvp.evaluation \
         --dataset-dir "$minionese_dir" \
         --checkpoint "$ckpt" \
         --output "$JOB_TMP/${arm}_s${seed}.json" \
+        --languages "$eval_languages" \
         --generate-only \
         --temperature "$eval_temperature" \
         --top-p "$eval_top_p" \

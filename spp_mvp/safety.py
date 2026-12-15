@@ -53,6 +53,12 @@ DATASETS = {
         "fra_Latn/*.parquet",
         "146690ef88e86e6d728a03ea6f6d85037d8cf9fa",
     ),
+    "fineweb2-hq-plus-tr": (
+        "tr",
+        "epfml/FineWeb2-HQ-Plus",
+        "tur_Latn/*.parquet",
+        "146690ef88e86e6d728a03ea6f6d85037d8cf9fa",
+    ),
     "fineweb2-hq": (
         "fr",
         "epfml/FineWeb2-HQ",

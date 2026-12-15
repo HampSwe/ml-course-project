@@ -1326,10 +1326,24 @@ def wildchat_original_provenance(path):
     }
 
 
-def validate_sft_mix(counts, wildchat_mvp, wildchat_original=False):
+def validate_sft_mix(counts, wildchat_mvp, wildchat_original=False, wildchat_cited=False):
     if wildchat_mvp:
         if set(counts) != {("en", "instruction")}:
             raise ValueError("WildChat MVP requires English instruction examples only")
+        return
+    if wildchat_cited and set(counts) == {
+        ("en", "instruction"),
+        ("fr", "instruction"),
+        ("tr", "instruction"),
+    }:
+        if (
+            counts["en", "instruction"] != counts["fr", "instruction"]
+            or counts["en", "instruction"] <= 0
+            or counts["tr", "instruction"] <= 0
+        ):
+            raise ValueError(
+                "Trilingual cited WildChat requires equal positive English/French counts and positive Turkish count"
+            )
         return
     if wildchat_original:
         if set(counts) != {("en", "instruction"), ("fr", "instruction")}:

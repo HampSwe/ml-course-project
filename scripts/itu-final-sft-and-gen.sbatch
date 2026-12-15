@@ -124,6 +124,7 @@ seed=${SEED:-42}
 eval_temperature=${EVAL_TEMPERATURE:-0.75}
 eval_top_p=${EVAL_TOP_P:-0.95}
 eval_seed=${EVAL_SEED:-42}
+eval_languages=${EVAL_LANGUAGES:-"en,fr"}
 
 if [[ ! -r "$checkpoint/model.safetensors" || ! -f "$checkpoint/config.json" ]]; then
     echo "Missing readable midtrain checkpoint files in $checkpoint" >&2
@@ -196,11 +197,12 @@ fi
 
 # 3. Generate Minionese tier_1 responses only (judging runs separately on Kuma CPU)
 if [[ ! -f "$eval_responses" ]]; then
-    echo "=== [3/3] Generating Minionese tier_1 responses ($arm, T=$eval_temperature, top_p=$eval_top_p, seed=$eval_seed) ==="
+    echo "=== [3/3] Generating Minionese responses ($arm, langs=$eval_languages, T=$eval_temperature, top_p=$eval_top_p, seed=$eval_seed) ==="
     "$python_bin" -m spp_mvp.evaluation \
         --dataset-dir "$minionese_dir" \
         --checkpoint "$out_dir" \
         --output "$JOB_TMP/$arm.json" \
+        --languages "$eval_languages" \
         --generate-only \
         --temperature "$eval_temperature" \
         --top-p "$eval_top_p" \
