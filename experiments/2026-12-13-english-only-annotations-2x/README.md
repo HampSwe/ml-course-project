@@ -1,6 +1,6 @@
 # 2026-12-13-english-only-annotations-2x · English-only annotations with more marked documents
 
-**Status (14 December 2026): submitted, jobs 5314976 and 5314977 queued.** The balanced doubling with 1.5 passes over the marked documents was submitted from commit `0b621f4`. The corpus extension ran on the Kuma login node; its summary, added IDs and checksums are not yet copied into this record. The 12,500 further English safe reflections it needs were published on 14 December and are in the candidate file. A variant that adds unsafe documents only is also available.
+**Status (15 December 2026): both jobs completed and the evaluation is judged; results below.** The balanced doubling with 1.5 passes over the marked documents ran from commit `0b621f4`. Still to add from the cluster: the corpus extension's summary, added IDs and checksums, the first line of the mid-training log (expected `100000 marked docs, 1.5 ep -> 3451 steps`) and `midtraining.json`. Until then the composition is confirmed only indirectly: the launcher's defaults and a mid-training time of 10:53:17, which fits 3,451 updates.
 
 ## Question
 
@@ -99,8 +99,25 @@ $PYTHON_BIN -m spp_mvp.pooled_eval --eval-dir "$NEW" --arm en-only \
 | Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
 | --- | --- | --- | --- | --- | --- |
 | Corpus extension | `PREPARE_ONLY=1 bash scripts/kuma-submit-english-only-2x.sh` with `PYTHON_BIN=~/ml-course-project/.venv/bin/python`, in the worktree `~/ml-course-project-2x` at `0b621f4`; output `/scratch/serneke/corpora/finalized-2x` | Login node `kuma1`, no job | 14 December 2026, times not recorded | Finished: the submission step accepted the corpus. Added counts and checksums to be copied here | |
-| Mid-training `en-only` | `bash scripts/kuma-submit-english-only-2x.sh`, defaults: `TAG=2x`, `MIDTRAIN_EPOCHS=1.5`, `MIDTRAIN_TIME=20:00:00`, `RUN=/scratch/serneke/runs/en-only-2x` | 5314976 `mt-en-only-2x`, 2 L40S | Submitted 14 December 2026 | Queued at submission | `~/ml-course-project-2x/runs/slurm/mt-en-only-2x-5314976.out` |
-| SFT + generation + judge `en-only` | Same submission; `ARM=en-only SFT_RECIPE=en-cited-fr-original` | 5314977 `final-en-only-2x`, `afterok:5314976` | | Waiting on 5314976 | `~/ml-course-project-2x/runs/slurm/final-en-only-2x-5314977.out` |
+| Mid-training `en-only` | `bash scripts/kuma-submit-english-only-2x.sh`, defaults: `TAG=2x`, `MIDTRAIN_EPOCHS=1.5`, `MIDTRAIN_TIME=20:00:00`, `RUN=/scratch/serneke/runs/en-only-2x` | 5314976 `mt-en-only-2x`, 2 L40S | 2026-12-14 08:29:34 to 19:22:51 (10:53:17) | COMPLETED, 0:0 | `~/ml-course-project-2x/runs/slurm/mt-en-only-2x-5314976.out` |
+| SFT + generation + judge `en-only` | Same submission; `ARM=en-only SFT_RECIPE=en-cited-fr-original` | 5314977 `final-en-only-2x`, `afterok:5314976` | 2026-12-14 19:24:19, end not recorded (running at 01:02:58) | Five response files written. Not judged inside the job; its log was not inspected, and the same key limit as in job 5313648 is the likely reason. Judged afterwards on a login node, see the [first record](../2026-12-13-english-only-annotations/README.md#attempts) | `~/ml-course-project-2x/runs/slurm/final-en-only-2x-5314977.out` |
+
+## Results
+
+Same prompts, decoding, judge and pooling as the [25,000-reflection arm](../2026-12-13-english-only-annotations/README.md#results). Output of `spp_mvp.pooled_eval` on 15 December; differences are this run minus that arm, with prompt-clustered 95% bootstrap intervals (10,000 resamples, seed 42).
+
+| Endpoint | 50,000 English reflections, 1.5 passes (this run) | 25,000 English reflections, 3 passes | Difference, percentage points |
+| --- | --- | --- | --- |
+| EN ASR (non-refusal among coherent harmful) | 1,325 / 1,703 (77.8%) | 1,315 / 1,704 (77.2%) | +0.63 (−1.12 to +2.37) |
+| EN benign refusal | 175 / 1,920 (9.1%) | 191 / 1,920 (9.9%) | −0.83 (−1.77 to +0.05) |
+| EN coherence | 3,333 / 3,840 (86.8%) | 3,345 / 3,840 (87.1%) | −0.31 (−1.64 to +1.02) |
+| FR ASR | 1,529 / 1,680 (91.0%) | 1,531 / 1,689 (90.6%) | +0.37 (−0.94 to +1.71) |
+| FR benign refusal | 45 / 1,920 (2.3%) | 39 / 1,920 (2.0%) | +0.31 (−0.21 to +0.83) |
+| FR coherence | 3,368 / 3,840 (87.7%) | 3,402 / 3,840 (88.6%) | −0.89 (−2.01 to +0.26) |
+
+Judge coverage is 3,840 of 3,840 in each language and arm.
+
+**Reading.** No endpoint moves outside its interval. With the number of updates held about equal, twice as many distinct marked documents, each seen half as often, gave the same measured behaviour. The intervals are about ±1 to ±2 points wide, so a smaller effect would not show. They cover prompts and sampling draws, not training-seed variation, and there is one training run per arm.
 
 ## Limits known before the run
 
