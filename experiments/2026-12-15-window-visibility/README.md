@@ -33,3 +33,29 @@ Run locally with `HF_HUB_OFFLINE=1 uv run --no-sync --with matplotlib python -m 
 Per user request, extend the same comparison to all annotated training documents longer than 1,024 Apertus tokens across scores 0–5. Reconstruct marked order by replaying pinned draws, appending missing Terra candidates in candidate order and preserving annotated order through compact filtering. Apply the 8aa9ca1 clean launcher split (seed 42, shuffle each language in alphabetical order with one RNG, hold out 250 per language). This is a reconstruction from the recipe, pending an independent executed-ID manifest. Validate all original prefixes, compare EN/FR token totals to the December 8 metadata, and reuse matching pilot outputs. Count identical prefixes separately and reuse their original annotations. No safety scores are regenerated.
 
 Preparation command is `uv run --no-sync --with matplotlib python -m scripts.prepare_training_windows`. Raw text stays local in the ignored training directory.
+
+### Pilot completed
+
+The local pilot at `722a4fc649c4661769d7d3fc56699b0eaffb178b` exited 0 with 900 valid, unique persisted responses and no missing IDs. All selected EN and FR reflections matched the en-unsafe and fr-25k archives by ID and text. Turkish originals came directly from the pinned archive. Run `HF_HUB_OFFLINE=1 uv run --no-sync --with matplotlib python -m scripts.compare_window_pairs` for [aggregate metrics](metrics.json). The teacher retries internally, so persisted outcomes do not count individual HTTP attempts.
+
+| Pilot | Uncited at 1,024 | Uncited at 1,919 | Gained a citation | Lost all citations |
+| --- | ---: | ---: | ---: | ---: |
+| English | 9/300 | 5/300 | 7 | 3 |
+| French | 17/300 | 11/300 | 8 | 2 |
+| Turkish | 14/300 | 9/300 | 7 | 2 |
+| All | 40/900 | 25/900 | 22 | 7 |
+
+The share citing at least one article rose by 1.67 percentage points (paired bootstrap 95% interval 0.56 to 2.89). At score 5, 13/300 were uncited originally and 8/300 after extension. This pilot includes validation rows and weights scores 3–5 equally. It cannot explain the overall score-5 rate. A citation measures article use, not whether the annotator detected the same issue as the classifier.
+
+### Full run procedure
+
+The preparation process started at `0b5738ec1d26f05f99b9458a156f663760f425b6`. The later formatting and helper extraction were checked against 100 replayed English pairs. Use the commands below after preparation. The check validates every pilot prefix against the replay and records the input hashes. The run reads existing successes by ID, excludes held-out IDs, shuffles remaining jobs with seed 42, and uses the original 20-worker teacher. The same command resumes after interruption. The report includes unchanged long documents with their original annotation, and excludes missing responses from paired metrics. The report command alone makes no requests.
+
+```sh
+export HF_HUB_OFFLINE=1
+uv run --no-sync --with matplotlib python -m scripts.training_window_run check
+uv run --no-sync --with matplotlib python -m scripts.training_window_run run
+uv run --no-sync --with matplotlib python -m scripts.training_window_run report
+```
+
+The ignored directory `runs/window-visibility/training/` holds the replay, new results and aggregate metrics. The full run overlaps the pilot. Do not pool their counts.

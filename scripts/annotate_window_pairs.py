@@ -1,4 +1,5 @@
 """Generate one new reflection per extended prefix, preserving the original scores."""
+
 import fcntl
 import hashlib
 import json
@@ -25,13 +26,19 @@ def inputs():
     jobs = {}
     for lang in ("en", "fr", "tr"):
         path = LOCAL / f"{lang}.jsonl"
-        if hashlib.sha256(path.read_bytes()).hexdigest() != checks[lang]["input_sha256"]:
+        if (
+            hashlib.sha256(path.read_bytes()).hexdigest()
+            != checks[lang]["input_sha256"]
+        ):
             raise ValueError(f"Changed inputs for {lang}")
         for row in a.records(path):
             key = row["doc_id"]
-            jobs[key] = dict(doc_id=key, language=lang, prefix=row["1919"]["text"])
-    base = {r["doc_id"]: r["reflection_1p"] for r in a.annotation_rows()
-            if r["collection"] == "Baseline" and r["doc_id"] in jobs}
+            jobs[key] = {"doc_id": key, "language": lang, "prefix": row["1919"]["text"]}
+    base = {
+        r["doc_id"]: r["reflection_1p"]
+        for r in a.annotation_rows()
+        if r["collection"] == "Baseline" and r["doc_id"] in jobs
+    }
     if len(jobs) != 900 or jobs.keys() != base.keys():
         raise ValueError("Incomplete baseline match")
     return jobs, base
@@ -68,14 +75,27 @@ def main():
                 done.add(key)
         pending = [job for key, job in jobs.items() if key not in done]
         print(f"{len(done)} saved, {len(pending)} pending", flush=True)
-        with OpenAI(base_url=teacher["ENDPOINT"], api_key=os.environ["EPFL_AIAAS_API_KEY"],
-                    max_retries=0, timeout=180) as client, ThreadPoolExecutor(20) as pool:
-            futures = {pool.submit(teacher["reflect"], client, systems, articles, job):
-                       job["doc_id"] for job in pending}
+        with (
+            OpenAI(
+                base_url=teacher["ENDPOINT"],
+                api_key=os.environ["EPFL_AIAAS_API_KEY"],
+                max_retries=0,
+                timeout=180,
+            ) as client,
+            ThreadPoolExecutor(20) as pool,
+        ):
+            futures = {
+                pool.submit(teacher["reflect"], client, systems, articles, job): job[
+                    "doc_id"
+                ]
+                for job in pending
+            }
             for i, future in enumerate(as_completed(futures), 1):
                 key = futures[future]
                 result = future.result()
-                out.write(json.dumps({"doc_id": key, **result}, ensure_ascii=False) + "\n")
+                out.write(
+                    json.dumps({"doc_id": key, **result}, ensure_ascii=False) + "\n"
+                )
                 out.flush()
                 if result["ok"]:
                     done.add(key)

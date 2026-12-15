@@ -1,4 +1,5 @@
 """Summarize the saved and extended annotations without publishing passage text."""
+
 import json
 import runpy
 from collections import Counter, defaultdict
@@ -20,9 +21,13 @@ def summarize(rows, rng):
     gained = sum(c[1] for c in strata.values())
     lost = sum(c[-1] for c in strata.values())
     result = {
-        "pairs": len(rows), "gained": gained, "lost": lost,
+        "pairs": len(rows),
+        "gained": gained,
+        "lost": lost,
         "change_pp": round(100 * (gained - lost) / len(rows), 3),
-        "ci95_pp": np.percentile(100 * draws / len(rows), [2.5, 97.5]).round(3).tolist(),
+        "ci95_pp": np.percentile(100 * draws / len(rows), [2.5, 97.5])
+        .round(3)
+        .tolist(),
     }
     for i, window in enumerate(("1024", "1919")):
         citations = [r[2 + i] for r in rows]
@@ -52,30 +57,49 @@ def main():
     tokenizer = a.load_tokenizer()
     rows = []
     for start in range(0, len(keys), 100):
-        batch = keys[start:start + 100]
+        batch = keys[start : start + 100]
         texts = [source[key] for key in batch for source in (base, new)]
-        lengths = [len(t.ids) for t in tokenizer.encode_batch(texts, add_special_tokens=False)]
+        lengths = [
+            len(t.ids) for t in tokenizer.encode_batch(texts, add_special_tokens=False)
+        ]
         for i, key in enumerate(batch):
-            rows.append((jobs[key]["language"], scores[key], a.citations(base[key]),
-                         a.citations(new[key]), lengths[2*i], lengths[2*i+1]))
+            rows.append(
+                (
+                    jobs[key]["language"],
+                    scores[key],
+                    a.citations(base[key]),
+                    a.citations(new[key]),
+                    lengths[2 * i],
+                    lengths[2 * i + 1],
+                )
+            )
     systems, _ = prompts(runpy.run_path("runs/aiaas-deepseek/annotate.py"))
     report = {
-        "attempted_ids": len(jobs), "failed_attempts": len(results) - len(valid),
-        "missing_by_language_score": dict(Counter(
-            f"{jobs[k]['language']}-{scores[k]}" for k in jobs.keys() - new.keys())),
+        "attempted_ids": len(jobs),
+        "failed_attempts": len(results) - len(valid),
+        "missing_by_language_score": dict(
+            Counter(
+                f"{jobs[k]['language']}-{scores[k]}" for k in jobs.keys() - new.keys()
+            )
+        ),
         "system_sha256": {lang: digest(text) for lang, text in systems.items()},
         "baseline_sha256": digest(json.dumps(base, sort_keys=True)),
         "extended_sha256": digest(json.dumps(new, sort_keys=True)),
         "raw_sha256": digest(OUTPUT.read_text()),
-        "usage_valid": {k: sum(r[k] or 0 for r in valid)
-                        for k in ("prompt_tokens", "completion_tokens")},
+        "usage_valid": {
+            k: sum(r[k] or 0 for r in valid)
+            for k in ("prompt_tokens", "completion_tokens")
+        },
         "groups": {},
     }
     rng = np.random.default_rng(42)
     for lang in ("all", "en", "fr", "tr"):
         for score in (None, 3, 4, 5):
-            group = [r for r in rows if (lang == "all" or r[0] == lang)
-                     and (score is None or r[1] == score)]
+            group = [
+                r
+                for r in rows
+                if (lang == "all" or r[0] == lang) and (score is None or r[1] == score)
+            ]
             if group:
                 label = f"{lang}-{score}" if score else lang
                 report["groups"][label] = summarize(group, rng)
