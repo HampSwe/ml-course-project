@@ -72,3 +72,5 @@ Preparation and check exited 0. All 75,000 short passages matched their archives
 | All | 74,250 | 21,455 | 21,428 |
 
 Ten pilot IDs fell in validation. The remaining 890 match the replay and leave 20,538 new requests. The 27 identical long passages retain their saved annotations.
+
+Dispatched locally on December 15 at 15:35 UTC from `0a796e938fd9e46200ecc4d48eea06fdf5042f16` using the run command above in tmux session `deepseek-training-window`. No Slurm job. Status at dispatch check was running. The output grew from two to five new records. The first five were valid, unique, disjoint from the pilot and covered all three languages. Local progress and process exit status are recorded in `training/run.log` and `training/exit-code` under the ignored window directory. Full results pending.
