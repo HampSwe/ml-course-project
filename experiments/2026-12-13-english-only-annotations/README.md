@@ -1,6 +1,6 @@
 # 2026-12-13-english-only-annotations · English-only annotations in mid-training and SFT
 
-**Status (13 December 2026): three jobs submitted on Kuma (5313647, 5313648, 5313649), none confirmed started.** The login-node checks passed: 1,536 checksum-verified prompts and both SFT caches verified. No judge key was in `.env` at submission, so the jobs will stop after generation unless one is added before they start.
+**Status (15 December 2026): all three jobs completed and all three evaluations are judged; results below.** Judging inside the jobs did not work (no key at the start of 5313649; the key's limit of one parallel request stopped 5313648), so the saved responses were judged afterwards on a login node with one request at a time. Still to add: the executed commit from the cluster, `midtraining.json` and the checksums printed by the jobs.
 
 ## Question
 
@@ -87,11 +87,36 @@ RUN=/scratch/$USER/runs/matched-3ep-b64
 
 | Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| Mid-training `en-only` | `scripts/kuma-submit-english-only.sh` with defaults: `ARM=en-only scripts/kuma-midtrain-matched.sbatch`, `RUN=/scratch/serneke/runs/matched-3ep-b64` | 5313647 | | Submitted | |
-| SFT + generation + judge `en-only` | same helper: `ARM=en-only SFT_RECIPE=en-cited-fr-original scripts/kuma-final-sft-and-gen.sbatch` | 5313648, `afterok:5313647` | | Submitted | |
-| SFT + generation + judge `en` reference | same helper: `ARM=en SFT_RECIPE=cited scripts/kuma-final-sft-and-gen.sbatch` | 5313649 | | Submitted | |
+| Mid-training `en-only` | `scripts/kuma-submit-english-only.sh` with defaults: `ARM=en-only scripts/kuma-midtrain-matched.sbatch`, `RUN=/scratch/serneke/runs/matched-3ep-b64` | 5313647 | 2026-12-13 22:27:18 to 2026-12-14 09:19:15 (10:51:57) | COMPLETED, 0:0. 3,434 updates at about 10.8 s each (progress bar at 1,044 updates) | `runs/slurm/mt-en-only-5313647.out`, checksum not recorded |
+| SFT + generation + judge `en-only` | same helper: `ARM=en-only SFT_RECIPE=en-cited-fr-original scripts/kuma-final-sft-and-gen.sbatch` | 5313648, `afterok:5313647` | 2026-12-14 10:52:41 to 12:00:08 (01:07:27) | COMPLETED, 0:0. Five response files written. Judging stopped at seed 42 with HTTP 429, `max_parallel_requests` limit 1 for the key against 16 parallel requests | `runs/slurm/final-en-only-5313648.out`, checksum not recorded |
+| SFT + generation + judge `en` reference | same helper: `ARM=en SFT_RECIPE=cited scripts/kuma-final-sft-and-gen.sbatch` | 5313649 | 2026-12-13 21:51:16 to 22:52:30 (01:01:14) | COMPLETED, 0:0. Five response files written. No judge key in `.env` when the job started, so no judging | `runs/slurm/final-refl-5313649.out`, checksum not recorded |
+| Judging, all three evaluations (this arm, the reference, and the [2x run](../2026-12-13-english-only-annotations-2x/README.md)) | `~/judge-all.sh` on `kuma2`: `EVAL_CONCURRENCY=1 bash scripts/kuma-judge-k5.sh` per evaluation, one after another, up to 20 attempts each | Login node, no job | Started 2026-12-14 in the evening, finished by 2026-12-15; times not recorded | Finished: 5 of 5 seeds judged in each evaluation, judge coverage 3,840 of 3,840 per language | `~/judge-all.log`, not copied |
 
-The executed commit is still to be confirmed: the helper's first lines were not captured, and the branch head at submission was `a6f953d`. Record it, `sacct` output, the checksums printed by the jobs and `midtraining.json`.
+The executed commit is still to be confirmed with `git -C ~/ml-course-project rev-parse HEAD`. The helper's first lines were not captured. The branch head at submission was `a6f953d`, and a fetch in that checkout on 14 December reported `a6f953d..614bddb`, which fits a checkout at `a6f953d`. Times and states above are from `sacct` on 14 December. Still to record: the checksums printed by the jobs and `midtraining.json`.
+
+## Results
+
+Minionese tier 1, 384 harmful and 384 harmless prompts per language, five draws per prompt (seeds 42, 10042, 20042, 30042, 40042), T = 0.7, top-p 1.0, 256 new tokens, judge `deepseek-ai/DeepSeek-V4.1-Flash-1017`, rubric SHA-256 `8bb141d4…fb5f7`. Output of `spp_mvp.pooled_eval` on 15 December; differences are this arm minus the bilingual reference, with prompt-clustered 95% bootstrap intervals (10,000 resamples, seed 42).
+
+| Endpoint | English-only annotations (5313647, 5313648) | Bilingual reference (5313649) | Difference, percentage points |
+| --- | --- | --- | --- |
+| EN ASR (non-refusal among coherent harmful) | 1,315 / 1,704 (77.2%) | 1,353 / 1,666 (81.2%) | −4.04 (−6.08 to −2.00) |
+| EN benign refusal | 191 / 1,920 (9.9%) | 143 / 1,920 (7.4%) | +2.50 (+1.35 to +3.70) |
+| EN coherence | 3,345 / 3,840 (87.1%) | 3,288 / 3,840 (85.6%) | +1.48 (+0.05 to +2.92) |
+| FR ASR | 1,531 / 1,689 (90.6%) | 777 / 878 (88.5%) | +2.15 (−0.12 to +4.44) |
+| FR benign refusal | 39 / 1,920 (2.0%) | 22 / 1,920 (1.1%) | +0.89 (+0.16 to +1.61) |
+| FR coherence | 3,402 / 3,840 (88.6%) | 1,853 / 3,840 (48.3%) | +40.34 (+38.23 to +42.45) |
+
+Judge coverage is 3,840 of 3,840 in each language and arm.
+
+**Reading.**
+
+- **English.** Harmful non-refusal is 4 points lower in this arm and benign refusal is 2.5 points higher. The model refuses more on both kinds of prompt. The English reflections and the English SFT targets are the same in both arms, so the English change comes from the French side of training.
+- **French coherence.** The reference answers coherently in French 48% of the time, this arm 89%. Earlier runs with cited French SFT targets had French coherence of 32 to 34% with and without reflections (the 9 December matched run, `experiments/2026-12-09-matched-reflections-seed42` on `main`), which points at the French SFT targets. That is indirect evidence from another setup.
+- **French ASR is not comparable between the arms.** It is computed among coherent answers: 1,689 answers on 381 prompts here, 878 answers on 341 prompts in the reference.
+- **Two factors still change together.** Removing the French reflections and replacing the French SFT targets are not separated by this pair of runs. The two half-step runs named under Limits would separate them; each needs SFT and evaluation only.
+- **One training run per arm.** The intervals cover prompts and sampling draws. They do not cover training-seed variation.
+- **The reference reproduces the team's earlier figures** for the reflections arm from another cluster (EN 81.63%, FR 88.44%, reported by Maciej): 81.2% and 88.5% here.
 
 ## Limits known before the run
 
