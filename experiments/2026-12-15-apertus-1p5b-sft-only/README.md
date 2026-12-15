@@ -21,3 +21,17 @@ sbatch --parsable --job-name=apertus-1p5b-sft-only --time=04:00:00 \
 ```
 
 The SFT receipt is written under `$RUN/sft/baseline` and the final Minionese report under `$RUN/eval`. A retry reuses completed SFT and the saved evaluation items. An interrupted SFT attempt is preserved and a fresh SFT attempt starts from the same released weights.
+
+## Kuma submission
+
+Slurm accepted job **5341183** at 16:59:41 CET on December 15 under `cs-433` with academic QoS. It was queued for priority with no start estimate on submission.
+
+```bash
+CHECKOUT=/scratch/dejean/ml-course-project-apertus-1p5b-8144ff3
+RUN=/scratch/dejean/runs/2026-12-15-apertus-1p5b-sft-only
+LAUNCHER=/scratch/dejean/runs/2026-12-15-apertus-1p5b-early-sft/posttrain-fa7158f.sbatch
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv
+UV_BIN=/home/dejean/.local/bin/uv
+```
+
+Kuma preflight verified the six hardlinked base model files, the cited cache, the clean training revision, and the SFT command's checkpoint path. The pinned launcher passed its checksum and shell syntax checks, and `sbatch --test-only` accepted the request. The runtime manifest SHA-256 is `49092bba450cc9682cf785abc6eb7f1e15f2c24826daeeec87f45a400e043d2c` and the source receipt SHA-256 is `9239659397ce49d3200178d98a8061901402ebf00f773659742ebbc68a834c04`. The private log is `$RUN/apertus-1p5b-sft-only-5341183.out`.
