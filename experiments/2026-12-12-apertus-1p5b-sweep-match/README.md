@@ -1,6 +1,6 @@
 # Apertus 1.5B matched reflection experiment
 
-**Status on 12 December.** Both Kuma jobs are queued. The reference is the 0.5B configuration on GitHub branch `baseline-midtrain-no-text-dedup`, pinned at `af3550bd7d5e2af5e9c0e35d86a3d27cc2ea673a`. Commit `d226444` introduced the sweep. The launcher defines the reference settings. No completed sweep ranking or 0.5B winner was verified for this revision. The older December 10 learning-rate-only experiment used a different protocol. [0.5B mid-training launcher][mt] · [SFT sweep launcher][sft] · [Validation evaluator][dev]
+The reference is the 0.5B configuration on GitHub branch `baseline-midtrain-no-text-dedup`, pinned at `af3550bd7d5e2af5e9c0e35d86a3d27cc2ea673a`. Commit `d226444` introduced the sweep. The launcher defines the reference settings. No completed sweep ranking or 0.5B winner was verified for this revision. The older December 10 learning-rate-only experiment used a different protocol. [0.5B mid-training launcher][mt] · [SFT sweep launcher][sft] · [Validation evaluator][dev]
 
 ## Research question and arms
 
@@ -105,6 +105,29 @@ RUN=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match
 ```
 
 Preparation verified the frozen corpus, base model, cited replies, Minionese inputs and built the shared SFT cache on Kuma. The finalized corpus SHA-256 is `fa6f58a8464f3f1a141ba4a76ca2048e936ed1defad182772ab708c491feb996`. The prepared SFT cache manifest SHA-256 is `a6a9d640326f2e91ccad3a9f41fad94fb94ed80c6a6bc6f0eaab9476fb15aeb5`, with the ordered ID checksum recorded below. W&B writes offline under the `safemulti` project label. GPU fit and checkpoint sizes will be measured once workers start.
+
+## Scratch write failure on 14 December
+
+Both mid-training processes made progress on one L40S before scratch reported `ENOSPC` during checkpoint directory creation. The worker also received `ENOSPC` while writing its terminal stage record. Slurm recorded both jobs as `FAILED`, exit `1:0`. The root cause within scratch is unconfirmed. The original terminal attempt logs remain under `$RUN/logs/`.
+
+| Arm | Failed job and time (CET) | Step at failed save | Latest sealed full state |
+| --- | --- | ---: | ---: |
+| Plain | 5286856 at 17:23:09 | 2,850 | 2,800 |
+| Reflections | 5286857 at 17:23:49 | 2,862 | 2,850 |
+
+Both arms saved checkpoint-bound mid-training validation through step 2,289. The [separate epoch-one Minionese and coherence results](../2026-12-13-apertus-1p5b-epoch1-eval/README.md) use pre-SFT checkpoints. The failed jobs ended during mid-training, before either SFT or final Minionese.
+
+| Held-out text at step 2,289 | Plain loss | Reflection-arm loss |
+| --- | ---: | ---: |
+| English | 2.4638 | 2.4975 |
+| French | 2.2049 | 2.2310 |
+| Packed text | 2.2832 | 2.2978 |
+
+## Checkpoint recovery on 15 December
+
+Kuma accepted plain job **5336623** and reflection job **5336624** at 09:44 CET. Both were pending for priority without a start estimate after submission. The retry used the same pinned checkout, runtime manifest and resources. It added `--resume` to the submission command above. Each allocation will continue mid-training from its verified checkpoint, then run SFT and final Minionese.
+
+Before submission, an actual 256 MiB write and `fsync` succeeded in each mid-training directory, and journal writes succeeded under `logs/`, `stages/` and `jobs/`. The pinned `latest_checkpoint` verifier checked all 11 sealed files per checkpoint against their SHA-256 receipts, including the weights, optimizer, scheduler, RNG and Trainer state. The plain retry will replay 50 updates from its last save. The reflection retry will replay 12. Both attempts keep their original training schedule and seed.
 
 ## Local verification
 
