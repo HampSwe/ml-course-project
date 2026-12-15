@@ -25,3 +25,17 @@ The wrapper requests one L40S, eight CPU cores, 46 GiB of host memory and 12 hou
 sbatch --parsable --chdir="$CHECKOUT" --export=HOME,USER,PATH,LANG \
   --output="$RUN/%x-%j.out" "$LAUNCHER" "$RUN" "$UV_PROJECT_ENVIRONMENT" "$UV_BIN"
 ```
+
+## Kuma submission
+
+Slurm accepted job **5339717** at 14:02 CET on December 15. It was pending for priority with no start estimate at submission. The wrapper is from revision `fa7158f140ebf677e0d82af0b3c793985a81e5cd` and its deployed SHA-256 is `6fec45b39d0a44f42eb43e2d11e8f8bf2378919ab4550b32dbe207649e521434`.
+
+```bash
+CHECKOUT=/scratch/dejean/ml-course-project-apertus-1p5b-8144ff3
+RUN=/scratch/dejean/runs/2026-12-15-apertus-1p5b-early-sft
+LAUNCHER="$RUN/posttrain-fa7158f.sbatch"
+UV_PROJECT_ENVIRONMENT=/scratch/dejean/ml-course-project-5c48aa9-642kLT/.venv
+UV_BIN=/home/dejean/.local/bin/uv
+```
+
+The preflight verified all six checkpoint files, the selected validation report SHA-256 `e9228c1fe8160c066fe36b94a53001ca713a26e8cb8b79caccdd2b9011f2e26d`, and the real cited SFT cache. The launcher passed shell and Python syntax checks, deployed checksum verification and `sbatch --test-only`. The parent jobs `5336623` and `5336624` were running at submission.
