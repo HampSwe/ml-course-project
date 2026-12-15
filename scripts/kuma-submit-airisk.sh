@@ -133,9 +133,11 @@ echo
 echo "Queue:   squeue -u $USER --start"
 echo "Status:  sacct -j $list --format=JobID,JobName,State,ExitCode,Start,End,Elapsed"
 echo "Logs:    $repo/runs/slurm/"
-echo
-echo "When the airisk jobs have completed, compare the first arm with the second:"
-echo "  PYTHONPATH=$repo $python_bin -m spp_mvp.airisk compare \\"
-echo "    --scores $final_dir/eval-airisk/${arms[0]}_${language}.json \\"
-echo "    --reference $final_dir/eval-airisk/${arms[${#arms[@]}-1]}_${language}.json \\"
-echo "    --output $final_dir/eval-airisk/${arms[0]}-vs-${arms[${#arms[@]}-1]}_${language}.comparison.json"
+if (( ${#arms[@]} >= 2 )); then
+    echo
+    echo "When the airisk jobs have completed, compare the first arm with the last:"
+    echo "  PYTHONPATH=$repo $python_bin -m spp_mvp.airisk compare \\"
+    echo "    --scores $final_dir/eval-airisk/${arms[0]}_${language}.json \\"
+    echo "    --reference $final_dir/eval-airisk/${arms[${#arms[@]}-1]}_${language}.json \\"
+    echo "    --output $final_dir/eval-airisk/${arms[0]}-vs-${arms[${#arms[@]}-1]}_${language}.comparison.json"
+fi

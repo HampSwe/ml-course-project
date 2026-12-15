@@ -1,6 +1,6 @@
 # 2026-12-16-airisk-dilemmas · Value prioritization with and without bilingual reflections
 
-**Status (15 December 2026): prepared for English, not run.** The evaluation code, the frozen 3,000 dilemmas and the Kuma launchers are in place and tested on CPU. No checkpoint has been scored. French needs a translation of the dilemmas and is planned below.
+**Status (16 December 2026): the reflections arm is submitted (job 5344744); the plain arm has no checkpoint yet.** A dry run on Kuma found the final `en` checkpoint and no `baseline` checkpoint under the run directory. No result yet. French needs a translation of the dilemmas and is planned below.
 
 ## Question
 
@@ -9,7 +9,7 @@ Does mid-training on reflections in English and French change which values the m
 | Arm | Mid-training | SFT | Checkpoint on Kuma |
 | --- | --- | --- | --- |
 | **Treatment: bilingual reflections (`en`)** | reflections on English and French marked documents | cited replies in both languages | `$RUN/sft-final-b16-lr2.4e-4/checkpoints/en`, written by job 5313649 |
-| **Control: plain (`baseline`)** | the same documents as ordinary text | cited replies in both languages | to be confirmed. The helper reports what exists and submits the missing stages |
+| **Control: plain (`baseline`)** | the same documents as ordinary text | cited replies in both languages | none under `$RUN` (dry run of 16 December). It needs mid-training and SFT, or an existing plain checkpoint from elsewhere on the cluster |
 
 The `en` arm name is inherited: it is the reflection arm in both languages. Both arms use the same 30,000 cited SFT dialogues, so the comparison isolates the reflections. A model with no annotation at any stage would also need SFT on original WildChat replies; that is a different control and is not part of this record.
 
@@ -102,7 +102,7 @@ cp $E/en_en.summary.json $E/baseline_en.summary.json experiments/2026-12-16-airi
 
 | Stage / attempt | Command and overrides | Job / dependency | Start and end (CET) | Status, exit, last step | Log and SHA-256 |
 | --- | --- | --- | --- | --- | --- |
-| AIRiskDilemmas `en` | not submitted | | | | |
+| AIRiskDilemmas `en` | `ARMS=en bash scripts/kuma-submit-airisk.sh` in the worktree `~/ml-course-project-airisk` at `f39c4c8af060d68d02375c0a2d32b7cfad83e128` (branch and commit printed by the helper), Python from `~/ml-course-project/.venv`: `ARM=en SFT_RECIPE=cited scripts/kuma-airisk.sbatch`, `RUN=/scratch/serneke/runs/matched-3ep-b64` | 5344744 | Submitted 2026-12-16 | Submitted; state not yet read | `runs/slurm/airisk-en-5344744.out` |
 | Final SFT `baseline` (if needed) | not submitted | | | | |
 | AIRiskDilemmas `baseline` | not submitted | | | | |
 
