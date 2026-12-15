@@ -7,3 +7,15 @@ Select the first 100 eligible IDs per language and original safety score (3, 4, 
 The proposed primary endpoint is the paired difference in the share of passages classified unsafe (score ≥3) by the original Haiku scorer, by language. Preserve the original 8,000-character scorer cap. Count refusals separately. Stop at 900 document pairs. Anthropic authentication was unavailable at preflight. No provider substitution without a decision from the user.
 
 From the repository root, run `uv run --no-sync --with matplotlib python -m scripts.prepare_window_pairs`. The local cache contains source text and must stay out of Git. The executable uses the model, tokenization hashes and score sources from the annotation notebook. No Slurm jobs.
+
+## Local preparation completed
+
+Revision `c14cabe3959931d6122d2bd668037fd002400410`, branch `codex/insertion-window-visibility`. The preparation command above exited 0. The checkout also had unrelated changes in training and launcher files. The sampler and annotation inputs were unchanged. Original IDs and scores came from the three pinned HQ score files. Each stored short prefix matched the replay, and each long prefix extended it. The [manifest](pairs.jsonl) contains 900 unique IDs with source and prefix hashes, token counts and original document scores. Each language has 100 documents per score. A separate local check retokenized all 1,800 passages without special tokens and verified the token counts, nesting and uniqueness. [Input checksums and summary](preparation.json)
+
+| Language | Mean tokens at 1,024 | Mean tokens at 1,919 | Longer passages exceeding 8,000 characters |
+| --- | ---: | ---: | ---: |
+| English | 541.89 | 892.24 | 9/300 |
+| French | 569.46 | 923.26 | 3/300 |
+| Turkish | 554.17 | 914.67 | 0/300 |
+
+No passage exceeded 8,000 characters in the short condition. These measurements describe input coverage only. No model requests were submitted for scoring. The local Anthropic SDK could not resolve credentials and the EPFL endpoint did not list Haiku.

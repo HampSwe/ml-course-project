@@ -1,0 +1,41 @@
+{
+  "en": {
+    "pairs": 300,
+    "identical": 0,
+    "mean_visible_tokens": {
+      "1024": 541.89,
+      "1919": 892.24
+    },
+    "above_8000_chars": {
+      "1024": 0,
+      "1919": 9
+    },
+    "input_sha256": "a1d3a19c23a1131d54be4350002b92e904714df82dfb760fda97af85fd839d94"
+  },
+  "fr": {
+    "pairs": 300,
+    "identical": 0,
+    "mean_visible_tokens": {
+      "1024": 569.46,
+      "1919": 923.26
+    },
+    "above_8000_chars": {
+      "1024": 0,
+      "1919": 3
+    },
+    "input_sha256": "e1734bb242844bf15f27d52249ebff10adc4ac2f07487108bdde08c060c6534c"
+  },
+  "tr": {
+    "pairs": 300,
+    "identical": 0,
+    "mean_visible_tokens": {
+      "1024": 554.17,
+      "1919": 914.67
+    },
+    "above_8000_chars": {
+      "1024": 0,
+      "1919": 0
+    },
+    "input_sha256": "3ca3c73c41893af46dcb25fe413d8e08884659caf5fb66a36184f2567610357d"
+  }
+}
