@@ -31,10 +31,12 @@ from spp_mvp.training import (
 
 CITED_RECIPE = "wildchat-annotated-cited"
 EN_CITED_FR_ORIGINAL_RECIPE = "wildchat-en-cited-fr-original"
+EN_ORIGINAL_FR_CITED_RECIPE = "wildchat-en-original-fr-cited"
 # Reply field used as the assistant target for each language of a frozen recipe.
 FROZEN_RECIPES = {
     CITED_RECIPE: {"en": "cited", "fr": "cited"},
     EN_CITED_FR_ORIGINAL_RECIPE: {"en": "cited", "fr": "original"},
+    EN_ORIGINAL_FR_CITED_RECIPE: {"en": "original", "fr": "cited"},
 }
 
 
@@ -469,7 +471,8 @@ def main():
     recipe_group.add_argument(
         "--wildchat-cited", action="store_true",
         help="Build the bilingual cache from a frozen --dialogues manifest; its recipe "
-        "selects cited replies in both languages or cited English with original French",
+        "selects cited replies in both languages, or cited replies in one language with "
+        "original WildChat replies in the other",
     )
     prepare_parser.add_argument("--chat-template", required=True, type=Path)
     prepare_parser.add_argument("--output-dir", required=True, type=Path)

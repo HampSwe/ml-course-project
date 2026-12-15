@@ -23,6 +23,7 @@
 # ARM=en-only inserts reflections into the English marked documents only; the
 # French marked documents keep their place in the schedule as ordinary text:
 #   sbatch --job-name=mt-en-only --export=ALL,ARM=en-only scripts/kuma-midtrain-matched.sbatch
+# ARM=fr-only is the mirror: reflections in the French marked documents only.
 
 set -euo pipefail
 
@@ -57,8 +58,8 @@ arm=${ARM:-baseline}
 trainer_arm=$arm
 case "$arm" in
     baseline|en) ;;
-    en-only) trainer_arm=en ;;
-    *) echo "ARM must be baseline, en or en-only (got: $arm)" >&2; exit 2 ;;
+    en-only|fr-only) trainer_arm=en ;;
+    *) echo "ARM must be baseline, en, en-only or fr-only (got: $arm)" >&2; exit 2 ;;
 esac
 
 shared_finalized=/work/cs-433/safemulti/inputs/finalized-corpus
@@ -181,6 +182,9 @@ if [[ "$arm" != baseline ]]; then
 fi
 if [[ "$arm" == en-only ]]; then
     extra_args+=(--reflection-languages en)
+fi
+if [[ "$arm" == fr-only ]]; then
+    extra_args+=(--reflection-languages fr)
 fi
 
 # 2. Matched mid-training

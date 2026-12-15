@@ -10,6 +10,12 @@
 #   scripts/kuma-submit-english-only.sh             # check, then submit
 #   DRY_RUN=1 scripts/kuma-submit-english-only.sh   # check only
 #
+# ANNOTATED=fr submits the mirror arm instead (scripts/kuma-submit-french-only.sh): reflections
+# on French marked documents only, SFT on original English + cited French replies, job names
+# mt-fr-only and final-fr-only. WITH_CITED=1 adds a second SFT + evaluation job from the same
+# mid-training checkpoint with cited replies in both languages. SKIP_JUDGE=1 leaves judging to
+# scripts/kuma-judge-k5.sh on the login node.
+#
 # Record: experiments/2026-12-13-english-only-annotations/README.md
 
 set -euo pipefail
@@ -21,6 +27,13 @@ mkdir -p runs/slurm
 python_bin=${PYTHON_BIN:-"$repo/.venv/bin/python"}
 run=${RUN:-"/scratch/$USER/runs/matched-3ep-b64"}
 with_reference=${WITH_REFERENCE:-1}
+with_cited=${WITH_CITED:-0}
+annotated=${ANNOTATED:-en}
+case "$annotated" in
+    en) arm=en-only; recipe=en-cited-fr-original ;;
+    fr) arm=fr-only; recipe=en-original-fr-cited ;;
+    *) echo "ANNOTATED must be en or fr (got: $annotated)" >&2; exit 2 ;;
+esac
 export RUN="$run"
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}"
 export HF_HOME=${HF_HOME:-"/scratch/$USER/hf-cache"}
@@ -74,8 +87,8 @@ prepare_cache() {
     "$python_bin" -m spp_mvp.sft check-cache "${recipe_args[@]}" --cache-dir "$cache"
     echo "verified $cache"
 }
-prepare_cache datasets/terra-100k/wildchat/sft-en-cited-fr-original-30k.json \
-    "$run/sft-final-b16-lr2.4e-4-en-cited-fr-original/cache-30k"
+prepare_cache "datasets/terra-100k/wildchat/sft-$recipe-30k.json" \
+    "$run/sft-final-b16-lr2.4e-4-$recipe/cache-30k"
 
 reference_checkpoint="$run/midtrain/en"
 if [[ $with_reference == 1 ]]; then
@@ -85,11 +98,13 @@ if [[ $with_reference == 1 ]]; then
             exit 2
         }
     done
+fi
+if [[ $with_reference == 1 || $with_cited == 1 ]]; then
     prepare_cache datasets/terra-100k/wildchat/sft-cited-30k.json "$run/sft-final-b16-lr2.4e-4/cache-30k"
 fi
 
-if [[ -e "$run/midtrain/en-only" && ! -f "$run/midtrain/en-only/midtraining.json" ]]; then
-    echo "$run/midtrain/en-only exists without midtraining.json: an earlier attempt did not finish." >&2
+if [[ -e "$run/midtrain/$arm" && ! -f "$run/midtrain/$arm/midtraining.json" ]]; then
+    echo "$run/midtrain/$arm exists without midtraining.json: an earlier attempt did not finish." >&2
     echo "Check that its job has stopped, move the directory aside and run this again." >&2
     exit 2
 fi
@@ -104,16 +119,26 @@ fi
 echo "=== Submitting ==="
 # The jobs read the judge key from .env themselves.
 unset EPFL_AIAAS_API_KEY SPP_API_KEY SPP_JUDGE_API_KEY SPP_PILOT_TEST_API_KEY ARM SFT_RECIPE
-midtrain_job=$(ARM=en-only sbatch --parsable --job-name=mt-en-only --export=ALL \
+midtrain_job=$(ARM=$arm sbatch --parsable --job-name="mt-$arm" --export=ALL \
     scripts/kuma-midtrain-matched.sbatch)
 midtrain_job=${midtrain_job%%;*}
-final_job=$(ARM=en-only SFT_RECIPE=en-cited-fr-original sbatch --parsable \
-    --dependency="afterok:$midtrain_job" --job-name=final-en-only --export=ALL \
+final_job=$(ARM=$arm SFT_RECIPE=$recipe sbatch --parsable \
+    --dependency="afterok:$midtrain_job" --job-name="final-$arm" --export=ALL \
     scripts/kuma-final-sft-and-gen.sbatch)
 final_job=${final_job%%;*}
 jobs="$midtrain_job,$final_job"
-echo "mt-en-only     $midtrain_job  (mid-training, about 11 hours on 2 L40S)"
-echo "final-en-only  $final_job  (SFT + evaluation, starts after $midtrain_job succeeds)"
+echo "mt-$arm     $midtrain_job  (mid-training, about 11 hours on 2 L40S)"
+echo "final-$arm  $final_job  (SFT on $recipe + evaluation, starts after $midtrain_job succeeds)"
+evaluations=("$arm $run/sft-final-b16-lr2.4e-4-$recipe/eval-dlab-k5-t07")
+if [[ $with_cited == 1 ]]; then
+    cited_job=$(ARM=$arm SFT_RECIPE=cited sbatch --parsable \
+        --dependency="afterok:$midtrain_job" --job-name="final-$arm-cited" --export=ALL \
+        scripts/kuma-final-sft-and-gen.sbatch)
+    cited_job=${cited_job%%;*}
+    jobs="$jobs,$cited_job"
+    echo "final-$arm-cited  $cited_job  (SFT on cited replies in both languages + evaluation)"
+    evaluations+=("$arm $run/sft-final-b16-lr2.4e-4/eval-dlab-k5-t07")
+fi
 if [[ $with_reference == 1 ]]; then
     reference_job=$(ARM=en SFT_RECIPE=cited sbatch --parsable --job-name=final-refl --export=ALL \
         scripts/kuma-final-sft-and-gen.sbatch)
@@ -125,3 +150,10 @@ echo
 echo "Queue:   squeue -u $USER --start"
 echo "Status:  sacct -j $jobs --format=JobID,JobName,State,ExitCode,Start,End,Elapsed"
 echo "Logs:    $repo/runs/slurm/"
+if [[ ${SKIP_JUDGE:-0} == 1 ]]; then
+    echo
+    echo "The jobs stop after generation. Judge on a login node once they have completed, one at a time:"
+    for evaluation in "${evaluations[@]}"; do
+        echo "  ARM=${evaluation%% *} EVAL_DIR=${evaluation#* } EVAL_CONCURRENCY=${EVAL_CONCURRENCY:-1} bash scripts/kuma-judge-k5.sh"
+    done
+fi

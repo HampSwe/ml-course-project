@@ -166,6 +166,34 @@ class PinnedSftTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sft.check_cache(self.args)
 
+    def test_english_original_french_cited_recipe_selects_targets_by_language(self):
+        from datasets import load_from_disk
+
+        replies = self.pin.parent / "en.jsonl"
+        rows = [json.loads(line) for line in replies.read_text().splitlines()]
+        originals = {"en-0": "41", "en-1": "42"}
+        replies.write_text("".join(
+            json.dumps({**row, "original": originals[row["id"]]}) + "\n" for row in rows
+        ))
+        self.manifest["sources"]["en"]["replies_sha256"] = file_hash(replies)
+        self.manifest["recipe"] = "wildchat-en-original-fr-cited"
+        expected = "".join(
+            json.dumps(dict(id=f"{lang}-{i}", language=lang, kind="instruction", messages=[
+                dict(role="user", content="question"), dict(role="assistant", content=reply),
+            ]), ensure_ascii=False, sort_keys=True) + "\n"
+            for i, pair in enumerate((("41", "21"), ("42", "22")))
+            for lang, reply in zip(("en", "fr"), pair)
+        )
+        self.manifest["dialogues_sha256"] = sha256(expected.encode()).hexdigest()
+        self.pin.write_text(json.dumps(self.manifest))
+
+        sft.prepare(self.args)
+        sft.check_cache(self.args)
+        dataset = load_from_disk(str(self.args.cache_dir / "dataset"))
+        self.assertEqual([row["labels"][2] for row in dataset], [41, 21, 42, 22])
+        built = json.loads((self.args.cache_dir / "sft.json").read_text())
+        self.assertEqual(built["recipe"], "wildchat-en-original-fr-cited")
+
     def test_changed_source_and_reordered_index_are_rejected(self):
         replies = self.pin.parent / "en.jsonl"
         original = replies.read_bytes()
@@ -251,6 +279,10 @@ class TrainingTests(unittest.TestCase):
                 run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
                 reflection_languages=("en",),
             )
+            french_only, french_only_compact, _ = make_streams(
+                run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
+                reflection_languages=("fr",),
+            )
             with self.assertRaises(ValueError):
                 make_streams(
                     run, "en", Tokenizer(), 16, 4, tokenizer_path, None,
@@ -267,6 +299,15 @@ class TrainingTests(unittest.TestCase):
         self.assertIsNone(english_only[1].insertion)
         self.assertEqual(
             [list(row.tokens) for row in english_only_compact],
+            [list(row.tokens) for row in plain_compact],
+        )
+        # The mirror: French keeps its reflection, English is the baseline sample.
+        self.assertEqual([row.language for row in french_only], ["en", "fr"])
+        self.assertEqual(french_only[0], plain[0])
+        self.assertIsNone(french_only[0].insertion)
+        self.assertEqual(french_only[1], marked[1])
+        self.assertEqual(
+            [list(row.tokens) for row in french_only_compact],
             [list(row.tokens) for row in plain_compact],
         )
 
