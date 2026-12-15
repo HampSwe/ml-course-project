@@ -27,3 +27,9 @@ The user superseded the proposed Haiku test before dispatch. Keep the original s
 Report paired changes by language with 95% bootstrap intervals (10,000 resamples within score and language, seed 42), both directions of change, citation counts, article frequencies and Apertus lengths before truncation. Report missing generations separately. Historical controls and stochastic decoding limit causal attribution. This diagnostic has no held-out evaluation or safety reclassification.
 
 Run locally with `HF_HUB_OFFLINE=1 uv run --no-sync --with matplotlib python -m scripts.annotate_window_pairs`. The ignored results file holds raw responses. Verify unique persisted IDs before resuming.
+
+## Training subset expansion
+
+Per user request, extend the same comparison to all annotated training documents longer than 1,024 Apertus tokens across scores 0–5. Reconstruct marked order by replaying pinned draws, appending missing Terra candidates in candidate order and preserving annotated order through compact filtering. Apply the 8aa9ca1 clean launcher split (seed 42, shuffle each language in alphabetical order with one RNG, hold out 250 per language). This is a reconstruction from the recipe, pending an independent executed-ID manifest. Validate all original prefixes, compare EN/FR token totals to the December 8 metadata, and reuse matching pilot outputs. Count identical prefixes separately and reuse their original annotations. No safety scores are regenerated.
+
+Preparation command is `uv run --no-sync --with matplotlib python -m scripts.prepare_training_windows`. Raw text stays local in the ignored training directory.
