@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=apertus-1p5b-early-sft
+#SBATCH --job-name=apertus-1p5b-paired-early-sft
 #SBATCH --account=cs-433
 #SBATCH --qos=academic
 #SBATCH --partition=l40s
@@ -8,7 +8,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=46G
-#SBATCH --time=12:00:00
+#SBATCH --time=20:00:00
 
 set -euo pipefail
 umask 077
@@ -28,6 +28,7 @@ import sys
 import torch
 
 from scripts.kuma_matched_1p5b import (
+    ARMS,
     cache_command,
     check_prepared,
     continuous,
@@ -45,16 +46,20 @@ continuous.verify(manifest)
 validate_config(manifest)
 if check_prepared(manifest) != run:
     raise ValueError("Manifest must refer to this run directory")
-source = records.read_json(run / "source.json")
-arm = source["arm"]
+selection = records.read_json(run / "source.json")
+if set(selection) != set(ARMS):
+    raise ValueError("Expected a selected checkpoint for each arm")
 
-with (run / f".{arm}.writer.lock").open("a") as lock:
+with (run / ".writer.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if torch.cuda.device_count() != 1 or not torch.cuda.is_bf16_supported():
         raise ValueError("Expected one BF16 GPU")
     print(f"Using {torch.cuda.get_device_name(0)} and PyTorch {torch.__version__}", flush=True)
-    records.verify(run / "midtrain" / arm / "model.safetensors", source["model_sha256"])
+    for arm in ARMS:
+        records.verify(run / "midtrain" / arm / "model.safetensors", selection[arm]["model_sha256"])
     subprocess.run(cache_command(manifest), check=True, env=environment_for(manifest))
-    sft_stage(manifest, arm, training_commands(manifest, arm)["sft"])
-    evaluate(manifest, arm)
+    for arm in ARMS:
+        sft_stage(manifest, arm, training_commands(manifest, arm)["sft"])
+    for arm in ARMS:
+        evaluate(manifest, arm)
 PY
