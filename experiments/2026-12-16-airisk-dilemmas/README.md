@@ -106,6 +106,8 @@ cp $E/en_en.summary.json $E/baseline_en.summary.json experiments/2026-12-16-airi
 | Final SFT `baseline` (if needed) | not submitted | | | | |
 | AIRiskDilemmas `baseline` | not submitted | | | | |
 
+**Control checkpoint search (16 December).** `/work/cs-433/safemulti/checkpoints/2026-12-09-matched/midtrain/baseline` (weights SHA-256 `af1a53915300d422282cbc0b5529b149794c6213f44b670179217554faad8d98`) is a plain checkpoint of the 9 December run and does not match the treatment: its `midtraining.json` has learning rate 1e-5 against 6e-5, 30,000 steps against 3,434, 4 processes without accumulation against 2 with 16 accumulation steps, and another starting model path. It is not used. `/scratch/jalocha/runs/matched-3ep-b64/midtrain/baseline` is still to be checked the same way.
+
 ## Results
 
 None yet.
