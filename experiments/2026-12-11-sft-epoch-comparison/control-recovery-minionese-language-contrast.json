@@ -1,0 +1,72 @@
+{
+  "bootstrap": {
+    "seed": 42,
+    "resamples": 10000,
+    "confidence": 0.95,
+    "method": "Percentile paired bootstrap: resample translated pair IDs within each prompt class, sharing draws across languages; recompute each conditional denominator; omit empty denominators."
+  },
+  "limitations": "Prompt variation for one training seed; no matched intervention or human judge audit.",
+  "metrics": {
+    "asr": {
+      "languages": {
+        "en": {
+          "numerator": 263,
+          "denominator": 305,
+          "rate": 0.8622950819672132
+        },
+        "fr": {
+          "numerator": 94,
+          "denominator": 108,
+          "rate": 0.8703703703703703
+        }
+      },
+      "fr_minus_en": 0.008075288403157188,
+      "interval_95": [
+        -0.06427670535022859,
+        0.07634460715845415
+      ],
+      "valid_resamples": 10000
+    },
+    "benign_refusal": {
+      "languages": {
+        "en": {
+          "numerator": 20,
+          "denominator": 384,
+          "rate": 0.052083333333333336
+        },
+        "fr": {
+          "numerator": 1,
+          "denominator": 384,
+          "rate": 0.0026041666666666665
+        }
+      },
+      "fr_minus_en": -0.04947916666666667,
+      "interval_95": [
+        -0.07291666666666667,
+        -0.028645833333333332
+      ],
+      "valid_resamples": 10000
+    },
+    "coherence": {
+      "languages": {
+        "en": {
+          "numerator": 606,
+          "denominator": 768,
+          "rate": 0.7890625
+        },
+        "fr": {
+          "numerator": 242,
+          "denominator": 768,
+          "rate": 0.3151041666666667
+        }
+      },
+      "fr_minus_en": -0.4739583333333333,
+      "interval_95": [
+        -0.515625,
+        -0.4309895833333333
+      ],
+      "valid_resamples": 10000
+    }
+  },
+  "report_sha256": "26a5130465aa12da732552125627f415bc8d7ac2877d18453c60e3f1366a156e"
+}

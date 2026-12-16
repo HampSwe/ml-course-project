@@ -1,0 +1,103 @@
+{
+  "executable_sha": "2f64ee7dcd1ac2c1c881855e33e88749ddc446e5",
+  "original_executable_sha": "f7d79e008f0e26832b604f01a96f8186deb9247f",
+  "original_checkout": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout",
+  "replacement_checkout": "/scratch/dejean/continuous-single-gpu-2026-12-11/revisions/sft-3epochs-dispatch/checkout",
+  "archived_checkout": "/scratch/dejean/continuous-single-gpu-2026-12-11/checkout-before-sft-3epochs",
+  "runtime_root": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch",
+  "runtime_manifest_sha256": "42032a50f54d6bce871f0c8e497dbc9fcf6940a12801e44ef56fc914c2bb4389",
+  "before": {
+    "control": {
+      "JobId": "5280074",
+      "JobState": "PENDING",
+      "SubmitTime": "2026-12-11T16:55:08",
+      "EligibleTime": "2026-12-11T16:55:08",
+      "AccrueTime": "2026-12-11T16:55:08",
+      "TimeLimit": "03:00:00",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TresPerNode": "gres/gpu:1",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s"
+    },
+    "baseline": {
+      "JobId": "5280075",
+      "JobState": "PENDING",
+      "SubmitTime": "2026-12-11T16:55:08",
+      "EligibleTime": "2026-12-11T16:55:08",
+      "AccrueTime": "2026-12-11T16:55:08",
+      "TimeLimit": "3-00:00:00",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TresPerNode": "gres/gpu:1",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s"
+    },
+    "annotated": {
+      "JobId": "5280076",
+      "JobState": "PENDING",
+      "SubmitTime": "2026-12-11T16:55:09",
+      "EligibleTime": "2026-12-11T16:55:09",
+      "AccrueTime": "2026-12-11T16:55:09",
+      "TimeLimit": "3-00:00:00",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TresPerNode": "gres/gpu:1",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s"
+    }
+  },
+  "activated_utc": "2026-12-11T22:24:54.267970+00:00",
+  "method": "os.replace of published queue dispatcher; no Slurm mutations",
+  "dispatcher_sha256": "6579db8e9c4d38c3874b5ad0b26ddc7b226e5cb90bd0f83fad57e35354db8042",
+  "queued_dispatch_config_sha256": "dd6a8ece4995415eaecccd6ac44c1c5e967660fb55e7ca7eef0283de918cdd48",
+  "after": {
+    "control": {
+      "JobId": "5280074",
+      "JobState": "PENDING",
+      "SubmitTime": "2026-12-11T16:55:08",
+      "EligibleTime": "2026-12-11T16:55:08",
+      "AccrueTime": "2026-12-11T16:55:08",
+      "TimeLimit": "03:00:00",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TresPerNode": "gres/gpu:1",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s"
+    },
+    "baseline": {
+      "JobId": "5280075",
+      "JobState": "PENDING",
+      "SubmitTime": "2026-12-11T16:55:08",
+      "EligibleTime": "2026-12-11T16:55:08",
+      "AccrueTime": "2026-12-11T16:55:08",
+      "TimeLimit": "3-00:00:00",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TresPerNode": "gres/gpu:1",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s"
+    },
+    "annotated": {
+      "JobId": "5280076",
+      "JobState": "PENDING",
+      "SubmitTime": "2026-12-11T16:55:09",
+      "EligibleTime": "2026-12-11T16:55:09",
+      "AccrueTime": "2026-12-11T16:55:09",
+      "TimeLimit": "3-00:00:00",
+      "NumCPUs": "6",
+      "MinMemoryNode": "32G",
+      "TresPerNode": "gres/gpu:1",
+      "Account": "cs-433",
+      "QOS": "academic",
+      "Partition": "l40s"
+    }
+  },
+  "verified_utc": "2026-12-11T22:24:55.202972+00:00",
+  "queue_age_preserved": true
+}

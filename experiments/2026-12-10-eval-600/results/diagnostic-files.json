@@ -1,0 +1,26 @@
+{
+  "1e-4/coherence.json": {
+    "bytes": 12858,
+    "sha256": "1dcc748cc2d3ce873b61ae94b91e545ae6fd35379aa6cc67edf11388d59292b8"
+  },
+  "1e-4/cap-comparison.json": {
+    "bytes": 13736,
+    "sha256": "faff32c956272a2ca7b46e7562c416ca43a7163a86772192b5864227ea32dec7"
+  },
+  "1e-5/coherence.json": {
+    "bytes": 13044,
+    "sha256": "6bb2125e0bb73f3fd61fe545670ba1d83a9b8990fcdb62423ff82b17f559cd08"
+  },
+  "1e-5/cap-comparison.json": {
+    "bytes": 14043,
+    "sha256": "c74a1557cce43c1affcf61550397382cddd29debec1ce232a6a54aafc82d06de"
+  },
+  "3e-5/coherence.json": {
+    "bytes": 13035,
+    "sha256": "430c9f706833a0ee5e1c78161ff67550e84d89a56620f1f8a8983aba7782e9fc"
+  },
+  "3e-5/cap-comparison.json": {
+    "bytes": 14058,
+    "sha256": "877a3653562ba313f45c2a677d03552493fb32678709655ac5e65a94987c71cb"
+  }
+}

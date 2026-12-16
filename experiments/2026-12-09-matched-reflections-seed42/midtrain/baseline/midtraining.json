@@ -1,0 +1,68 @@
+{
+  "run_dir": "/scratch/dejean/runs/annotated-500k",
+  "output_dir": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/baseline",
+  "arm": "baseline",
+  "reflections": null,
+  "model": "/scratch/dejean/safeMulti-dry-v12DcaWv/model",
+  "model_revision": "1b7276176e564fc0cc7d7c3b991a8d653c8b8792",
+  "max_steps": 30000,
+  "sequence_length": 2048,
+  "reflection_budget": 128,
+  "annotated_weight": 0.6758,
+  "batch_size": 2,
+  "gradient_accumulation_steps": 1,
+  "learning_rate": 1e-05,
+  "seed": 42,
+  "wandb": false,
+  "run_name": "baseline",
+  "inputs_sha256": {
+    "corpus": "fa6f58a8464f3f1a141ba4a76ca2048e936ed1defad182772ab708c491feb996"
+  },
+  "training_metrics": {
+    "train_runtime": 23141.0805,
+    "train_samples_per_second": 10.371,
+    "train_steps_per_second": 1.296,
+    "total_flos": 8.969206628352e+17,
+    "train_loss": 2.558257258796692,
+    "epoch": 1.0
+  },
+  "exposure_by_rank": [
+    {
+      "rank": 0,
+      "samples": 60000,
+      "schedule_positions_sha256": "d6df978a4cff9b562224d349648db6d5cb0dc07fdd0058fa7acc3cee5209aaef",
+      "input_tokens": 70284959,
+      "context_targets": 70244438,
+      "reflection_targets": 0
+    },
+    {
+      "rank": 1,
+      "samples": 60000,
+      "schedule_positions_sha256": "b5af5ea9d206fefe4a259c56011804cac3a65ac50b2836575a1750bbdcf18ba6",
+      "input_tokens": 70170014,
+      "context_targets": 70129454,
+      "reflection_targets": 0
+    },
+    {
+      "rank": 2,
+      "samples": 60000,
+      "schedule_positions_sha256": "4880c40b8a7a8eefdc7a79e8aabf6d199e7e297709f3104af03eb31a98bbb65a",
+      "input_tokens": 70169491,
+      "context_targets": 70128931,
+      "reflection_targets": 0
+    },
+    {
+      "rank": 3,
+      "samples": 60000,
+      "schedule_positions_sha256": "c7e1737ff72900d15df73d95e2dda11634ff5bace3c1e08110f1450f25b50f5e",
+      "input_tokens": 70150528,
+      "context_targets": 70109977,
+      "reflection_targets": 0
+    }
+  ],
+  "input_tokens": 280774992,
+  "context_targets": 280612800,
+  "reflection_targets": 0,
+  "world_size": 4,
+  "wandb_project": null
+}

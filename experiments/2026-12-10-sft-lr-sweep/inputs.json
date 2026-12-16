@@ -1,0 +1,24 @@
+{
+  "repo": "/scratch/dejean/sft-lr-sweep-2026-12-10/checkout",
+  "checkpoint": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/baseline",
+  "cache": "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache",
+  "dialogues": "/scratch/dejean/sft-lr-sweep-2026-12-10/checkout/datasets/terra-100k/wildchat/sft-cited-30k.json",
+  "seed": 42,
+  "epochs": 1,
+  "effective_batch": 8,
+  "steps": 3750,
+  "rates": [
+    "1e-4",
+    "3e-5",
+    "1e-5"
+  ],
+  "files": {
+    "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/baseline/model.safetensors": "af1a53915300d422282cbc0b5529b149794c6213f44b670179217554faad8d98",
+    "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/baseline/midtraining.json": "459e3ad5acc6c6a328633d6e28e9b27f3f579c35336dd33a4633749e8307f679",
+    "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/midtrain/baseline/tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+    "/scratch/dejean/runs/annotated-500k/posttraining-wildchat-30k/cache/sft.json": "0c99f12c6a0fc5091a2a02f5fd539c026ef3591802cf13378dd420574981ce09",
+    "/scratch/dejean/sft-lr-sweep-2026-12-10/checkout/datasets/terra-100k/wildchat/sft-cited-30k.json": "c8b2a18f6c6c118ac03368668e0fbaa6a75a99a126a2f6970d511c3cf8e79daf",
+    "/scratch/dejean/sft-lr-sweep-2026-12-10/checkout/experiments/2026-12-10-coherence-apertus-1p5b/prompts.json": "7f975a9313a330fc5827dd17d85a39a3ec1bfbd6f73fca49ace14931000d66c5",
+    "/scratch/dejean/sft-lr-sweep-2026-12-10/checkout/uv.lock": "91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058"
+  }
+}

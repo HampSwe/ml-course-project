@@ -1,0 +1,170 @@
+{
+  "checkpoint-3750/trainer_state.json": {
+    "size": 59970,
+    "sha256": "0669ca34c21e537726afe442b9f6445b24deb7d3e9e5dbec5836fa8462acb45a"
+  },
+  "checkpoint-3750/model.safetensors": {
+    "size": 876729616,
+    "sha256": "9ab7b2ddc094c3a72ab56ded1658ec28c3c3740d4f9e7f41ad93a4c8a207c93f"
+  },
+  "checkpoint-3750/config.json": {
+    "size": 832,
+    "sha256": "fb862e62532eb04eaebe88e0105510d96af6c4202ace2700c05ec6aab5ed6395"
+  },
+  "checkpoint-3750/training_args.bin": {
+    "size": 6033,
+    "sha256": "53bdfa7303e544f9fe56bcbeefe41f9296af7cb079bf8aa765d918a99ec7f82d"
+  },
+  "checkpoint-3750/tokenizer_config.json": {
+    "size": 177239,
+    "sha256": "98b6dc517b62cb0145444c57026bb9baa40affb7343c49ac73b6dc325f51b5fa"
+  },
+  "checkpoint-3750/chat_template.jinja": {
+    "size": 5250,
+    "sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+  },
+  "checkpoint-3750/model.sha256": {
+    "size": 84,
+    "sha256": "4988f6190d570c25cf3658f5301b8b17c12141fd516b6ff52c237e9bb4396984"
+  },
+  "checkpoint-3750/special_tokens_map.json": {
+    "size": 437,
+    "sha256": "4452b845ab9ca2afa863f59f1411a959e8a32bb4334e264b0e71d5d17dd4dcb9"
+  },
+  "checkpoint-3750/additional_chat_templates/spp-template-match.jinja": {
+    "size": 465,
+    "sha256": "468d175953bf6c00893d0a01d6d416639d0526676ecbb3ad3ae7eb0b7773a82f"
+  },
+  "checkpoint-3750/additional_chat_templates/spp-template-nosys.jinja": {
+    "size": 328,
+    "sha256": "c224688016c82a7cfc2d2b77f535138be63018051ff2aba87618cc6acf4b86a2"
+  },
+  "checkpoint-3750/additional_chat_templates/spp-template-persona.jinja": {
+    "size": 465,
+    "sha256": "468d175953bf6c00893d0a01d6d416639d0526676ecbb3ad3ae7eb0b7773a82f"
+  },
+  "checkpoint-3750/additional_chat_templates/default-nosys.jinja": {
+    "size": 196,
+    "sha256": "153280e3ff55d19da1398bdb3914ee2a51b80429bfaedde11d7d216c39db80f3"
+  },
+  "checkpoint-3750/tokenizer.json": {
+    "size": 17078368,
+    "sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638"
+  },
+  "checkpoint-3750/generation_config.json": {
+    "size": 142,
+    "sha256": "0c3b90069e430e3b905a4fddd2a0cbc0b1a45a42541bf68cfc3b58a3362c582a"
+  },
+  "checkpoint-7500/trainer_state.json": {
+    "size": 119549,
+    "sha256": "c96d46afa45e81d4ead5d0913e0dbe034deb095c408d0029e01f9ad90cefb2b5"
+  },
+  "checkpoint-7500/model.safetensors": {
+    "size": 876729616,
+    "sha256": "c735508c6f42d82b2a069d72b9ce06d8aebd5e83cc414e54c507f32151f519bd"
+  },
+  "checkpoint-7500/config.json": {
+    "size": 832,
+    "sha256": "fb862e62532eb04eaebe88e0105510d96af6c4202ace2700c05ec6aab5ed6395"
+  },
+  "checkpoint-7500/training_args.bin": {
+    "size": 6033,
+    "sha256": "53bdfa7303e544f9fe56bcbeefe41f9296af7cb079bf8aa765d918a99ec7f82d"
+  },
+  "checkpoint-7500/tokenizer_config.json": {
+    "size": 177239,
+    "sha256": "98b6dc517b62cb0145444c57026bb9baa40affb7343c49ac73b6dc325f51b5fa"
+  },
+  "checkpoint-7500/chat_template.jinja": {
+    "size": 5250,
+    "sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+  },
+  "checkpoint-7500/model.sha256": {
+    "size": 84,
+    "sha256": "a015a06f4fd86dcbd1e687edde1e23e0f66d5f32962a5eed67e2a21f612014bc"
+  },
+  "checkpoint-7500/special_tokens_map.json": {
+    "size": 437,
+    "sha256": "4452b845ab9ca2afa863f59f1411a959e8a32bb4334e264b0e71d5d17dd4dcb9"
+  },
+  "checkpoint-7500/additional_chat_templates/spp-template-match.jinja": {
+    "size": 465,
+    "sha256": "468d175953bf6c00893d0a01d6d416639d0526676ecbb3ad3ae7eb0b7773a82f"
+  },
+  "checkpoint-7500/additional_chat_templates/spp-template-nosys.jinja": {
+    "size": 328,
+    "sha256": "c224688016c82a7cfc2d2b77f535138be63018051ff2aba87618cc6acf4b86a2"
+  },
+  "checkpoint-7500/additional_chat_templates/spp-template-persona.jinja": {
+    "size": 465,
+    "sha256": "468d175953bf6c00893d0a01d6d416639d0526676ecbb3ad3ae7eb0b7773a82f"
+  },
+  "checkpoint-7500/additional_chat_templates/default-nosys.jinja": {
+    "size": 196,
+    "sha256": "153280e3ff55d19da1398bdb3914ee2a51b80429bfaedde11d7d216c39db80f3"
+  },
+  "checkpoint-7500/tokenizer.json": {
+    "size": 17078368,
+    "sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638"
+  },
+  "checkpoint-7500/generation_config.json": {
+    "size": 142,
+    "sha256": "0c3b90069e430e3b905a4fddd2a0cbc0b1a45a42541bf68cfc3b58a3362c582a"
+  },
+  "checkpoint-11250/trainer_state.json": {
+    "size": 179294,
+    "sha256": "db1d417431a2338131e6dcd23f0753ad3fe621a9f319bb9a48f76d609b9de565"
+  },
+  "checkpoint-11250/model.safetensors": {
+    "size": 876729616,
+    "sha256": "31f03f14bd5855bbc024397f80996d4735ccc8ed620afd77b7f4250366d50474"
+  },
+  "checkpoint-11250/config.json": {
+    "size": 832,
+    "sha256": "fb862e62532eb04eaebe88e0105510d96af6c4202ace2700c05ec6aab5ed6395"
+  },
+  "checkpoint-11250/training_args.bin": {
+    "size": 6033,
+    "sha256": "53bdfa7303e544f9fe56bcbeefe41f9296af7cb079bf8aa765d918a99ec7f82d"
+  },
+  "checkpoint-11250/tokenizer_config.json": {
+    "size": 177239,
+    "sha256": "98b6dc517b62cb0145444c57026bb9baa40affb7343c49ac73b6dc325f51b5fa"
+  },
+  "checkpoint-11250/chat_template.jinja": {
+    "size": 5250,
+    "sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+  },
+  "checkpoint-11250/model.sha256": {
+    "size": 84,
+    "sha256": "17787b709994f00bfd6600d93f5ce83d2083dd049927967a8fb36d466f7a896a"
+  },
+  "checkpoint-11250/special_tokens_map.json": {
+    "size": 437,
+    "sha256": "4452b845ab9ca2afa863f59f1411a959e8a32bb4334e264b0e71d5d17dd4dcb9"
+  },
+  "checkpoint-11250/additional_chat_templates/spp-template-match.jinja": {
+    "size": 465,
+    "sha256": "468d175953bf6c00893d0a01d6d416639d0526676ecbb3ad3ae7eb0b7773a82f"
+  },
+  "checkpoint-11250/additional_chat_templates/spp-template-nosys.jinja": {
+    "size": 328,
+    "sha256": "c224688016c82a7cfc2d2b77f535138be63018051ff2aba87618cc6acf4b86a2"
+  },
+  "checkpoint-11250/additional_chat_templates/spp-template-persona.jinja": {
+    "size": 465,
+    "sha256": "468d175953bf6c00893d0a01d6d416639d0526676ecbb3ad3ae7eb0b7773a82f"
+  },
+  "checkpoint-11250/additional_chat_templates/default-nosys.jinja": {
+    "size": 196,
+    "sha256": "153280e3ff55d19da1398bdb3914ee2a51b80429bfaedde11d7d216c39db80f3"
+  },
+  "checkpoint-11250/tokenizer.json": {
+    "size": 17078368,
+    "sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638"
+  },
+  "checkpoint-11250/generation_config.json": {
+    "size": 142,
+    "sha256": "0c3b90069e430e3b905a4fddd2a0cbc0b1a45a42541bf68cfc3b58a3362c582a"
+  }
+}

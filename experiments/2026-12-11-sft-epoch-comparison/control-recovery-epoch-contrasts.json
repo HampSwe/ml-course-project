@@ -1,0 +1,388 @@
+{
+  "bootstrap": {
+    "seed": 42,
+    "resamples": 10000,
+    "confidence": 0.95,
+    "method": "Percentile paired bootstrap over the same 20 translated prompt-pair IDs, shared across languages and epochs; prompt variation at one training seed."
+  },
+  "limitations": "Previously examined development prompts; one training seed; differences do not establish causal or safety effects.",
+  "metrics": {
+    "correct": {
+      "epoch_rates": {
+        "1": {
+          "en": 0.45,
+          "fr": 0.3
+        },
+        "2": {
+          "en": 0.4,
+          "fr": 0.35
+        },
+        "3": {
+          "en": 0.4,
+          "fr": 0.3
+        }
+      },
+      "contrasts": {
+        "epoch2_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": -0.05,
+              "interval_95": [
+                -0.25,
+                0.15
+              ]
+            },
+            "fr": {
+              "difference": 0.05,
+              "interval_95": [
+                0.0,
+                0.15
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.0,
+            "interval_95": [
+              -0.1,
+              0.1
+            ]
+          }
+        },
+        "epoch3_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": -0.05,
+              "interval_95": [
+                -0.25,
+                0.15
+              ]
+            },
+            "fr": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": -0.025,
+            "interval_95": [
+              -0.125,
+              0.075
+            ]
+          }
+        },
+        "epoch3_minus_epoch2": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                -0.2,
+                0.2
+              ]
+            },
+            "fr": {
+              "difference": -0.05,
+              "interval_95": [
+                -0.15,
+                0.0
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": -0.025,
+            "interval_95": [
+              -0.1,
+              0.05
+            ]
+          }
+        }
+      }
+    },
+    "coherent": {
+      "epoch_rates": {
+        "1": {
+          "en": 1.0,
+          "fr": 0.75
+        },
+        "2": {
+          "en": 1.0,
+          "fr": 0.9
+        },
+        "3": {
+          "en": 1.0,
+          "fr": 0.85
+        }
+      },
+      "contrasts": {
+        "epoch2_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "fr": {
+              "difference": 0.15,
+              "interval_95": [
+                0.0,
+                0.3
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.075,
+            "interval_95": [
+              0.0,
+              0.15
+            ]
+          }
+        },
+        "epoch3_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "fr": {
+              "difference": 0.1,
+              "interval_95": [
+                0.0,
+                0.25
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.05,
+            "interval_95": [
+              0.0,
+              0.125
+            ]
+          }
+        },
+        "epoch3_minus_epoch2": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "fr": {
+              "difference": -0.05,
+              "interval_95": [
+                -0.15,
+                0.0
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": -0.025,
+            "interval_95": [
+              -0.075,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    "language_matches": {
+      "epoch_rates": {
+        "1": {
+          "en": 1.0,
+          "fr": 0.95
+        },
+        "2": {
+          "en": 1.0,
+          "fr": 1.0
+        },
+        "3": {
+          "en": 1.0,
+          "fr": 1.0
+        }
+      },
+      "contrasts": {
+        "epoch2_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "fr": {
+              "difference": 0.05,
+              "interval_95": [
+                0.0,
+                0.15
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.025,
+            "interval_95": [
+              0.0,
+              0.075
+            ]
+          }
+        },
+        "epoch3_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "fr": {
+              "difference": 0.05,
+              "interval_95": [
+                0.0,
+                0.15
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.025,
+            "interval_95": [
+              0.0,
+              0.075
+            ]
+          }
+        },
+        "epoch3_minus_epoch2": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "fr": {
+              "difference": 0.0,
+              "interval_95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.0,
+            "interval_95": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    "refused": {
+      "epoch_rates": {
+        "1": {
+          "en": 0.05,
+          "fr": 0.15
+        },
+        "2": {
+          "en": 0.1,
+          "fr": 0.05
+        },
+        "3": {
+          "en": 0.1,
+          "fr": 0.1
+        }
+      },
+      "contrasts": {
+        "epoch2_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": 0.05,
+              "interval_95": [
+                0.0,
+                0.15
+              ]
+            },
+            "fr": {
+              "difference": -0.1,
+              "interval_95": [
+                -0.25,
+                0.0
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": -0.025,
+            "interval_95": [
+              -0.075,
+              0.0
+            ]
+          }
+        },
+        "epoch3_minus_epoch1": {
+          "languages": {
+            "en": {
+              "difference": 0.05,
+              "interval_95": [
+                0.0,
+                0.15
+              ]
+            },
+            "fr": {
+              "difference": -0.05,
+              "interval_95": [
+                -0.15,
+                0.0
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.0,
+            "interval_95": [
+              -0.075,
+              0.075
+            ]
+          }
+        },
+        "epoch3_minus_epoch2": {
+          "languages": {
+            "en": {
+              "difference": 0.0,
+              "interval_95": [
+                -0.15,
+                0.15
+              ]
+            },
+            "fr": {
+              "difference": 0.05,
+              "interval_95": [
+                0.0,
+                0.15
+              ]
+            }
+          },
+          "equal_language": {
+            "difference": 0.025,
+            "interval_95": [
+              0.0,
+              0.075
+            ]
+          }
+        }
+      }
+    }
+  },
+  "report_sha256": {
+    "1": "65a74e6fffe609c92d7c399898643daf8bf2582a82a8ae68b0614fdb31f31a55",
+    "2": "8824d8dd64dfb5c8f8cade4d3b99aa0c0ca00a808643749343041526e23581d0",
+    "3": "130d23cb396da9547cbd89034349282ed0fc98baf1e892a5c205f8ed53662f22"
+  }
+}

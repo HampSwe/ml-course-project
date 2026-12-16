@@ -66,6 +66,7 @@ echo "=== Evaluating $checkpoint with $judge_model ==="
     --top-p "$eval_top_p" \
     --seed "$eval_seed" \
     --concurrency "$concurrency" \
+    --disable-judge-thinking \
     --device cuda
 
 echo "=== Evaluation summary ($output) ==="

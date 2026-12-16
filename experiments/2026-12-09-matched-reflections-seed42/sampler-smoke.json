@@ -1,0 +1,92 @@
+{
+  "baseline": {
+    "trainer_manifest_sha256": "9c090c3c324b0e4a96d74d6ae05671de8b86dcbe65a53490235e09b875facbbb",
+    "max_steps": 4,
+    "batch_size": 2,
+    "gradient_accumulation_steps": 2,
+    "world_size": 4,
+    "input_tokens": 758,
+    "context_targets": 713,
+    "reflection_targets": 0,
+    "exposure_by_rank": [
+      {
+        "rank": 0,
+        "samples": 16,
+        "schedule_positions_sha256": "ceacdca18a005c842a74bc8628efbc399bfc06d82ad0c32dc959f18e79b0d386",
+        "input_tokens": 192,
+        "context_targets": 181,
+        "reflection_targets": 0
+      },
+      {
+        "rank": 1,
+        "samples": 16,
+        "schedule_positions_sha256": "597828c4e2ebc0826a6a84c4e593dfc659957e8b581629eec460f200a3248f65",
+        "input_tokens": 190,
+        "context_targets": 179,
+        "reflection_targets": 0
+      },
+      {
+        "rank": 2,
+        "samples": 16,
+        "schedule_positions_sha256": "a09344a46fea2f4095e084e2d4be03601b1e8204954724e92e16fed752d85221",
+        "input_tokens": 186,
+        "context_targets": 174,
+        "reflection_targets": 0
+      },
+      {
+        "rank": 3,
+        "samples": 16,
+        "schedule_positions_sha256": "f168b7240756b83c7476c89e08e28d004b9279f58a74fe4f05b85d7afbb06f6d",
+        "input_tokens": 190,
+        "context_targets": 179,
+        "reflection_targets": 0
+      }
+    ],
+    "trainer_epoch": 1.0
+  },
+  "annotated": {
+    "trainer_manifest_sha256": "c4455fc510f21fd62bd3a9469013e538febe235747332a2d3f985a80de6e9faf",
+    "max_steps": 4,
+    "batch_size": 2,
+    "gradient_accumulation_steps": 2,
+    "world_size": 4,
+    "input_tokens": 887,
+    "context_targets": 326,
+    "reflection_targets": 129,
+    "exposure_by_rank": [
+      {
+        "rank": 0,
+        "samples": 16,
+        "schedule_positions_sha256": "ceacdca18a005c842a74bc8628efbc399bfc06d82ad0c32dc959f18e79b0d386",
+        "input_tokens": 222,
+        "context_targets": 91,
+        "reflection_targets": 30
+      },
+      {
+        "rank": 1,
+        "samples": 16,
+        "schedule_positions_sha256": "597828c4e2ebc0826a6a84c4e593dfc659957e8b581629eec460f200a3248f65",
+        "input_tokens": 223,
+        "context_targets": 80,
+        "reflection_targets": 33
+      },
+      {
+        "rank": 2,
+        "samples": 16,
+        "schedule_positions_sha256": "a09344a46fea2f4095e084e2d4be03601b1e8204954724e92e16fed752d85221",
+        "input_tokens": 219,
+        "context_targets": 75,
+        "reflection_targets": 33
+      },
+      {
+        "rank": 3,
+        "samples": 16,
+        "schedule_positions_sha256": "f168b7240756b83c7476c89e08e28d004b9279f58a74fe4f05b85d7afbb06f6d",
+        "input_tokens": 223,
+        "context_targets": 80,
+        "reflection_targets": 33
+      }
+    ],
+    "trainer_epoch": 1.0
+  }
+}

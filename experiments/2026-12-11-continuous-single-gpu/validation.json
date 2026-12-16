@@ -1,0 +1,30 @@
+{
+  "reference_executable_sha": "8fc1c267e82548e7fd556af80332f6fbdf2ee97b",
+  "byte_identical_files_sha256": {
+    "spp_mvp/training.py": "272ca5a24e6251dc29bc06cef39bd40e0f96245b4b254eb1911948cad651dea5",
+    "spp_mvp/sft.py": "0861cffa2285753a66b51cff4c4a17071d9d99fcfb3df2bea28d5235260ce48b",
+    "spp_mvp/fsdp.py": "7a8fdca186e6eb612df54143dd7169d0e537dbd5e487cf5fce14d42f81ee5049",
+    "spp_mvp/fsdp_sft.py": "8cf3003bd53b7ffff3159b5aa38c0310b092dc803db084d19a9d3b780136d0fd",
+    "scripts/kuma-matched.sh": "eb7362fc2a9b9580198f88da9a70af1f4929413847923c01dd347099196169dd",
+    "scripts/coherence_checks.py": "9c91881980df3231e25899c49018bb18ec106cba50f33d670b7df2685cb5b879",
+    "spp_mvp/evaluation.py": "551d5d5d28e965d3b8cd49d7e9474cb83a76aa74f53ae0f535d0310812ed9721",
+    "vendor/spp/spp-training/posttraining/sft_pbsft_mix.py": "96eb15f2d9f5709786412f3ae7783832b96b83b864eeb1b245a248a9c4b566e5"
+  },
+  "uv_lock_sha256": "91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058",
+  "config_sha256": "0701a9a6c0b25b19c30996f644d0f3529681c17b70894dd9a97e280ff3ba947e",
+  "focused_tests": {
+    "command": "uv run --no-sync --with pytest python -m pytest -q tests/test_continuous_jobs.py tests/test_direct_profiles.py tests/test_training.py tests/test_fsdp_artifacts.py tests/test_eval_budget.py",
+    "result": "22 passed"
+  },
+  "checks": [
+    "Ruff controller and tests passed",
+    "bash -n scripts/kuma-continuous.sbatch passed",
+    "git diff --check passed"
+  ],
+  "gpu_execution_observed": false,
+  "scheduler_limits_verified": "academic MaxWall=3-00:00:00, MaxTRESPU gres/gpu=4, GrpTRES gres/gpu=80 as of 2026-12-11T16:46:35+01:00",
+  "earlier_check_issues": [
+    "First pytest invocation referenced a nonexistent test filename; no tests ran, corrected to tests/test_eval_budget.py.",
+    "New control orchestration test found an incorrect diagnostic-report path; fixed the controller before dispatch."
+  ]
+}

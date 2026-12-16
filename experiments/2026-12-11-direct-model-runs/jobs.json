@@ -1,0 +1,96 @@
+{
+  "code_sha": "8fc1c267e82548e7fd556af80332f6fbdf2ee97b",
+  "branch": "codex/direct-model-runs",
+  "checkout": "/scratch/dejean/direct-model-runs-2026-12-11/checkout",
+  "account": "cs-433",
+  "qos": "academic",
+  "ssh_user": "dejean",
+  "verified_at": "2026-12-11T10:05:35+01:00",
+  "groups": {
+    "1p5b": {
+      "run": "/scratch/dejean/runs/2026-12-11-direct-1p5b-seed42",
+      "model_dir": "/scratch/dejean/coherence-2026-12-10/models/Apertus-v1.1-1.5B",
+      "profile": "1p5b-profile.json",
+      "jobs": {
+        "midtrain-baseline": 5275564,
+        "sft-baseline": 5275565,
+        "eval-baseline": 5275566,
+        "midtrain-annotated": 5275567,
+        "sft-annotated": 5275568,
+        "eval-annotated": 5275569,
+        "compare-pair": 5275570
+      },
+      "dependencies": {
+        "5275564": null,
+        "5275565": "afterok:5275564",
+        "5275566": "afterok:5275565",
+        "5275567": null,
+        "5275568": "afterok:5275567",
+        "5275569": "afterok:5275568",
+        "5275570": "afterok:5275566:5275569"
+      },
+      "gpus_per_training_job": 2,
+      "effective_batch": 8,
+      "status": "Both full MT jobs queued QOSGrpGRES, with Dependency=(null); downstream stages depend on trained checkpoints."
+    },
+    "8b": {
+      "run": "/scratch/dejean/runs/2026-12-11-direct-8b-seed42",
+      "model_dir": "/scratch/dejean/apertus-8b-2026-12-10/models/legacy-8b",
+      "profile": "8b-profile.json",
+      "jobs": {
+        "midtrain-baseline": 5275571,
+        "sft-baseline": 5275572,
+        "eval-baseline": 5275573,
+        "midtrain-annotated": 5275574,
+        "sft-annotated": 5275575,
+        "eval-annotated": 5275576,
+        "compare-pair": 5275577
+      },
+      "dependencies": {
+        "5275571": null,
+        "5275572": "afterok:5275571",
+        "5275573": "afterok:5275572",
+        "5275574": null,
+        "5275575": "afterok:5275574",
+        "5275576": "afterok:5275575",
+        "5275577": "afterok:5275573:5275576"
+      },
+      "gpus_per_training_job": 4,
+      "effective_batch": 8,
+      "status": "Both full MT jobs queued QOSGrpGRES, with Dependency=(null); downstream stages depend on trained checkpoints."
+    }
+  },
+  "superseded": {
+    "jobs": {
+      "1p5b": [
+        5264592,
+        5264593,
+        5264594,
+        5264596,
+        5264597,
+        5265645,
+        5265646,
+        5265647
+      ],
+      "8b": [
+        5265325,
+        5265332,
+        5265333,
+        5265335,
+        5265336,
+        5265648,
+        5265649,
+        5265650
+      ]
+    },
+    "confirmed_cancelled_by": "2026-12-11T10:04:56+01:00",
+    "observed_state": "CANCELLED with Start=None for every superseded job; each was checked PENDING before cancellation."
+  },
+  "training_prerequisites": null,
+  "cpu_validation": "gradient-sync-cpu.json",
+  "scheduler_estimates_provisional": {
+    "as_of": "2026-12-11T10:05:35+01:00",
+    "1p5b_full_mt": "2026-12-11T12:36:02+01:00",
+    "8b_full_mt": "2026-12-11T13:22:00+01:00"
+  }
+}

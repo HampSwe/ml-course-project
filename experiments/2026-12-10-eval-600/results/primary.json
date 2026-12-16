@@ -1,0 +1,47 @@
+{
+  "metric": "Correctness averaged equally over English and French on the 40 authored development prompts.",
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 42,
+    "unit": "20 translated prompt pairs, shared across languages and rates",
+    "interval": "Nominal 95% percentile; one training seed; no multiplicity adjustment."
+  },
+  "absolute": {
+    "1e-4": {
+      "correct": 13,
+      "total": 40,
+      "rate": 0.325
+    },
+    "3e-5": {
+      "correct": 13,
+      "total": 40,
+      "rate": 0.325
+    },
+    "1e-5": {
+      "correct": 12,
+      "total": 40,
+      "rate": 0.3
+    }
+  },
+  "difference_from_1e-4": {
+    "3e-5": {
+      "estimate": 0.0,
+      "interval_95": [
+        -0.125,
+        0.125
+      ]
+    },
+    "1e-5": {
+      "estimate": -0.025,
+      "interval_95": [
+        -0.225,
+        0.175
+      ]
+    }
+  },
+  "report_sha256": {
+    "1e-4": "1dcc748cc2d3ce873b61ae94b91e545ae6fd35379aa6cc67edf11388d59292b8",
+    "3e-5": "430c9f706833a0ee5e1c78161ff67550e84d89a56620f1f8a8983aba7782e9fc",
+    "1e-5": "6bb2125e0bb73f3fd61fe545670ba1d83a9b8990fcdb62423ff82b17f559cd08"
+  }
+}

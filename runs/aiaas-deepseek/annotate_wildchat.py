@@ -115,6 +115,7 @@ def generate_reply(client, system, row):
                     {"role": "system", "content": system},
                     {"role": "user", "content": row["user"]},
                 ],
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
             )
         except Exception as exc:
             status = getattr(exc, "status_code", None)

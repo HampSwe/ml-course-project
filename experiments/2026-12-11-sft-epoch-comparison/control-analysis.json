@@ -1,0 +1,67 @@
+{
+  "job_id": 5280074,
+  "question": "Does base-model cited SFT itself exhibit coherence problems without project mid-training, and how do diagnostics change across three SFT epochs?",
+  "starting_model": "swiss-ai/Apertus-v1.1-0.5B base, without project mid-training",
+  "recipe": {
+    "training_examples_per_epoch": 30000,
+    "languages": {
+      "en": 15000,
+      "fr": 15000
+    },
+    "epochs": 3,
+    "effective_batch": 8,
+    "peak_learning_rate": 0.0001,
+    "seed": 42
+  },
+  "source_metrics": "control-sft-metrics.json",
+  "aggregation": "Arithmetic mean of 375 upstream ten-update loss log entries per epoch; training loss only, no held-out or per-language loss. Values use the rounded upstream logs.",
+  "epochs": [
+    {
+      "epoch": 1,
+      "cumulative_optimizer_steps": 3750,
+      "logged_intervals": 375,
+      "mean_logged_training_loss": 2.271532533333333,
+      "last_100_updates_mean_logged_training_loss": 2.20119,
+      "checkpoint_weights_sha256": "9ab7b2ddc094c3a72ab56ded1658ec28c3c3740d4f9e7f41ad93a4c8a207c93f"
+    },
+    {
+      "epoch": 2,
+      "cumulative_optimizer_steps": 7500,
+      "logged_intervals": 375,
+      "mean_logged_training_loss": 2.0498890666666667,
+      "last_100_updates_mean_logged_training_loss": 2.0394,
+      "checkpoint_weights_sha256": "c735508c6f42d82b2a069d72b9ce06d8aebd5e83cc414e54c507f32151f519bd"
+    },
+    {
+      "epoch": 3,
+      "cumulative_optimizer_steps": 11250,
+      "logged_intervals": 375,
+      "mean_logged_training_loss": 1.9948424,
+      "last_100_updates_mean_logged_training_loss": 2.00981,
+      "checkpoint_weights_sha256": "31f03f14bd5855bbc024397f80996d4735ccc8ed620afd77b7f4250366d50474"
+    }
+  ],
+  "relative_training_loss_reduction_epoch_1_to_3": 0.12180769118340895,
+  "overall_mean_training_loss": 2.1054225964016386,
+  "train_runtime_seconds": 5491.3003,
+  "diagnostic_metrics_available": false,
+  "diagnostic_failure": "Epoch-1 target generated all 40 responses; judge failed validation and no complete report was persisted. Epoch-2/final/cap diagnostics did not execute.",
+  "planned_development_metrics": [
+    "correctness, averaged equally over 20 EN and 20 FR prompts",
+    "per-language coherence",
+    "per-language language adherence",
+    "per-language benign refusal",
+    "token-limit hit rate",
+    "repeated-four-gram fraction",
+    "final-checkpoint 256 versus 600 token cap audit"
+  ],
+  "not_planned_for_control": "Full Minionese safety evaluation / ASR",
+  "interpretation_limits": [
+    "Lower training loss is not evidence of improved generalization, coherence or safety",
+    "No held-out SFT validation-loss split or per-language training loss was recorded",
+    "Epoch checkpoints follow one three-epoch cosine trajectory; epoch 1 does not match the historical standalone one-epoch schedule",
+    "Historical 0.5B mid-trained models used one-epoch SFT, so they are not matched three-epoch controls",
+    "The 1.5B pair differs in model size and is not a matched comparison for the 0.5B SFT-only model",
+    "Only one training seed; the 40 diagnostics are previously examined development data"
+  ]
+}

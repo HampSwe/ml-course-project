@@ -1,0 +1,29 @@
+{
+  "checked_utc": "2026-12-11T22:25:50.445984+00:00",
+  "jobs": [
+    {
+      "job": 5280074,
+      "task": "control",
+      "sft_epochs": 3,
+      "code_sha": "2f64ee7dcd1ac2c1c881855e33e88749ddc446e5",
+      "dispatcher_and_runtime_binding": "passed"
+    },
+    {
+      "job": 5280075,
+      "task": "baseline",
+      "sft_epochs": 3,
+      "code_sha": "2f64ee7dcd1ac2c1c881855e33e88749ddc446e5",
+      "dispatcher_and_runtime_binding": "passed"
+    },
+    {
+      "job": 5280076,
+      "task": "annotated",
+      "sft_epochs": 3,
+      "code_sha": "2f64ee7dcd1ac2c1c881855e33e88749ddc446e5",
+      "dispatcher_and_runtime_binding": "passed"
+    }
+  ],
+  "runtime_permissions": "owner-only",
+  "gpu_or_judge_work_started_by_validation": false,
+  "method": "Mocked only execve and worker; exercised real installed dispatcher and real runtime-manifest resolution; verified clean pinned source"
+}

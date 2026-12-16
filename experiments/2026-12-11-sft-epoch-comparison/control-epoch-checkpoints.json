@@ -1,0 +1,27 @@
+{
+  "epochs_planned": 3.0,
+  "save_only_model": true,
+  "checkpoints": [
+    {
+      "epoch": 1,
+      "global_step": 3750,
+      "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-3750",
+      "weights_sha256": "9ab7b2ddc094c3a72ab56ded1658ec28c3c3740d4f9e7f41ad93a4c8a207c93f  model.safetensors\n",
+      "saved_utc": "2026-12-11T23:43:10.272941+00:00"
+    },
+    {
+      "epoch": 2,
+      "global_step": 7500,
+      "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-7500",
+      "weights_sha256": "c735508c6f42d82b2a069d72b9ce06d8aebd5e83cc414e54c507f32151f519bd  model.safetensors\n",
+      "saved_utc": "2026-12-12T00:13:52.261468+00:00"
+    },
+    {
+      "epoch": 3,
+      "global_step": 11250,
+      "directory": "/scratch/dejean/runs/2026-12-11-continuous-single-gpu-sft-3epochs-dispatch/control-0p5b/sft-only/checkpoint-11250",
+      "weights_sha256": "31f03f14bd5855bbc024397f80996d4735ccc8ed620afd77b7f4250366d50474  model.safetensors\n",
+      "saved_utc": "2026-12-12T00:44:07.972198+00:00"
+    }
+  ]
+}

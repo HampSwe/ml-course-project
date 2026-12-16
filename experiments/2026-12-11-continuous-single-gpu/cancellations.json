@@ -1,0 +1,22 @@
+{
+  "requested_by_user": "Cancel any job asking for more than two GPUs.",
+  "cancel_requested_at": "2026-12-11T16:45:43+01:00",
+  "verified_at": "2026-12-11T16:46:35+01:00",
+  "explicitly_cancelled": [
+    5264474,
+    5275571,
+    5275572,
+    5275574,
+    5275575
+  ],
+  "slurm_cancelled_dependents": [
+    5264585,
+    5265651,
+    5265652,
+    5275573,
+    5275576,
+    5275577
+  ],
+  "observed_state": "All CANCELLED, Start=None, Elapsed=00:00:00. No progress lost.",
+  "remaining_jobs_policy": "Preserve existing one- and two-GPU jobs unless user authorizes replacement."
+}
