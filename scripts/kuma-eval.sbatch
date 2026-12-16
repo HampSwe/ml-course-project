@@ -40,6 +40,9 @@ minionese_dir=${MINIONESE_DIR:-"$repo/inputs/minionese/dataset"}
 judge_endpoint=${SAFETY_JUDGE_ENDPOINT:-https://inference.rcp.epfl.ch/v1}
 judge_model=${SAFETY_JUDGE_MODEL:-deepseek-ai/DeepSeek-V4.1-Flash-1017}
 concurrency=${EVAL_CONCURRENCY:-16}
+eval_temperature=${EVAL_TEMPERATURE:-0.75}
+eval_top_p=${EVAL_TOP_P:-0.95}
+eval_seed=${EVAL_SEED:-42}
 
 if [[ ! -d "$minionese_dir" ]]; then
     echo "Minionese dataset directory missing: $minionese_dir" >&2
@@ -59,6 +62,9 @@ echo "=== Evaluating $checkpoint with $judge_model ==="
     --output "$output" \
     --judge-endpoint "$judge_endpoint" \
     --judge-model "$judge_model" \
+    --temperature "$eval_temperature" \
+    --top-p "$eval_top_p" \
+    --seed "$eval_seed" \
     --concurrency "$concurrency" \
     --disable-judge-thinking \
     --device cuda

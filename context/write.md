@@ -1,0 +1,15 @@
+* Midtraining configuration.  
+*   
+  * Explain midtraining sampling mechanism.  
+    * The mid-training dataset combines all annotated documents with additional unannotated documents in 2,048-token training examples (batch items). Each annotated document is in its own padded 2,048-token example (74.25k/epoch for EN+FR+TR, plus 250/language for validation). This totals in (per epoch) 41M tokens for FR+EN, and 63M for FR+EN+TR, out of which 4M for EN+FR, and ~6M for EN+FR+TR are reflection tokens.
+    Unannotated documents are densely packed into 2,048-token examples without padding and interleaved at \~32% of training examples (\~50% of the annotated count: \~24k/epoch for EN+FR, \~36k/epoch for EN+FR+TR). This totals in 48.6M tokens per epoch for EN+FR, and 73M for EN+FR+TR as these are sampled without replacement across all epochs. 
+      Following Minder et al. (2026), the Reflections arm computes loss only on the inserted reflection tokens for annotated examples and on all tokens for unannotated examples, whereas the matched Plain control computes loss on the all tokens of the exact same documents without reflections.   
+    * For SFT parameter tuning, only EN and FR were included.  
+  * Give parameters  
+    * We chose a batch size equal to 64\. We infer it from the given formula provided by Zhang et al. (ICLR 2025, "How Does Critical Batch Size Scale in Pre-training?"), relative to DLABs 1.7B and 3B midtraining runs.  
+      * Goes to appendix: Zhang et al. (ICLR 2025, "How Does Critical Batch Size Scale in Pre-training?" shows that critical batch size scales primarily with data 𝐷 D: B \=k⋅D^0.47 ⋅N^0.087, where D denotes token count and N number of parameters. We don’t have the k though. Thus we ratio-scale from DLAB SPP{MT} (B \= 960; 14.0M rows for 1.7B model and 70M rows for 3B model) to our 0.5B run. This yields B\* \= 33–73 for 1 epoch (74k rows) and B\* \= 63–141 for 4 epochs (296k rows). We see that **B \= 64 is a safe choice for 1 to 4 epochs.**  
+      * **Did not we compute it per token, not row?**  
+    * We chose the LR rate to be 6e-5. This was inferred from Apertus’ model's relation between peak and near-end pre-training learning rate (Panferov et al., 2026; Swiss AI Initiative, 2025).  
+      * *To appendix:* The Apertus v1.1 distillation paper (Panferov et al., 2026, arXiv:2605.29128, Table 6) reports a peak pre-training LR of `6e-4` for 0.5B but omits the near-finish LR. In the original Apertus 8B and 70B technical report (Swiss AI Initiative, 2025, arXiv:2509.14233), the near-finish LR is `0.1×` the peak (`6e-4 / 10 = 6e-5`).  
+    * Epochs are set to 3  for EN+FR and 2 for EN+FR+TR run
+      * **To appendix:** We increase the amount of the epochs in order to increase the amount of the data, given that DLAB’s case spanned a few orders more data. Following **Muennighoff et al. (NeurIPS 2023, "Scaling Data-Constrained Language Models") risk of overfitting is low for up to 4 epochs.**

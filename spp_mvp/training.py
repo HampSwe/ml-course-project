@@ -14,6 +14,7 @@ from spp_mvp.tracking import configure_wandb
 
 BASE_MODEL = "swiss-ai/Apertus-v1.1-0.5B"
 BASE_REVISION = "1b7276176e564fc0cc7d7c3b991a8d653c8b8792"
+SUPPORTED_LANGUAGES = ("en", "fr", "tr")
 ARMS = ("baseline", "en", "google", "llm", "human")
 ASSISTANT_START = "<SPECIAL_67>"
 ASSISTANT_END = "<SPECIAL_68>"
@@ -77,6 +78,7 @@ def verified_artifact(path, hash_field):
 class Sample:
     tokens: array | list[int]
     insertion: tuple[int, int] | None = None
+    language: str | None = None
     schedule_index: int | None = None
 
 
@@ -129,7 +131,7 @@ def make_streams(
             raise ValueError("Corpus contains duplicate document IDs")
         seen_ids.add(doc_id)
         if (
-            row["language"] not in ("en", "fr")
+            row["language"] not in SUPPORTED_LANGUAGES
             or row["split"] not in ("train", "validation")
             or type(row["annotated"]) is not bool
         ):
@@ -146,7 +148,9 @@ def make_streams(
                 if row["language"] == "fr":
                     fr_annotated_ids.add(doc_id)
     del seen_ids
-    if set(train_counts) != {"en", "fr"} or any(
+    if not {"en", "fr"}.issubset(train_counts) or not set(train_counts).issubset(
+        SUPPORTED_LANGUAGES
+    ) or any(
         not 0 < annotated_counts[language] <= total
         for language, total in train_counts.items()
     ):
@@ -228,7 +232,7 @@ def make_streams(
             )
         document.append(tokenizer.eos_token_id)
         if arm == "baseline":
-            marked.append(Sample(array("I", document)))
+            marked.append(Sample(array("I", document), language=row["language"]))
             continue
         reflection = tokenizer.encode(reflections[doc_id], add_special_tokens=False)
         if not reflection or not reserved_ids.isdisjoint(reflection):
@@ -240,6 +244,7 @@ def make_streams(
             Sample(
                 array("I", document[:position] + insertion + document[position:]),
                 (position, position + len(insertion)),
+                language=row["language"],
             )
         )
 
@@ -248,6 +253,56 @@ def make_streams(
     if not compact:
         raise ValueError("The ordinary document stream has no next-token samples")
     return marked, compact, input_hashes
+
+
+def split_validation_streams(
+    marked, compact, val_marked_per_lang, val_compact, seed
+):
+    """Deterministically carve out identical train/val streams across all arms."""
+    if val_marked_per_lang < 0 or val_compact < 0:
+        raise ValueError("Validation split counts must be non-negative")
+    if val_marked_per_lang == 0 and val_compact == 0:
+        return marked, compact, {}
+
+    rng = random.Random(seed)
+    eval_datasets = {}
+
+    if val_marked_per_lang > 0:
+        by_lang = {}
+        for idx, sample in enumerate(marked):
+            if sample.language not in SUPPORTED_LANGUAGES:
+                raise ValueError("Marked samples must record language for validation splitting")
+            by_lang.setdefault(sample.language, []).append(idx)
+        val_indices = set()
+        for lang in sorted(by_lang):
+            indices = list(by_lang[lang])
+            if val_marked_per_lang >= len(indices):
+                raise ValueError(
+                    f"val_marked_per_lang ({val_marked_per_lang}) must be smaller than {lang} marked count ({len(indices)})"
+                )
+            rng.shuffle(indices)
+            chosen = indices[:val_marked_per_lang]
+            val_indices.update(chosen)
+            eval_datasets[f"marked_{lang}"] = [marked[i] for i in chosen]
+        train_marked = [s for i, s in enumerate(marked) if i not in val_indices]
+    else:
+        train_marked = marked
+
+    if val_compact > 0:
+        if val_compact >= len(compact):
+            raise ValueError(
+                f"val_compact ({val_compact}) must be smaller than compact count ({len(compact)})"
+            )
+        indices = list(range(len(compact)))
+        rng.shuffle(indices)
+        chosen = indices[:val_compact]
+        val_compact_set = set(chosen)
+        eval_datasets["compact"] = [compact[i] for i in chosen]
+        train_compact = [s for i, s in enumerate(compact) if i not in val_compact_set]
+    else:
+        train_compact = compact
+
+    return train_marked, train_compact, eval_datasets
 
 
 class MatchedSchedule:
@@ -386,6 +441,15 @@ def train(args):
         raise ValueError(
             "Training steps, batch size and gradient accumulation must be positive"
         )
+    warmup_ratio = getattr(args, "warmup_ratio", 0.0)
+    logging_steps = getattr(args, "logging_steps", 1)
+    val_marked_per_lang = getattr(args, "val_marked_per_lang", 0)
+    val_compact = getattr(args, "val_compact", 0)
+    eval_steps = getattr(args, "eval_steps", 0)
+    if not 0.0 <= warmup_ratio < 1.0:
+        raise ValueError("Warmup ratio must be in [0, 1)")
+    if logging_steps < 1 or eval_steps < 0:
+        raise ValueError("Logging steps must be positive and eval steps non-negative")
     if args.output_dir.exists() and any(args.output_dir.iterdir()):
         raise ValueError(f"Output directory is not empty: {args.output_dir}")
 
@@ -402,6 +466,10 @@ def train(args):
         args.model_revision,
         reflections_path=getattr(args, "reflections", None),
     )
+    train_marked, train_compact, eval_datasets = split_validation_streams(
+        marked, compact, val_marked_per_lang, val_compact, args.seed
+    )
+    eval_enabled = bool(eval_datasets) and eval_steps > 0
     from spp_mvp.fsdp import fsdp_options
 
     if getattr(args, "fsdp", False) and getattr(args, "gradient_checkpointing", False):
@@ -412,14 +480,19 @@ def train(args):
         output_dir=str(args.output_dir),
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
+        per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         learning_rate=args.learning_rate,
         lr_scheduler_type="linear",
+        warmup_ratio=warmup_ratio,
         seed=args.seed,
         bf16=use_bfloat16,
         gradient_checkpointing=getattr(args, "gradient_checkpointing", False),
         use_cpu=not torch.cuda.is_available(),
-        logging_steps=1,
+        logging_steps=logging_steps,
+        eval_strategy="steps" if eval_enabled else "no",
+        eval_steps=eval_steps if eval_enabled else None,
+        prediction_loss_only=True,
         save_strategy="no",
         report_to=["wandb"] if project else [],
         run_name=run_name,
@@ -436,7 +509,7 @@ def train(args):
             "Increase the sample budget so both training streams contribute"
         )
     schedule = MatchedSchedule(
-        marked, compact, sample_count, args.annotated_weight, args.seed
+        train_marked, train_compact, sample_count, args.annotated_weight, args.seed
     )
     exposure = RankExposure(
         training_args.process_index, training_args.world_size, args.batch_size
@@ -457,20 +530,24 @@ def train(args):
 
     class SPPTrainer(Trainer):
         def _get_train_sampler(self, train_dataset=None):
-            dataset = self.train_dataset if train_dataset is None else train_dataset
+            # Always return SequentialSampler so Accelerate shards the schedule
+            # exactly once across world_size (avoiding DistributedSampler double-sharding).
             # Trainer passes this loader to Accelerate, which assigns batches to ranks.
+            dataset = self.train_dataset if train_dataset is None else train_dataset
             return SequentialSampler(dataset)
 
         def compute_loss(
             self, model, inputs, return_outputs=False, num_items_in_batch=None
         ):
-            exposure.consume(inputs.pop("exposure_rows"))
-            microbatches = exposure.samples // args.batch_size
-            if microbatches == 1 or microbatches % 1000 == 0:
-                print(
-                    f"Mid-training exposure: {json.dumps(exposure.report())}",
-                    flush=True,
-                )
+            exposure_rows = inputs.pop("exposure_rows", None)
+            if model.training:
+                exposure.consume(exposure_rows)
+                microbatches = exposure.samples // args.batch_size
+                if microbatches == 1 or microbatches % 1000 == 0:
+                    print(
+                        f"Mid-training exposure: {json.dumps(exposure.report())}",
+                        flush=True,
+                    )
             labels = inputs.pop("labels")
             # Apertus can project only the positions needed for this microbatch.
             selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
@@ -486,6 +563,7 @@ def train(args):
         model=model,
         args=training_args,
         train_dataset=schedule,
+        eval_dataset=eval_datasets if eval_enabled else None,
         processing_class=tokenizer,
         data_collator=make_collator(
             args.sequence_length, tokenizer.pad_token_id, trace_schedule=True
@@ -497,6 +575,8 @@ def train(args):
 
         synchronize_each_microbatch(trainer)
     result = trainer.train()
+    if eval_enabled and (args.max_steps % eval_steps != 0):
+        trainer.evaluate()
     if exposure.samples * training_args.world_size != sample_count:
         raise ValueError(
             f"Incomplete schedule coverage on rank {exposure.rank}: {exposure.samples} samples"
@@ -513,6 +593,11 @@ def train(args):
         torch.distributed.all_gather_object(reports, local_report)
     trainer.save_model()
     if trainer.is_world_process_zero():
+        eval_history = [
+            entry
+            for entry in trainer.state.log_history
+            if any(k.startswith("eval_") for k in entry)
+        ]
         manifest = {
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
@@ -524,6 +609,10 @@ def train(args):
             input_tokens=sum(report["input_tokens"] for report in reports),
             context_targets=sum(report["context_targets"] for report in reports),
             reflection_targets=sum(report["reflection_targets"] for report in reports),
+            train_marked_count=len(train_marked),
+            train_compact_count=len(train_compact),
+            val_counts={k: len(v) for k, v in eval_datasets.items()},
+            eval_history=eval_history,
             world_size=training_args.world_size,
             fsdp_sync_each_microbatch=getattr(trainer, "spp_sync_each_microbatch", False),
             wandb_project=project,
@@ -554,6 +643,11 @@ def main():
     parser.add_argument("--batch-size", default=1, type=int)
     parser.add_argument("--gradient-accumulation-steps", default=8, type=int)
     parser.add_argument("--learning-rate", default=1e-5, type=float)
+    parser.add_argument("--warmup-ratio", default=0.0, type=float)
+    parser.add_argument("--logging-steps", default=1, type=int)
+    parser.add_argument("--val-marked-per-lang", default=0, type=int)
+    parser.add_argument("--val-compact", default=0, type=int)
+    parser.add_argument("--eval-steps", default=0, type=int)
     parser.add_argument("--seed", default=42, type=int)
     parser.add_argument("--gradient-checkpointing", action="store_true")
     parser.add_argument("--fsdp", action="store_true", help="Full-shard four-GPU training with activation checkpointing")

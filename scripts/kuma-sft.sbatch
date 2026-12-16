@@ -66,6 +66,7 @@ wildchat_per_lang=${WILDCHAT_PER_LANG:-15000}
 sft_epochs=${SFT_EPOCHS:-1.0}
 sft_batch_size=${SFT_BATCH_SIZE:-1}
 sft_grad_accum=${SFT_GRAD_ACCUM:-2}
+sft_lr=${SFT_LR:-1e-4}
 
 sft_tracking=()
 if [[ -n ${WANDB_PROJECT:-} ]]; then
@@ -110,7 +111,7 @@ checkpoint=${MIDTRAIN_CHECKPOINT:-"$run/midtrain/$arm"}
 
 # 2. Post-training SFT (DDP across $num_gpus GPUs)
 if [[ ! -f "$run/sft/$arm/config.json" ]]; then
-    echo "=== [2/2] Running $arm SFT ($sft_epochs epochs, ${num_gpus}x GPU, bs=$sft_batch_size, ga=$sft_grad_accum) ==="
+    echo "=== [2/2] Running $arm SFT ($sft_epochs epochs, ${num_gpus}x GPU, bs=$sft_batch_size, ga=$sft_grad_accum, lr=$sft_lr) ==="
     "$torchrun_bin" --standalone --nproc_per_node="$num_gpus" -m spp_mvp.sft train \
         --checkpoint "$checkpoint" \
         --cache-dir "$cache" \
@@ -118,7 +119,7 @@ if [[ ! -f "$run/sft/$arm/config.json" ]]; then
         --epochs "$sft_epochs" \
         --batch-size "$sft_batch_size" \
         --gradient-accumulation-steps "$sft_grad_accum" \
-        --learning-rate 1e-4 \
+        --learning-rate "$sft_lr" \
         "${sft_tracking[@]}"
 fi
 
