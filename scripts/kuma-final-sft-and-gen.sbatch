@@ -25,10 +25,13 @@
 #   cited                 cited replies in English and French
 #   en-cited-fr-original  cited English replies, original WildChat French replies
 #   en-original-fr-cited  original WildChat English replies, cited French replies
+#   en-original-fr-original  original WildChat replies in English and French
 #
 # English-only annotation arm, and the bilingual reference in the same environment:
 #   ARM=en-only SFT_RECIPE=en-cited-fr-original sbatch --job-name=final-en-only --export=ALL scripts/kuma-final-sft-and-gen.sbatch
 #   ARM=en      SFT_RECIPE=cited                sbatch --job-name=final-refl    --export=ALL scripts/kuma-final-sft-and-gen.sbatch
+# No annotations in either language (scripts/kuma-submit-no-annotations.sh):
+#   ARM=baseline SFT_RECIPE=en-original-fr-original sbatch --job-name=final-plain-original --export=ALL scripts/kuma-final-sft-and-gen.sbatch
 
 set -euo pipefail
 
@@ -65,7 +68,7 @@ print(
 PY
 
 arm=${ARM:?Set ARM to baseline, en, en-only or fr-only}
-recipe=${SFT_RECIPE:?Set SFT_RECIPE to cited, en-cited-fr-original or en-original-fr-cited}
+recipe=${SFT_RECIPE:?Set SFT_RECIPE to cited, en-cited-fr-original, en-original-fr-cited or en-original-fr-original}
 case "$arm" in
     baseline|en|en-only|fr-only) ;;
     *) echo "ARM must be baseline, en, en-only or fr-only (got: $arm)" >&2; exit 2 ;;
@@ -76,11 +79,11 @@ case "$recipe" in
         dialogues="$repo/datasets/terra-100k/wildchat/sft-cited-30k.json"
         final_dir=${FINAL_DIR:-"$run/sft-final-b16-lr2.4e-4"}
         ;;
-    en-cited-fr-original|en-original-fr-cited)
+    en-cited-fr-original|en-original-fr-cited|en-original-fr-original)
         dialogues="$repo/datasets/terra-100k/wildchat/sft-$recipe-30k.json"
         final_dir=${FINAL_DIR:-"$run/sft-final-b16-lr2.4e-4-$recipe"}
         ;;
-    *) echo "SFT_RECIPE must be cited, en-cited-fr-original or en-original-fr-cited (got: $recipe)" >&2; exit 2 ;;
+    *) echo "SFT_RECIPE must be cited, en-cited-fr-original, en-original-fr-cited or en-original-fr-original (got: $recipe)" >&2; exit 2 ;;
 esac
 
 checkpoint=${MIDTRAIN_CHECKPOINT:-"$run/midtrain/$arm"}

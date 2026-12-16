@@ -32,11 +32,13 @@ from spp_mvp.training import (
 CITED_RECIPE = "wildchat-annotated-cited"
 EN_CITED_FR_ORIGINAL_RECIPE = "wildchat-en-cited-fr-original"
 EN_ORIGINAL_FR_CITED_RECIPE = "wildchat-en-original-fr-cited"
+EN_ORIGINAL_FR_ORIGINAL_RECIPE = "wildchat-en-original-fr-original"
 # Reply field used as the assistant target for each language of a frozen recipe.
 FROZEN_RECIPES = {
     CITED_RECIPE: {"en": "cited", "fr": "cited"},
     EN_CITED_FR_ORIGINAL_RECIPE: {"en": "cited", "fr": "original"},
     EN_ORIGINAL_FR_CITED_RECIPE: {"en": "original", "fr": "cited"},
+    EN_ORIGINAL_FR_ORIGINAL_RECIPE: {"en": "original", "fr": "original"},
 }
 
 

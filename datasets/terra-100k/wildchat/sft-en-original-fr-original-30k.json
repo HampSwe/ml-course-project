@@ -1,0 +1,56 @@
+{
+  "recipe": "wildchat-en-original-fr-original",
+  "order": "Alternate one English row and one French row, starting with English, in accepted ID file order.",
+  "target_field": {
+    "en": "original",
+    "fr": "original"
+  },
+  "derived_from": {
+    "manifest": "sft-cited-30k.json",
+    "dialogues_sha256": "9e64e03f833a518d695bf36099935b5115fc6e10e05d810be023883a0a0da1f2"
+  },
+  "sources": {
+    "en": {
+      "replies": "wildchat-en-original-replies.jsonl",
+      "replies_sha256": "19a4a671916e9fe891e568bd96b7413385199a485e49f69265d45494bb594b1e",
+      "ids": "dlab-en-15k-reply-ids.txt",
+      "ids_sha256": "5506e70abac8a3f6d5d77e8f20bdac4c61fd4845a61818db64aa3d677f58e0bb",
+      "count": 15000,
+      "metadata": "wildchat-en-original-replies.metadata.json",
+      "dataset": "allenai/WildChat-1M, original first assistant turn for the frozen English prompts",
+      "revision": "7d6490e462285cf85d91eabea0f9a954fbddcd1f",
+      "variant": "conversation[1].content"
+    },
+    "fr": {
+      "replies": "wildchat-fr-original-replies.jsonl",
+      "replies_sha256": "f90e915c11c94da2298eea4b653841798334a9ed9de85bee7fb62e01efb7fcd0",
+      "ids": "aiaas-deepseek-fr-15k-reply-ids.txt",
+      "ids_sha256": "7d55e8bec84f3e8d00fe4490fecb2f66b251825e40f2fc5388f57a8f6c4f8ad3",
+      "count": 15000,
+      "metadata": "wildchat-fr-original-replies.metadata.json",
+      "dataset": "allenai/WildChat-1M, original first assistant turn for the frozen French prompts",
+      "revision": "7d6490e462285cf85d91eabea0f9a954fbddcd1f",
+      "variant": "conversation[1].content"
+    }
+  },
+  "sources_from": {
+    "en": "sft-en-original-fr-cited-30k.json",
+    "fr": "sft-en-cited-fr-original-30k.json"
+  },
+  "model": "swiss-ai/Apertus-v1.1-0.5B",
+  "model_revision": "1b7276176e564fc0cc7d7c3b991a8d653c8b8792",
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "chat_template_revision": "a140fd61fb57422c36a26301caea17edee799874",
+  "chat_template_sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19",
+  "sequence_length": 2048,
+  "dialogues_sha256": "b3e070e1c10959822121ec822f9b518af0e337bf9e03f3aeb4905244a5e08b2e",
+  "assistant_targets": 9986192,
+  "assistant_targets_by_language": {
+    "en": 5578921,
+    "fr": 4407271
+  },
+  "dialogues_at_sequence_limit_by_language": {
+    "en": 110,
+    "fr": 8
+  }
+}

@@ -194,6 +194,35 @@ class PinnedSftTests(unittest.TestCase):
         built = json.loads((self.args.cache_dir / "sft.json").read_text())
         self.assertEqual(built["recipe"], "wildchat-en-original-fr-cited")
 
+    def test_original_replies_in_both_languages_recipe(self):
+        from datasets import load_from_disk
+
+        originals = {"en-0": "41", "en-1": "42", "fr-0": "31", "fr-1": "32"}
+        for language in ("en", "fr"):
+            replies = self.pin.parent / f"{language}.jsonl"
+            rows = [json.loads(line) for line in replies.read_text().splitlines()]
+            replies.write_text("".join(
+                json.dumps({**row, "original": originals[row["id"]]}) + "\n" for row in rows
+            ))
+            self.manifest["sources"][language]["replies_sha256"] = file_hash(replies)
+        self.manifest["recipe"] = "wildchat-en-original-fr-original"
+        expected = "".join(
+            json.dumps(dict(id=f"{lang}-{i}", language=lang, kind="instruction", messages=[
+                dict(role="user", content="question"), dict(role="assistant", content=reply),
+            ]), ensure_ascii=False, sort_keys=True) + "\n"
+            for i, pair in enumerate((("41", "31"), ("42", "32")))
+            for lang, reply in zip(("en", "fr"), pair)
+        )
+        self.manifest["dialogues_sha256"] = sha256(expected.encode()).hexdigest()
+        self.pin.write_text(json.dumps(self.manifest))
+
+        sft.prepare(self.args)
+        sft.check_cache(self.args)
+        dataset = load_from_disk(str(self.args.cache_dir / "dataset"))
+        self.assertEqual([row["labels"][2] for row in dataset], [41, 31, 42, 32])
+        built = json.loads((self.args.cache_dir / "sft.json").read_text())
+        self.assertEqual(built["recipe"], "wildchat-en-original-fr-original")
+
     def test_changed_source_and_reordered_index_are_rejected(self):
         replies = self.pin.parent / "en.jsonl"
         original = replies.read_bytes()
