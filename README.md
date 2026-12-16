@@ -4,6 +4,7 @@ We study whether DLAB-style reflection mid-training improves safety in English a
 
 - [Project design and evidence](docs/project.md) compares the proposal, DLAB’s method and the work recorded here.
 - [Datasets and safety labels](docs/overview.md) describes the document pools, classifier and annotation history.
+- [Trilingual clean-compact workflow (`en`, `fr`, `tr`)](docs/trilingual-clean-compact.md) gives crisp, hardware-agnostic commands for the matched EN+FR+TR clean-compact pipeline.
 - [Papers and primary sources](docs/papers.md) explains the intervention, training data and safety metrics.
 - [Agent instructions](AGENTS.md) and [experiment protocol](docs/experiment-protocol.md) describe the checks and GitHub record expected for each run.
 
@@ -245,6 +246,15 @@ sbatch --export=ALL,RUN="$RUN",ARM="$ARM",SFT_RECIPE=cited scripts/kuma-sft.sbat
 ```
 
 The English subset uses DLAB’s published `messages_cite` answers and retains the original WildChat conversation IDs. The French subset uses the project’s DeepSeek annotations. Both draw prompts from Ai2’s WildChat-1M. [DLAB release](https://huggingface.co/datasets/dlab-spp/sp-sft-normal-300k/tree/71bbcecafffd9c8d25ad645bc743b2dfdfcfd956) · [English selection metadata](datasets/terra-100k/wildchat/dlab-en-replies.metadata.json) · [DLAB data license](datasets/terra-100k/wildchat/dlab-en.LICENSE.txt) · [WildChat-1M](https://huggingface.co/datasets/allenai/WildChat-1M)
+
+### Trilingual clean-compact workflow (`en`, `fr`, `tr`)
+
+To run the full trilingual (`en`, `fr`, `tr`) clean-compact experiment without access to ITU HPC3, see the step-by-step hardware-agnostic [Trilingual Clean-Compact Runbook](docs/trilingual-clean-compact.md) and [Turkish annotation record](experiments/2026-12-09-turkish-reflections/README.md). In short:
+
+1. Filter unannotated classifier-unsafe EN/FR documents (`scripts/filter_corpus_compact.py`), then append replayed clean-compact Turkish (`247,344` docs, `25,000` reflections) to build the `75,000`-reflection corpus (`scripts/build_trilingual_clean_compact.py`).
+2. Prepare the shared `35,000`-dialogue [trilingual Cited SFT cache](datasets/terra-100k/wildchat/sft-cited-35k-trilingual.json) (`15k EN + 15k FR + 5k TR`) via `spp_mvp.sft prepare`.
+3. Run matched `baseline` vs. `en` mid-training (`spp_mvp.training`, `3,434` steps, global `B=64`) and Cited SFT (`spp_mvp.sft train`, `1` epoch, global `B=16`) on any CUDA GPU(s).
+4. Evaluate with `spp_mvp.evaluation --languages en,fr,tr` (directly or split via `--generate-only` + `--judge-only`).
 
 ### MVP post-training with WildChat
 

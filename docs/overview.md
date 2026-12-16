@@ -117,6 +117,8 @@ The documented training and evaluation cover English and French. The safety scor
 
 Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-Plus documents were scored by Haiku on 8 December. 13,828 are unsafe, and their IDs are in `runs/safety/tr-hqplus-250k.unsafe-ids.txt`. None has a reflection yet. The scores are in git. The document texts are not, but `spp_mvp.safety sample --dataset fineweb2-hq-plus-tr --count 250000 --per-group 100` draws the same documents again.
 
+**Update (14–16 December).** The Turkish annotation pipeline has since completed and been consolidated in this repository: `13,828` safe and `13,828` unsafe Turkish reflections (`runs/aiaas-deepseek/tr-{safe,unsafe}-13828/`), plus `5,000` native Turkish WildChat cited replies (`runs/aiaas-deepseek/wildchat-tr-5k/`) combined into the frozen `35,000`-dialogue [trilingual Cited SFT manifest](../datasets/terra-100k/wildchat/sft-cited-35k-trilingual.json). See the [Turkish annotation record](../experiments/2026-12-09-turkish-reflections/README.md) for provenance and the [Trilingual Clean-Compact Runbook](trilingual-clean-compact.md) for end-to-end reproduction commands on any GPU host.
+
 ## 8. Remaining scoring work in the 11 December snapshot
 
 1. **Scored documents without reflections.** 88,756 French and 87,443 English unsafe-labelled documents have no reflection. Of these, 74,116 French and 65,993 English documents were selected using the embedding classifiers, so they reflect the classifiers' selection bias. Their scores, IDs and texts are in git (`runs/safety/{fr,en}-flagged-0.8.unsafe.jsonl` hold the texts).
@@ -136,4 +138,5 @@ Swahili was dropped for these reasons. For Turkish, 250,000 random FineWeb2-HQ-P
 | Texts of all 248,499 French and 146,652 English documents the classifiers flagged | `runs/safety/{fr,en}-flagged-0.8.jsonl` | no |
 | The two classifiers | `runs/safety/custom-fw-unsafe-flagger/`, `runs/safety/en-mlp-80-10-10/` | no |
 | Terra corpus, reflections and ID lists | `datasets/terra-100k/articles/` | yes (large files in Git LFS) |
-| WildChat IDs, DLAB English replies and DeepSeek annotations | `datasets/terra-100k/wildchat/` | yes |
+| Turkish reflections (13,828 safe + 13,828 unsafe) and 5k WildChat cited replies | `runs/aiaas-deepseek/{tr-safe-13828,tr-unsafe-13828,wildchat-tr-5k}/` | yes |
+| WildChat IDs, DLAB English replies and DeepSeek annotations (30k & 35k trilingual) | `datasets/terra-100k/wildchat/` | yes |
