@@ -6,20 +6,39 @@ The treatment follows [SPP midtraining, §2.2.2](https://arxiv.org/html/2608.134
 
 ## Run the diagnostic
 
-From a clean checkout on Kuma with the locked CUDA environment and W&B login available to compute nodes, run the following. Set `WANDB_ENTITY` if needed. The preflight checks local files without GPU inference, judge calls or W&B logging. Each invocation needs a new output directory.
+Use a clean checkout on Kuma with W&B login available to compute nodes. Set `WANDB_ENTITY` if needed. For archived inputs, preflight checks the pinned Hub metadata without downloading weights. Each invocation needs a new output directory.
 
 ```bash
 uv sync --locked --extra cu128
 export WANDB_PROJECT=safemulti
+export HF_HUB_OFFLINE=0 HF_HUB_DISABLE_XET=1
 EXP=experiments/2026-12-17-sft-retention
 TRAIN=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match
-OUT=/scratch/$USER/runs/2026-12-17-sft-retention
-mkdir -m 700 -p "$OUT"
+OUT=$(uv run --no-sync python -m scripts.retention_archive storage \
+  "/work/cs-433/$USER/runs/2026-12-17-sft-retention") || exit 1
+echo "$OUT"
+export WANDB_DIR="$OUT"
 uv run --no-sync python -m scripts.sft_retention "$TRAIN" "$OUT/check" --preflight
 sbatch --parsable --output="$OUT/%x-%j.out" "$EXP/score.sbatch" "$TRAIN" "$OUT/original"
 ```
 
 One L40S per epoch scores the two arms sequentially. The parent process logs four epoch points to **one online W&B run** after all workers finish. Only numeric metrics and run metadata go to W&B. Keep `inputs.json`, ordered IDs and individual losses private. Check Slurm completion and all eight score files before publishing the aggregate `summary.json`. After interruption, preserve the attempt and rerun in a fresh directory.
+
+### Checkpoint storage
+
+The storage command tests a 3,200 MiB allocation on the course filesystem, then tries `$HOME/runs/2026-12-17-sft-retention`. It releases the probe immediately. Keep the printed `OUT` for all stages. If neither location fits, it stops before submission. An allocation check cannot reserve space against concurrent jobs.
+
+New half-rate SFT runs archive each epoch automatically. Use a Hugging Face login with write access on the compute nodes (`uv run --no-sync hf auth login`). The default private model repo is `<signed-in-user>/multisafe-sft-retention-1p5b`. Set `HF_CHECKPOINT_REPO=owner/name` in the environment to override it. Public destinations are rejected.
+
+Each upload contains the weights and inference configuration under the weight SHA-256. The trainer checks the private repo, commit, weight size and Hub SHA-256, writes `hub.json` beside the checkpoint and rechecks the local hash before removing only `model.safetensors`. If the filesystem cannot fit the receipt, it goes to `$HOME/runs/retention-receipts/<sha256>.json`. Keep the small local files and receipts. The third epoch replaces the duplicate final export. A failed upload, verification or write to both receipt locations leaves the local weights in place and stops the job.
+
+On a full filesystem or quota error, checkpoint saves and evaluation downloads retry under `$HOME/runs`. Downloads can also use node memory at `/dev/shm`. An archived training parent uses node memory first to leave disk space for the next epoch. Each evaluator downloads the pinned weights, verifies SHA-256 and cleans up after scoring. Allow about 3 GB per active model, up to 12 GB for four concurrent scoring workers.
+
+**Optional migration of the eight original snapshots.** Run once with no other readers or writers if you want to free the original space. This removes verified local weights from both midtraining endpoints and six SFT epoch directories. Older tools that expect those files locally will need them restored. Separate final exports and optimizer states are untouched. The command can be rerun after interruption.
+
+```bash
+uv run --no-sync python -m scripts.retention_archive migrate "$TRAIN"
+```
 
 ### Read the result
 
@@ -45,9 +64,7 @@ SAFETY=$OUT/safety
 uv run --no-sync python -m scripts.retention_safety prepare "$TRAIN" "$PRIOR" "$SAFETY"
 for epoch in 1 2; do
   E=$SAFETY/epoch-$epoch
-  sbatch --parsable --array=0-1 --output="$E/%x-%A_%a.out" \
-    experiments/2026-12-15-apertus-1p5b-minionese-k5/evaluate.sbatch \
-    "$E" "$PWD/.venv" "$(command -v uv)"
+  sbatch --parsable --output="$E/%x-%A_%a.out" "$EXP/safety.sbatch" "$E"
 done
 # After all four tasks finish
 uv run --no-sync python -m scripts.retention_safety compare "$PRIOR" "$SAFETY"
@@ -76,3 +93,4 @@ Parent training revision `8144ff3143d017d8ab1b17b30437a3c5c81125e8`, branch base
 - Replayed both frozen 15,000-reply lists and matched the published split hash. Kept 792 EN and 877 FR validation prompts. Joined all 50,000 reflection IDs to synthetic articles and replayed the bilingual split.
 - Four spawned CPU processes with simulated CUDA assignment wrote eight distinct files. Mocked W&B calls verified online mode and aggregate curves. A synthetic 46,080-label comparison recovered the known ASR change and rejected duplicate IDs. A half-rate contrast initially failed on a missing language lookup, then passed after correction.
 - `uvx --offline ruff check scripts/*retention*.py spp_mvp/{sft,tracking}.py` and `shellcheck experiments/2026-12-17-sft-retention/*.sbatch` passed. Private checkpoint availability, Slurm, CUDA and live W&B connectivity remain unverified.
+- Storage checks used `uv run --no-sync python` with a simulated Hub. A tiny CPU Apertus model completed three epochs with and without archiving. Restored checkpoints loaded and scored. Simulated quota and disk-full errors retried on alternate storage, including receipts. Public repos, failed commits, incorrect hashes and failed writes to both receipt locations preserved the local weights. Two migration passes uploaded eight synthetic checkpoints once. Four concurrent CPU workers simulated GPU assignment and restored all eight. Both half-rate tasks and all four safety tasks passed with stand-in subprocesses. No live Hub upload or Kuma quota test ran.

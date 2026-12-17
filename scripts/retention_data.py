@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from datasets import load_from_disk
 from scripts import kuma_matched_1p5b as matched
 from scripts.kuma_matched_records import REFERENCE, read_json, verify
+from scripts.retention_archive import check_checkpoint
 from spp_mvp import sft, training
 
 LANGUAGES = ("en", "fr")
@@ -65,7 +66,7 @@ def checkpoints(train, arm, half_rate=None):
             raise ValueError(f"Unexpected SFT receipt for {path}")
         models.append((path, digest))
     for path, digest in models:
-        verify(path / "model.safetensors", digest)
+        check_checkpoint(path, digest)
     return models
 
 

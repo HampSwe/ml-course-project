@@ -132,7 +132,14 @@ def midtrain_result(directory, arm):
 
 
 def sft_result(
-    directory, log_path, epochs=1, *, cache_path=None, effective_batch=8, job_id=None
+    directory,
+    log_path,
+    epochs=1,
+    *,
+    cache_path=None,
+    effective_batch=8,
+    job_id=None,
+    archived=False,
 ):
     if type(epochs) is not int or epochs < 1:
         raise ValueError("Expected a positive integer epoch budget")
@@ -160,7 +167,7 @@ def sft_result(
         raise ValueError(
             f"Expected {steps // 10} ten-step intervals and {epochs} complete epochs"
         )
-    if epochs > 1:
+    if epochs > 1 or archived:
         checkpoints = read_json(directory / "epoch-checkpoints.json")
         rows = checkpoints["checkpoints"]
         if checkpoints["epochs_planned"] != epochs or [
@@ -169,11 +176,20 @@ def sft_result(
             raise ValueError("Missing or unexpected epoch checkpoints")
         for row in rows:
             checkpoint = directory / f"checkpoint-{row['global_step']}"
-            save_checkpoint_digest(checkpoint)
+            if archived:
+                from scripts.retention_archive import check_remote, receipt_path
+
+                sha = row["weights_sha256"].split()[0]
+                check_remote(read_json(receipt_path(checkpoint, sha)), sha)
+            else:
+                save_checkpoint_digest(checkpoint)
             if (checkpoint / "model.sha256").read_text() != row["weights_sha256"]:
                 raise ValueError("Epoch checkpoint weights changed")
-    save_checkpoint_digest(directory)
-    weights = (directory / "model.sha256").read_text()
+    if archived:
+        weights = rows[-1]["weights_sha256"]
+    else:
+        save_checkpoint_digest(directory)
+        weights = (directory / "model.sha256").read_text()
     metrics = {
         "slurm_job_id": job_id if job_id is not None else os.environ["SLURM_JOB_ID"],
         "epochs": epochs,

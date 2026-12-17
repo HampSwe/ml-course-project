@@ -41,7 +41,11 @@ def prepare(train, prior, out, plan):
                 if hashes[name] != reference[name]:
                     raise ValueError(f"Unexpected {name} at {path}")
             hashes["model.safetensors"] = sha
-            models[model] = {"checkpoint": str(path.resolve()), "checkpoint_hashes": hashes}
+            models[model] = {
+                "source": str(path.resolve()),
+                "checkpoint": str(root.resolve() / f"{model}-checkpoint"),
+                "checkpoint_hashes": hashes,
+            }
         save_json(root / "inputs.json", plan | {"models": models, "epoch": epoch})
 
 

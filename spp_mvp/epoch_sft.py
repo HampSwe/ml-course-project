@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,6 +22,7 @@ class EpochCheckpoints(TrainerCallback):
         root = Path(args.output_dir)
         checkpoint = root / f"checkpoint-{state.global_step}"
         save_checkpoint_digest(checkpoint)
+        weights = (checkpoint / "model.sha256").read_text()
         path = root / "epoch-checkpoints.json"
         record = (
             json.loads(path.read_text())
@@ -38,13 +40,17 @@ class EpochCheckpoints(TrainerCallback):
                 "epoch": epoch,
                 "global_step": state.global_step,
                 "directory": str(checkpoint),
-                "weights_sha256": (checkpoint / "model.sha256").read_text(),
+                "weights_sha256": weights,
                 "saved_utc": datetime.now(UTC).isoformat(),
             }
         )
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(record, indent=2) + "\n")
         temporary.replace(path)
+        if repo := os.getenv("SPP_ARCHIVE_REPO"):
+            from scripts.retention_archive import archive
+
+            archive(checkpoint, weights.split()[0], repo)
         print(
             f"Saved epoch={epoch} step={state.global_step} checkpoint={checkpoint}",
             flush=True,
@@ -68,6 +74,23 @@ def configure(module):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
                 self.add_callback(EpochCheckpoints())
+
+            def save_model(self, output_dir=None, _internal_call=False):
+                if not os.getenv("SPP_ARCHIVE_REPO"):
+                    return super().save_model(output_dir, _internal_call=_internal_call)
+                from scripts.retention_archive import receipt_path, save_epoch
+
+                if _internal_call:
+                    save_epoch(Path(output_dir), super().save_model)
+                else:
+                    # DLAB exports the same weights again after the final epoch.
+                    last = (
+                        Path(self.args.output_dir)
+                        / f"checkpoint-{self.state.global_step}"
+                    )
+                    sha = (last / "model.sha256").read_text().split()[0]
+                    if not receipt_path(last, sha).is_file():
+                        raise RuntimeError(f"Missing final archive receipt at {last}")
 
         return EpochTrainer
 

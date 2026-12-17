@@ -11,6 +11,7 @@ from transformers import AutoModelForCausalLM
 
 from scripts.kuma_matched_1p5b import ARMS
 from scripts.kuma_matched_records import digest, read_json
+from scripts.retention_archive import local_checkpoint
 from scripts.retention_data import CACHE_SHA, LANGUAGES, checkpoints, load_probes
 from spp_mvp.evaluation import save_json
 from spp_mvp.tracking import online_run
@@ -101,7 +102,8 @@ def worker(rank, gpus, models, probes, out):
     for epoch in range(rank, 4, max(1, gpus)):
         for arm, series in models.items():
             print(f"Worker {rank}: {arm} epoch {epoch}", flush=True)
-            losses = score(series[epoch][0], probes, "cuda" if gpus else "cpu")
+            with local_checkpoint(*series[epoch], out) as path:
+                losses = score(path, probes, "cuda" if gpus else "cpu")
             save_json(out / f"{arm}-{epoch}.json", losses)
 
 
