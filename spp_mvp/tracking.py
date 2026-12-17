@@ -18,3 +18,14 @@ def configure_wandb(run_name):
         WANDB_CONSOLE="off",
     )
     return project
+
+
+def online_run(name, config):
+    """Open a single metrics-only W&B run for an evaluation coordinator."""
+    os.environ["WANDB_MODE"] = "online"
+    project = configure_wandb(name)
+    import wandb
+
+    return wandb.init(
+        project=project, name=name, config=config, mode="online", force=True, save_code=False
+    )

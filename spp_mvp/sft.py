@@ -157,18 +157,15 @@ def cited_split(path, manifest, val_per_language, split_seed):
     ]
 
 
+def prompt_key(row):
+    text = row["messages"][0]["content"]
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
 def split_record(train, validation):
     """Record stable IDs and audit exact normalized prompt overlap."""
-
-    def normalize(text):
-        return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
-
-    seen = {normalize(row["messages"][0]["content"]) for row in train}
-    overlap = Counter(
-        row["language"]
-        for row in validation
-        if normalize(row["messages"][0]["content"]) in seen
-    )
+    seen = {prompt_key(row) for row in train}
+    overlap = Counter(row["language"] for row in validation if prompt_key(row) in seen)
     return {
         "train": [row["id"] for row in train],
         "validation": [row["id"] for row in validation],
@@ -194,6 +191,7 @@ def verify_validation_cache(cache_dir, cache):
 
 
 def check_cache(args):
+    """Verify the cache and return the ordered dialogue split when present."""
     cache = json.loads((args.cache_dir / "sft.json").read_text(encoding="utf-8"))
     validation_size = getattr(args, "val_per_language", 0)
     split_seed = getattr(args, "split_seed", 42)
@@ -237,6 +235,8 @@ def check_cache(args):
         raise ValueError(
             "SFT cache differs from the requested sequence length or chat template"
         )
+    if validation_size:
+        return train, validation
 
 
 def encode_dialogue(row, tokenizer, sequence_length):
