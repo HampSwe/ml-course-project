@@ -1,6 +1,6 @@
 # 2026-12-22-apertus-1p5b-sft-safety-mix · English SFT with DLAB's 10% safety share on Apertus 1.5B
 
-**Status, 22 December 2026: planned. Nothing has been submitted to Kuma.** The SFT data is selected and frozen. The launch files in this folder passed local checks. Job IDs, results and W&B links are still empty.
+**Status, 22 December 2026: first SFT submission on hold, to be replaced.** Slurm array job `5369044` (task 0 Plain, task 1 Reflections) was submitted with W&B project `safemulti`, held while still pending, and has not started. It is to be cancelled and resubmitted with the W&B project Flo's runs use (see [Jobs and attempts](#jobs-and-attempts)). No results yet.
 
 ## Question
 
@@ -24,7 +24,7 @@ Agreed with Hampus on 22 December 2026:
 
 - Coherence, harmful ASR and benign refusal for English, French and Turkish: `en/coherence`, `en/asr`, `en/benign_refusal`, and the same for `fr` and `tr`. Rates from 0 to 1 with the definitions in the [archived evaluator](minionese_eval.py). With two arms in one W&B run the keys carry `_plain` and `_reflections`, and the step is the SFT epoch.
 - SFT training loss, logged every 10 updates.
-- W&B project `multisafe_epfl/safemulti`.
+- W&B team `multisafe_epfl`. Hampus first chose the project name `safemulti`, then asked for the project Flo's runs already use. Its name is passed as `WANDB_PROJECT` at submission and written to each arm's `source.json`; it is to be recorded here once the resubmission is made.
 
 Not approved, so not computed or logged: differences between arms with bootstrap intervals, validation loss, and any other metric. [log_wandb.py](log_wandb.py) refuses to finish if the evaluation run holds a key outside the nine rates.
 
@@ -96,7 +96,7 @@ Run every command from the repository root on Kuma. The launchers call `uv run -
 EXP=experiments/2026-12-22-apertus-1p5b-sft-safety-mix
 RUN=/scratch/$USER/runs/2026-12-22-apertus-1p5b-sft-safety-mix
 MINIONESE=<path to the Minionese clone>/dataset
-export PYTHONPATH=$PWD
+export PYTHONPATH=$PWD WANDB_PROJECT=<the team's project inside multisafe_epfl>
 mkdir -p "$RUN/logs"
 
 # 1. Login node: rebuild the frozen mix and its cache, download and verify the parents.
@@ -132,7 +132,7 @@ Run on a laptop CPU on 22 December 2026, from the repository root with the locke
 | Checks built into `sft.sbatch` and `fetch_parents.py`, run on stand-in files | Reject wrong weights, a missing file and a changed mix. Accept matching inputs and write `source.json`. |
 | Checks built into `generate.sbatch`, run on stand-in files | Reject a wrong tokenizer and changed weights. Accept the recorded checkpoint. |
 | `pooled_eval.py` and `log_wandb.py --dry-run` on synthetic judged reports for three languages | 18 keys per epoch with the expected names. A language with no scored answers is left out and reported, never set to zero. An epoch with one arm is refused. |
-| W&B calls of `log_wandb.py` in offline mode | Entity `multisafe_epfl`, project `safemulti`. Nothing was sent. |
+| W&B calls of `log_wandb.py` in offline mode | Entity `multisafe_epfl`, project taken from `WANDB_PROJECT`. Nothing was sent. |
 
 Not checked locally: the training command on a GPU, generation, the judge, and the online W&B write and read-back. No temporary check files are kept in the repository.
 
@@ -140,13 +140,17 @@ Not checked locally: the training command on a GPU, generation, the judge, and t
 
 | Stage / attempt | Command | Job | Start and end (CET) | Status and last verified step | Log |
 | --- | --- | --- | --- | --- | --- |
-| Build mix on Kuma | step 1 | login node | | not run | |
-| Fetch parents | step 1 | login node | | not run | |
-| SFT Plain | step 3, task 0 | | | not submitted | |
-| SFT Reflections | step 3, task 1 | | | not submitted | |
+| Build mix on Kuma | step 1 | login node | 22 Dec | Ran; output not yet copied here. Run folder was 6.4 GiB afterwards, consistent with the data and both parents. | |
+| Fetch parents | step 1 | login node | 22 Dec | Ran; hashes not yet copied here. | |
+| SFT Plain, attempt 1 | step 3, task 0, with `WANDB_PROJECT=safemulti` fixed in the launcher at `e655b6d` | 5369044_0 | submitted 22 Dec | Held while pending; never started | `$RUN/logs/sft-safety-mix-5369044_0.out` |
+| SFT Reflections, attempt 1 | step 3, task 1, with `WANDB_PROJECT=safemulti` fixed in the launcher at `e655b6d` | 5369044_1 | submitted 22 Dec | Held while pending; never started | `$RUN/logs/sft-safety-mix-5369044_1.out` |
 | Generation, epoch 3 | step 4 | | | not submitted | |
 | Judge and pool | step 5 | login node | | not run | |
 | W&B logging | step 5 | login node | | not run | |
+
+Execution checkout: Git worktree `~/ml-course-project-safety-mix` on Kuma at commit `e655b6d9a14463604f5ceaccdf921c744cf948c2`, using the environment of `~/ml-course-project` (same lockfile) through `PYTHON_BIN`. Run folder `/scratch/serneke/runs/2026-12-22-apertus-1p5b-sft-safety-mix`.
+
+**W&B destination check before submission: failed.** `log_wandb.py --check-destination` reported that `multisafe_epfl/safemulti` was not visible with the W&B login made on Kuma that day. The SFT array was submitted anyway. The check only passes when the project already exists, so it cannot tell a missing team membership from a project that has not been created yet. If the account cannot write to the team, both tasks will fail when the trainer opens its W&B run. Follow-up the same day: the array was put on hold (`scontrol hold 5369044`) and the login was checked directly. Its default entity is `multisafe_epfl` and `multisafe_epfl` is among its teams, so the account has access and the failed check meant that the project `safemulti` did not exist yet. The check in `log_wandb.py` was corrected afterwards to test team membership.
 
 ## Results
 

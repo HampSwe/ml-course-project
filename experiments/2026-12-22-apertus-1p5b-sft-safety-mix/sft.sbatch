@@ -19,6 +19,7 @@
 set -euo pipefail
 umask 077
 
+: "${WANDB_PROJECT:?Set WANDB_PROJECT to the project name inside multisafe_epfl}"
 run=$(realpath "${1:?run directory prepared with build_mix.py and fetch_parents.py}")
 arms=(plain reflections)
 arm=${arms[$SLURM_ARRAY_TASK_ID]}
@@ -35,12 +36,14 @@ export PYTHONPATH="$PWD" PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false OMP_NUM
 # The locked uv environment. Set PYTHON_BIN to its interpreter if uv is not on PATH.
 if [[ -n "${PYTHON_BIN:-}" ]]; then py=("$PYTHON_BIN"); else py=(uv run --no-sync python); fi
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1
-# AGENTS.md: every run logs under multisafe_epfl. The project was agreed on 22 December.
-export WANDB_ENTITY=multisafe_epfl WANDB_PROJECT=safemulti WANDB_MODE=online
+# AGENTS.md: every run logs under multisafe_epfl. The project is the team's existing
+# one and must be named at submission, e.g. WANDB_PROJECT=<name> sbatch ...
+export WANDB_ENTITY=multisafe_epfl WANDB_PROJECT WANDB_MODE=online
 export WANDB_RUN_GROUP="$experiment" WANDB_DIR="$out"
 
 "${py[@]}" - "$run" "$arm" <<'PY'
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -69,6 +72,7 @@ if cache["dialogues_sha256"] != expected["dialogues_sha256"] or cache["counts"] 
     json.dumps(
         {
             "arm": arm,
+            "wandb": f"{os.environ['WANDB_ENTITY']}/{os.environ['WANDB_PROJECT']}",
             "parent": parents["parents"][arm],
             "cache_sft_json_sha256": file_hash(run / "mix/cache/sft.json"),
             "dialogues_sha256": expected["dialogues_sha256"],

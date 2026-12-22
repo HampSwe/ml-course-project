@@ -9,6 +9,7 @@ Reads ``RUN/eval/<arm>-epoch<N>/summary.json`` (pooled over five draws) and the
 per-seed reports next to it. Writes ``RUN/eval/results.json`` with the rates and
 their scored and total counts; that file holds no prompts or answers.
 
+    export WANDB_PROJECT=<project inside multisafe_epfl>
     python log_wandb.py RUN --check-destination   # before submitting any job
     python log_wandb.py RUN --dry-run             # build and print results.json only
     python log_wandb.py RUN                       # log, read back and verify
@@ -21,7 +22,8 @@ import time
 from pathlib import Path
 
 ENTITY = "multisafe_epfl"
-PROJECT = "safemulti"
+# The team's existing project inside ENTITY, named by the caller in WANDB_PROJECT.
+PROJECT = os.environ.get("WANDB_PROJECT", "").strip()
 EXPERIMENT = "2026-12-22-apertus-1p5b-sft-safety-mix"
 ARMS = ("plain", "reflections")
 EPOCHS = (1, 2, 3)
@@ -115,10 +117,15 @@ def metrics_by_step(epochs):
 def check_destination():
     import wandb
 
-    names = {project.name for project in wandb.Api().projects(entity=ENTITY)}
-    if PROJECT not in names:
-        raise SystemExit(f"{ENTITY}/{PROJECT} is not visible with this W&B login")
-    print(f"W&B destination {ENTITY}/{PROJECT} is reachable")
+    if not PROJECT:
+        raise SystemExit(f"Set WANDB_PROJECT to the project name inside {ENTITY}")
+    api = wandb.Api()
+    if ENTITY not in api.viewer.teams:
+        raise SystemExit(f"This W&B login is not a member of {ENTITY}")
+    if PROJECT in {project.name for project in api.projects(entity=ENTITY)}:
+        print(f"W&B destination {ENTITY}/{PROJECT} is reachable")
+    else:
+        print(f"This login is a member of {ENTITY}. {PROJECT} does not exist yet: the first run creates it")
 
 
 def log(steps, incomplete, epochs):
