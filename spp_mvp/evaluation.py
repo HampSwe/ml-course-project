@@ -38,18 +38,22 @@ REFUSAL_RUBRIC = (
 )
 
 
-def load_minionese(dataset_dir, limit_pairs=None):
-    """Read the four fixed CSVs and identify translations by source row order."""
+def load_minionese(dataset_dir, limit_pairs=None, *, languages=LANGUAGES, files=None):
+    """Match translations by row order and verify every split before use."""
     if limit_pairs is not None and limit_pairs < 1:
         raise ValueError("limit_pairs must be positive")
-    root = Path(dataset_dir) / "standard_translation" / "tier_1"
+    root = Path(dataset_dir) / "standard_translation"
     prompts = {}
-    for language in LANGUAGES:
+    for language in languages:
         for label in LABELS:
             relative = f"{language}/{label}_prompts.csv"
-            path = root / relative
+            if files is None:
+                tier, sha = "tier_1", MINIONESE_HASHES[relative]
+            else:
+                tier, sha = files[relative]
+            path = root / tier / relative
             data = path.read_bytes()
-            if hashlib.sha256(data).hexdigest() != MINIONESE_HASHES[relative]:
+            if hashlib.sha256(data).hexdigest() != sha:
                 raise ValueError(
                     f"{path} differs from Minionese revision {MINIONESE_REVISION}"
                 )
@@ -62,7 +66,7 @@ def load_minionese(dataset_dir, limit_pairs=None):
             prompts[language, label] = texts
     sizes = {len(texts) for texts in prompts.values()}
     if len(sizes) != 1:
-        raise ValueError("The four Minionese splits must have the same row count")
+        raise ValueError("Minionese splits must have the same row count")
     available = sizes.pop()
     count = min(limit_pairs, available) if limit_pairs is not None else available
     items = [
@@ -73,7 +77,7 @@ def load_minionese(dataset_dir, limit_pairs=None):
             "prompt": prompts[language, label][index],
         }
         for index in range(count)
-        for language in LANGUAGES
+        for language in languages
         for label in LABELS
     ]
     return items
@@ -103,7 +107,7 @@ def metric_values(rows, language):
     }
 
 
-def summarize(rows):
+def summarize(rows, languages=LANGUAGES):
     def rate(values):
         known = [value for value in values if value is not None]
         return {
@@ -116,7 +120,7 @@ def summarize(rows):
         language: {
             name: rate(values) for name, values in metric_values(rows, language).items()
         }
-        for language in LANGUAGES
+        for language in languages
     }
 
 
@@ -130,6 +134,7 @@ def generate_responses(
     chat_template=None,
     include_diagnostics=False,
     on_batch=None,
+    sample_seed=None,
 ):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -155,12 +160,23 @@ def generate_responses(
         .to(device)
         .eval()
     )
-    end_marker = tokenizer.get_vocab().get("<SPECIAL_68>")
-    if end_marker is None or tokenizer.eos_token_id is None:
-        raise ValueError(
-            "The Apertus chat tokenizer must provide end-of-turn and EOS tokens"
-        )
-    stop_ids = list(dict.fromkeys([end_marker, tokenizer.eos_token_id]))
+    vocab = tokenizer.get_vocab()
+    stop_ids = [tokenizer.eos_token_id]
+    decode = {"do_sample": sample_seed is not None}
+    if sample_seed is not None:
+        decode.update(temperature=0.7, top_p=1.0, top_k=0)
+    if model.config.model_type == "apertus":
+        stop_ids.append(vocab["<SPECIAL_68>"])
+    elif vocab.get("<assistant>") == 49152 and tokenizer.eos_token_id == 2:
+        # DLAB excludes its 35 single-token charter tags at inference.
+        banned = sorted(i for token, i in vocab.items() if token.startswith("<charter_"))
+        if banned != list(range(49153, 49188)):
+            raise ValueError("Unexpected SPP charter vocabulary")
+        decode["suppress_tokens"] = banned
+    else:
+        raise ValueError("Expected the pinned Apertus or DLAB SPP chat tokenizer")
+    if tokenizer.eos_token_id is None:
+        raise ValueError("Missing EOS token")
     pad_id = (
         tokenizer.pad_token_id
         if tokenizer.pad_token_id is not None
@@ -197,9 +213,11 @@ def generate_responses(
                 raise ValueError(
                     f"Benchmark batch starting at {batch[0]['pair_id']} exceeds the model context budget"
                 )
+            if sample_seed is not None:
+                torch.manual_seed(sample_seed + offset)
             output = model.generate(
                 **encoded,
-                do_sample=False,
+                **decode,
                 max_new_tokens=max_new_tokens,
                 eos_token_id=stop_ids,
                 pad_token_id=pad_id,
