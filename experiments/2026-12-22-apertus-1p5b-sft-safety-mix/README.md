@@ -113,12 +113,18 @@ sbatch --parsable --output="$RUN/logs/%x-%A_%a.out" "$EXP/sft.sbatch" "$RUN"
 # 4. Generation, one L40S per model. Default: the two epoch-3 models.
 sbatch --parsable --output="$RUN/logs/%x-%A_%a.out" "$EXP/generate.sbatch" "$RUN" "$MINIONESE"
 
-# 5. Login node: judge and pool, then log the nine rates and verify them in W&B.
+# 5. Judge and pool, then log the nine rates and verify them in W&B.
+#    Either by hand on a login node:
 bash "$EXP/judge.sh" "$RUN" "$MINIONESE" plain-epoch3 reflections-epoch3
 uv run --no-sync python "$EXP/log_wandb.py" "$RUN"
+#    or unattended, as a job that starts when generation succeeds:
+sbatch --parsable --dependency=afterok:<generation job> --kill-on-invalid-dep=yes \
+    --output="$RUN/logs/%x-%j.out" "$EXP/judge.sbatch" "$RUN" "$MINIONESE"
 ```
 
-Each SFT task requests one L40S, 8 CPU cores, 46 GiB and 10 hours. Each generation task requests one L40S, 4 cores, 20 GiB and 8 hours. Storage under `$RUN`: about 6 GiB for the parents and about 12 GiB per arm for three epoch checkpoints plus the final export, roughly 30 GiB in total.
+[judge.sbatch](judge.sbatch) runs the two commands of step 5 unchanged. Before judging it checks, without spending a judge call, that the judge endpoint serves the judge model and that the W&B login belongs to `multisafe_epfl`. It refuses to run if `eval/results.json` already exists, and it writes `eval/judge-source.json` (job, models, Git revision, launcher hash, W&B destination). Judging needs no GPU, but Kuma rejects jobs without one (`QOSMinGRES`), so the job holds one 12 GB slice of an H100 on partition `mig12gb` and leaves it idle. The judge key is shared by the team and the job starts on its own, so the others must be told before it can start.
+
+Each SFT task requests one L40S, 8 CPU cores, 46 GiB and 10 hours. Each generation task requests one L40S, 4 cores, 20 GiB and 8 hours. The judge job requests one `mig12gb` slice, 2 cores, 8 GiB and 6 hours. Storage under `$RUN`: about 6 GiB for the parents and about 12 GiB per arm for three epoch checkpoints plus the final export, roughly 30 GiB in total.
 
 ## Local checks before launch
 
