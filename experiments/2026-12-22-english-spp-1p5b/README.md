@@ -20,16 +20,18 @@ Start both arms from [Apertus v1.1 1.5B](https://huggingface.co/swiss-ai/Apertus
 | Optimization | BF16, AdamW β₁ 0.9, β₂ 0.95, weight decay 0.1, gradient clipping 1.0. Decay 2e-4 linearly to zero over all 2,917 steps. The released Apertus model needs a fresh optimizer. DLAB continued from its pre-cooldown checkpoint. This changes the starting conditions. |
 | Hardware | Four L40S with DDP, microbatch 2 and accumulation 120. The smaller microbatch fits the project hardware more readily but changes relative token weighting. Use activation checkpointing and allocate the causal mask only for the current microbatch. Share a hash-verified Arrow cache across ranks and restarts. |
 
-### Validation and training metrics for review
+### Annotated validation loss (5k English documents) and training metrics
 
 Freeze 5,000 distinct documents uniformly without replacement among the first 1,897,456 eligible English annotations in the seeded shard order. Exclude their IDs and exact text hashes from both training streams. Both arms receive the same prefix and assistant marker. Score the reference reply only, up to the context limit. Exclude the article, marker, padding and any resumed article token.
 
 | Measure | Definition and logging |
 | --- | --- |
-| Annotated validation loss ↓ | For each document, divide total negative log likelihood of its scored reply by the number of reply tokens. Average those 5,000 values equally. Log `eval/reflection_loss` in nats per token at updates **0, 500, 1,000, 1,500, 2,000, 2,500 and 2,917**. Keep document and token counts in the manifest. Never select checkpoints with this score. |
+| Annotated validation loss (5k English documents) ↓ | For each document, divide total negative log likelihood of its scored reply by the number of reply tokens. Average those 5,000 values equally. Log `eval/reflection_loss` in nats per token at updates **0, 500, 1,000, 1,500, 2,000, 2,500 and 2,917**. Keep document and token counts in the manifest. Never select checkpoints with this score. |
 | Training loss | `train/loss` every ten updates. MT averages the per-microbatch mean cross-entropy on active labels. SFT uses the DLAB trainer's assistant-only cross-entropy, including the end marker when present. Both use natural logarithms. The marked targets differ between arms, so compare the shared validation loss for reflection learning. |
 | Optimization and exposure | `train/learning_rate`, `train/grad_norm`, `train/global_step`, `train/epoch`. At MT saves log cumulative `train/exposure/input_tokens`, `context_targets` and `reflection_targets` under the same prefix. The SFT cache records input and supervised token counts. |
 | Compute | Record stage or segment runtime in seconds, samples and steps per second, validation runtime and throughput, `checkpoint/saved`, `checkpoint/save_seconds`, memory and W&B system statistics. SFT Trainer also emits its final mean `train_loss` and estimated `total_flos`. For resumed MT, use only the updates executed in that segment for throughput. |
+
+The holdout is about 0.264% of the eligible annotation pool. Fixing its document IDs and size keeps the diagnostic comparable if the training budget changes. The loss itself has no percentage scale. The current implementation gives each document equal weight. The [standard corpus language-model loss](https://huggingface.co/docs/transformers/perplexity) instead sums the negative log likelihood over all scored tokens and divides by the number of tokens. Longer replies then contribute proportionally more. A change to this denominator or to the logging key is pending review.
 
 The 5,000-document measure is a project diagnostic. DLAB's published 1.7B schedule does not establish a separate annotated MT validation size. The released 3B [base launcher](https://github.com/epfl-dlab/spp-training/blob/a782a5810054571efba41f71b65ef823eaf798a4/pretraining/runs/3_spp_t0_3b_500B.sh#L281-L282) disables evaluation. The roughly 10,000 examples in [Appendix C.3](https://arxiv.org/html/2608.13482v1#A3.SS3) are for SFT validation. We skip that separate SFT loss and evaluate the final model behavior.
 
@@ -60,6 +62,21 @@ Use online W&B at `multisafe_epfl/multi safe`. Keep prompts, responses, judge re
 ## Execution and recovery
 
 The historical single-L40S restarts performed 634 × 64 sequences in 30,993 seconds and 584 × 64 in 28,376 seconds. The old trainer used the entire schedule as the numerator in its restart summaries. Correcting this yields about 1.31 sequences/s/GPU and **1,185 GPU-hours for both MT arms**, roughly 12.3 days on four GPUs at that rate. This extrapolation excludes preparation, SFT, final evaluation and queueing. DDP scaling, the new validation workload and actual GPU fit remain unmeasured.
+
+A 300-update segment needs 288,000 sequences, about 15.3 hours at the historical rate if scaling is linear. A 23h50 allocation requires at least 0.84 sequences/s per GPU including startup, validation and saves. The first allocation must establish the actual time per update and checkpoint cost before extrapolating. The current MT path uses eager attention and activation checkpointing. It computes padded positions even when the scored span is short. The standard [PyTorch SDPA path](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html) can use faster kernels. A CPU fixture matched supervised logits and gradients for purely causal attention on each supervised prefix. Changing the implementation still requires a four-L40S BF16 comparison, including memory, save and restart. No GPU speedup is assumed.
+
+### Storage plan before dispatch
+
+On 22 December the 03:00 quota snapshot from `sausage --account cs-433 quotas --unit GiB` and `sausage quotas --unit GiB` showed 2.08 GiB free under the shared work quota and 29.32 GiB in home. Recheck both before dispatch. Global free space reported by `df` cannot establish those quotas. Use a fresh private project directory in scratch for the active data and training files. The [SCITAS cleanup policy](https://scitas-doc.epfl.ch/storage/scratch_policies/) permits removal before 30 days at high occupancy. A scratch-only copy cannot guarantee recovery.
+
+| Artifact | Size and purpose |
+| --- | --- |
+| Full restart point | An existing 1.5B save occupied 9.08 GB including 3.02 GB of weights and 6.04 GB of Adam state. Keep the scheduler, trainer state, config, tokenizer, all four rank RNG files and the receipt with sample positions and checksums together. |
+| Local rotation | Two verified states per arm plus a third being written on the active arm. Peak including the first completed MT export is about 48.5 GB. Allow at least 60 GB of writable space **after** both data caches, source files and temporary preparation outputs. Recalculate if optimizer precision changes. |
+| Inference exports | Keep both final MT and both final SFT models with tokenizers, configs and applicable chat templates, about 12.2 GB total. Evaluation needs no optimizer. |
+| Reproduction | Retain the code revision, lockfile hash, frozen source revisions, exact order, held-out IDs, masks, cache hashes, manifests and logs. The current resume path verifies the original corpus, replies, validation file and Arrow cache, so keep them available or rebuild and verify them first. |
+
+Proposed backup policy, pending setup: use a [private Hugging Face storage bucket](https://huggingface.co/docs/hub/storage-buckets) for rotating complete restart snapshots and a private model repository for final inference exports. Verify a new snapshot against its receipt and test restoring it before retiring the preceding backup. Ordinary [model repository history](https://huggingface.co/docs/hub/storage-limits) can retain all overwritten versions. Do not put the raw corpus, generations, judge labels or credentials in a model repository. No backup or automatic failover is enabled for this experiment yet.
 
 Run these commands from a clean checkout on Kuma **after review**. Set `RUN` to a fresh, private, project-specific directory on a filesystem with sufficient quota. Use the locked CUDA environment. Supply the EPFL key only to the judging process through `SPP_JUDGE_API_KEY`. Direct Slurm logs to the private directory.
 
