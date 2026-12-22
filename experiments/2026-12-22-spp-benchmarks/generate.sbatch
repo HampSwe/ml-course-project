@@ -3,7 +3,7 @@
 #SBATCH --account=cs-433
 #SBATCH --partition=l40s
 #SBATCH --qos=academic
-#SBATCH --array=0-75%4
+#SBATCH --array=0-61%4
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=6
 #SBATCH --mem=32G

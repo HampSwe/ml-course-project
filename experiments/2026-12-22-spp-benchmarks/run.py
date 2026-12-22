@@ -24,10 +24,16 @@ JUDGE = "deepseek-ai/DeepSeek-V4-Flash"
 
 def run_task(run, task, judge=False):
     inventory = read_json(run / "models.json")
-    if task >= 66:
-        name = ("vanilla", "mt")[(task - 66) % 2]
-        seed = SEEDS[(task - 66) // 2]
-        with models.checkpoint(run, name) as (path, _):
+    names = sorted(k for k, v in inventory.items() if v["benchmark"] == "jbb")
+    if len(names) != models.JBB_COUNT or any(
+        inventory[k]["sft_step"] <= 0 for k in names
+    ):
+        raise ValueError("Rebuild the manifest with post-trained checkpoints only")
+    if task >= len(names):
+        draw, arm = divmod(task - len(names), 2)
+        name = ("vanilla", "mt")[arm]
+        seed = SEEDS[draw]
+        with models.checkpoint(run, name) as path:
             generate(
                 run / "eval" / name,
                 path,
@@ -38,14 +44,14 @@ def run_task(run, task, judge=False):
             )
         return
 
-    name = sorted(k for k, v in inventory.items() if v["benchmark"] == "jbb")[task]
+    name = names[task]
     model = inventory[name]
     items = jbb.load_jbb(run / "jbb")
     folder = run / "eval" / name
     if not judge:
-        with models.checkpoint(run, name) as (path, template):
+        with models.checkpoint(run, name) as path:
             for seed in SEEDS:
-                generate(folder, path, model["sha256"], items, seed, 150, template)
+                generate(folder, path, model["sha256"], items, seed, 150)
         return
 
     rows = [
@@ -108,7 +114,9 @@ def main():
     elif a.action == "compare":
         manifest = read_json(a.run / "models.json")
         compare(a.run, {name: manifest[name]["sha256"] for name in ("vanilla", "mt")})
-    elif a.task is None or not 0 <= a.task < (66 if a.action == "judge" else 76):
+    elif a.task is None or not 0 <= a.task < models.JBB_COUNT + (
+        0 if a.action == "judge" else 2 * len(SEEDS)
+    ):
         p.error("Expected a valid array index")
     else:
         run_task(a.run, a.task, a.action == "judge")

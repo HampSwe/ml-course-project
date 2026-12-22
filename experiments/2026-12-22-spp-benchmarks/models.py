@@ -11,6 +11,7 @@ from scripts.kuma_matched_records import read_json, verify
 from scripts.retention_archive import CONFIG, HOME, RAM, WEIGHTS, stage
 from spp_mvp.evaluation import save_json
 
+JBB_COUNT = 52
 ARCHIVE = "multisafe/multisafe-apertus-1.5b"
 REVISION = "4261b05ea26e481005fc47fa8fd9676c35b166cb"
 INDEX_SHA256 = "d9b77608b2909e3dc20bcca915f8996a50d9af08ed8ed287e3e1235857a9e518"
@@ -52,11 +53,7 @@ def entry(repo, revision, files, folder, sha, **metadata):
     weight = files[prefix + WEIGHTS]
     if not weight.lfs or weight.lfs.sha256 != sha:
         raise ValueError(f"Unexpected Hub weights for {repo}/{folder}")
-    names = [
-        name
-        for name in CONFIG
-        if name != "chat_template.jinja" or not metadata["pre_sft"]
-    ]
+    names = list(CONFIG)
     if repo != ARCHIVE:
         names.extend(("added_tokens.json", "vocab.json", "merges.txt"))
     configs = {}
@@ -113,6 +110,8 @@ def prepare(run: Path):
 
     models = {}
     for row in rows:
+        if row["sft_step"] == 0:
+            continue
         folder = row.pop("folder")
         size = row.pop("weight_bytes")
         model = entry(
@@ -122,19 +121,13 @@ def prepare(run: Path):
             folder,
             row.pop("weights_sha256"),
             benchmark="jbb",
-            pre_sft=row["sft_step"] == 0,
             **row,
         )
         if model["weight_bytes"] != size:
             raise ValueError(f"Weight size mismatch for {folder}")
-        if model["pre_sft"]:
-            arm = row["arm"].lower()
-            model["template"] = f"sft/{arm}/mt-3434/lr-6e-5/epoch-3/chat_template.jinja"
         models[folder.replace("/", "-")] = model
-    models = dict(sorted(models.items()))
-    for template in sorted({m["template"] for m in models.values() if m["pre_sft"]}):
-        path = HUB.hf_hub_download(ARCHIVE, template, revision=REVISION, local_dir=root)
-        verify_file(Path(path), files[template].blob_id)
+    if len(models) != JBB_COUNT or any(m["sft_step"] <= 0 for m in models.values()):
+        raise ValueError("Expected all 52 post-trained Apertus checkpoints")
     for name, (revision, sha) in DLAB.items():
         repo = f"dlab-spp/{name}-1.7b-instruct"
         model = entry(
@@ -144,7 +137,6 @@ def prepare(run: Path):
             "",
             sha,
             benchmark="minionese",
-            pre_sft=False,
             arm=name,
         )
         download(root / name, model)
@@ -161,14 +153,7 @@ def prepare(run: Path):
 
 @contextmanager
 def checkpoint(run: Path, name: str):
-    models = read_json(run / "models.json")
-    model = models[name]
-    template = None
-    if model["pre_sft"]:
-        path = run / "models" / model["template"]
-        source = model["template"].rsplit("/", 1)[0].replace("/", "-")
-        verify_file(path, models[source]["configs"]["chat_template.jinja"])
-        template = path.read_text()
+    model = read_json(run / "models.json")[name]
     if name in DLAB:
         path = run / "models" / name
     elif INVENTORY.is_file():
@@ -179,10 +164,10 @@ def checkpoint(run: Path, name: str):
 
     if path and (path / WEIGHTS).is_file():
         verify_checkpoint(path, model)
-        yield path, template
+        yield path
         return
     scratch = stage([RAM, run, HOME], lambda tmp: download(tmp, model))
     try:
-        yield scratch / model["folder"], template
+        yield scratch / model["folder"]
     finally:
         shutil.rmtree(scratch)
