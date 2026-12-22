@@ -614,7 +614,7 @@ def train(args):
     split = None
     split_sha256 = None
     if english:
-        eval_datasets["reflection"] = reflection_validation(
+        eval_datasets["annotated_5k"] = reflection_validation(
             args.run_dir, plan, tokenizer
         )
         split_sha256 = plan["validation_sha256"]
@@ -728,6 +728,7 @@ def train(args):
             adam_beta2=training_args.adam_beta2,
             weight_decay=training_args.weight_decay,
             eval_steps=[*range(0, args.max_steps, 500), args.max_steps],
+            validation_loss="total_reflection_nll_per_token",
             plan_sha256=file_hash(args.run_dir / "corpus.metadata.json"),
         )
     resumed_step = 0
@@ -810,11 +811,21 @@ def train(args):
             # Apertus can project only the positions needed for this microbatch.
             selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
             outputs = model(**inputs, logits_to_keep=selected, use_cache=False)
+            validating = english and not model.training
             loss = functional.cross_entropy(
                 outputs.logits.float().flatten(0, 1),
                 labels[:, selected].flatten(),
                 ignore_index=IGNORE_INDEX,
+                reduction="sum" if validating else "mean",
             )
+            if validating:
+                # Trainer averages one loss per document. Scale each summed NLL
+                # so that the final mean divides by all held-out reply tokens.
+                loss = (
+                    loss
+                    * plan["validation_size"]
+                    / plan["validation_reflection_targets"]
+                )
             return (loss, outputs) if return_outputs else loss
 
     trainer = SPPTrainer(
@@ -1043,7 +1054,7 @@ def train(args):
             history = [
                 row
                 for row in trainer.state.log_history
-                if "eval_reflection_loss" in row
+                if "eval_annotated_5k_loss" in row
             ]
             if [row["step"] for row in history] != identity["eval_steps"]:
                 raise ValueError("Missing or repeated annotated validation step")
