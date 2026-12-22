@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import random
 import sys
@@ -453,6 +454,56 @@ def prepare(args):
         stage.rename(args.output_dir)
 
 
+def run_validated_sft(command):
+    """Feed the vendored trainer the same Apertus response masks used for training."""
+    from datasets import load_from_disk
+    from spp_mvp.evaluation import save_json
+
+    sys.argv = command[1:]
+    sys.path.insert(0, str(Path(sys.argv[0]).parent))
+    import sft_pbsft_mix as upstream
+
+    def load_holdout(args, tokenizer, token):
+        data = load_from_disk(args.eval_dataset)
+        if len(data) != args.eval_samples or len(data) != 1000:
+            raise ValueError("Expected the fixed 1,000-dialogue SFT holdout")
+        return {"sft_1k": data}
+
+    class CitedTrainer(upstream.Trainer):
+        def compute_loss(
+            self, model, inputs, return_outputs=False, num_items_in_batch=None
+        ):
+            # Trainer pools token counts across ranks. During evaluation each
+            # rank must average its own single dialogue before losses are gathered.
+            return super().compute_loss(
+                model,
+                inputs,
+                return_outputs=return_outputs,
+                num_items_in_batch=num_items_in_batch if model.training else None,
+            )
+
+        def train(self, *args, **kwargs):
+            result = super().train(*args, **kwargs)
+            if self.is_world_process_zero():
+                history = [r for r in self.state.log_history if "eval_sft_1k_loss" in r]
+                interval = self.state.eval_steps
+                expected = list(range(interval, self.state.global_step + 1, interval))
+                if [r["step"] for r in history] != expected or any(
+                    not math.isfinite(r["eval_sft_1k_loss"]) for r in history
+                ):
+                    raise ValueError(
+                        "Missing, repeated or nonfinite SFT validation loss"
+                    )
+                save_json(
+                    Path(self.args.output_dir).parent / "validation.json", history
+                )
+            return result
+
+    upstream.build_eval_dataset = load_holdout
+    upstream.Trainer = CitedTrainer
+    upstream.main()
+
+
 def train(args):
     dataset = args.cache_dir / "dataset"
     tokenizer = args.cache_dir / "tokenizer"
@@ -464,6 +515,11 @@ def train(args):
         raise ValueError(f"Prepared local SFT dataset is missing: {dataset}")
     if directory_hashes(dataset) != manifest["dataset_sha256"]:
         raise ValueError("Shared SFT dataset differs from the prepared cache")
+    validation = manifest.get("sft_validation")
+    if validation:
+        val_dir = args.cache_dir / "val_dataset"
+        if directory_hashes(val_dir) != manifest["val_dataset_sha256"]:
+            raise ValueError("SFT validation dataset differs from the prepared cache")
     if any(
         file_hash(path) != manifest["tokenizer_sha256"]
         for path in (tokenizer / "tokenizer.json", args.checkpoint / "tokenizer.json")
@@ -498,10 +554,6 @@ def train(args):
         str(args.output_dir.resolve()),
         "--preprocessed-cache-dir",
         str(dataset.resolve()),
-        "--eval-dataset",
-        "",
-        "--eval-samples",
-        "0",
         "--seq-length",
         str(manifest["sequence_length"]),
         "--epochs",
@@ -517,6 +569,21 @@ def train(args):
         "--attn-implementation",
         "sdpa",
     ]
+    if validation:
+        command.extend(
+            [
+                "--eval-dataset",
+                str(val_dir.resolve()),
+                "--eval-samples",
+                str(validation["count"]),
+                "--eval-steps",
+                str(validation["eval_steps"]),
+                "--per-device-eval-batch-size",
+                "1",
+            ]
+        )
+    else:
+        command.extend(["--eval-dataset", "", "--eval-samples", "0"])
     if getattr(args, "save_epoch_checkpoints", False):
         if getattr(args, "fsdp", False):
             raise ValueError(
@@ -540,14 +607,20 @@ def train(args):
         flush=True,
     )
     # The upstream script saves its tokenizer on every rank, outside Trainer's rank-zero guard.
+    if validation and command[1] == "-m":
+        raise ValueError("The cached SFT holdout requires the plain DDP trainer")
     if command[1] != "-m" and int(os.environ.get("RANK", "0")) > 0:
         import runpy
 
         with tempfile.TemporaryDirectory() as local:
+            command[command.index("--output-dir") + 1] = local
+            if validation:
+                return run_validated_sft(command)
             sys.argv = command[1:]
-            sys.argv[sys.argv.index("--output-dir") + 1] = local
             runpy.run_path(sys.argv[0], run_name="__main__")
         return
+    if validation:
+        return run_validated_sft(command)
     os.execv(sys.executable, command)
 
 

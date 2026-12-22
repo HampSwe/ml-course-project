@@ -16,7 +16,16 @@ sys.path.insert(0, str(MIX))
 import build_mix as mix
 
 COUNTS = {"instruction": 270000, "safety": 30000}
+VALIDATION = {
+    "dataset": "jkminder/model-raising-pbsft-eval",
+    "revision": "db139263665119c94bc4c31f3d134267123749e7",
+    "sha256": "637ae4548a9aa51ae769642e84232f5a2d6504cb6496d30887148b7649d42684",
+    "ids_sha256": "197d80f06da64bf6f8353fac8a259a637668c72abe32b6ee790aa82b3fbf29a8",
+    "count": 1000,
+    "eval_steps": 200,
+}
 RECIPE = {
+    "sft_validation": VALIDATION,
     "pools": {k: {**pool, "count": COUNTS[k]} for k, pool in mix.POOLS.items()},
     "response_column": mix.RESPONSE_COLUMN,
     "seed": mix.SEED,
@@ -24,6 +33,27 @@ RECIPE = {
     "tokenizer_sha256": mix.TOKENIZER_SHA256,
     "chat_template_sha256": mix.TEMPLATE_SHA256,
 }
+
+
+def validation_rows(hub):
+    import pyarrow.parquet as pq
+    from huggingface_hub import hf_hub_download
+
+    path = Path(
+        hf_hub_download(
+            VALIDATION["dataset"],
+            "data/hf_export.parquet",
+            repo_type="dataset",
+            revision=VALIDATION["revision"],
+            cache_dir=hub,
+        )
+    )
+    verify(path, VALIDATION["sha256"])
+    columns = ["source", "source_id", mix.RESPONSE_COLUMN]
+    with pq.ParquetFile(path) as source:
+        return next(
+            source.iter_batches(batch_size=VALIDATION["count"], columns=columns)
+        ).to_pylist()
 
 
 def prepare(run):
@@ -40,6 +70,32 @@ def prepare(run):
     prefixes = {}
     for text in benchmark:
         prefixes.setdefault(text[:width], []).append(text)
+
+    def benchmark_overlap(text):
+        return any(
+            text.startswith(p, i)
+            for i in range(len(text) - width + 1)
+            for p in prefixes.get(text[i : i + width], ())
+        )
+
+    cache = root / "cache"
+    held, held_prompts = {}, set()
+    for row in validation_rows(hub):
+        key = f"{row['source']}:{row['source_id']}"
+        messages = row[mix.RESPONSE_COLUMN]
+        text = mix.normalized(messages[0]["content"])
+        if key in held or text in held_prompts or benchmark_overlap(text):
+            raise ValueError("Duplicate or benchmark prompt in the frozen SFT holdout")
+        held_prompts.add(text)
+        held[key] = encode_dialogue(
+            {"id": key, "messages": messages}, tokenizer, mix.SEQUENCE_LENGTH
+        )
+    validation_ids = root / "validation-ids.txt"
+    validation_ids.write_text("\n".join(held) + "\n")
+    verify(validation_ids, VALIDATION["ids_sha256"])
+    Dataset.from_list(list(held.values())).save_to_disk(cache / "val_dataset")
+    held_ids = set(held)
+    excluded_validation = []
     tokens = {"input": 0, "supervised": 0}
     shards, skipped = {}, []
 
@@ -50,11 +106,10 @@ def prepare(run):
                 key = f"{row['source']}:{row['source_id']}"
                 dialogue = {"id": key, "messages": row[mix.RESPONSE_COLUMN]}
                 text = mix.normalized(dialogue["messages"][0]["content"])
-                if any(
-                    text.startswith(p, i)
-                    for i in range(len(text) - width + 1)
-                    for p in prefixes.get(text[i : i + width], ())
-                ):
+                if key in held_ids or text in held_prompts:
+                    excluded_validation.append(key)
+                    continue
+                if benchmark_overlap(text):
                     excluded.append(key)
                     continue
                 try:
@@ -74,7 +129,6 @@ def prepare(run):
                 raise ValueError(f"Not enough usable {kind} rows")
 
     # Stream into Arrow so the full 300k mixture never lives in Python lists.
-    cache = root / "cache"
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         data = Dataset.from_generator(rows, cache_dir=tmp).shuffle(seed=mix.SEED)
         ids = list(data["id"])
@@ -91,6 +145,8 @@ def prepare(run):
         "source_shards_sha256": shards,
         "skipped_over_budget": skipped,
         "excluded_minionese": excluded,
+        "excluded_validation": excluded_validation,
+        "val_dataset_sha256": directory_hashes(cache / "val_dataset"),
         "tokens": tokens,
         "ids_sha256": digest(root / "ids.txt"),
         "dataset_sha256": directory_hashes(cache / "dataset"),
@@ -125,6 +181,7 @@ def check(run, parent):
     if any(manifest[k] != value for k, value in RECIPE.items()):
         raise ValueError("SFT cache differs from the pinned PBSFT-mix recipe")
     verify(root / "ids.txt", manifest["ids_sha256"])
+    verify(root / "validation-ids.txt", VALIDATION["ids_sha256"])
     for source in (run / "sft").glob("*/source.json"):
         if read_json(source)["cache_sha256"] != cache_hash:
             raise ValueError("SFT arms must use the same frozen cache")
