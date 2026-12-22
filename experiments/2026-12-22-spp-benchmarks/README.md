@@ -89,3 +89,14 @@ ShellCheck and bash syntax checks passed on both launchers. Ruff passed on the e
 | models/checkpoints.json | `d9b77608b2909e3dc20bcca915f8996a50d9af08ed8ed287e3e1235857a9e518` |
 | scripts/minionese-splits.json | `ff296601036d4bb6105bd53c98ad980fe0e6b689a12a1a347fed95949548b138` |
 | dispatch.txt | `d3bf96877b4e7d44b29eb7c5763f537fd54e283469ecf44e02374034e8f274df` |
+
+### Resource update on December 22
+
+At the user's request, we reduced the active array to two concurrent L40S GPUs, with four CPUs and 16 GiB of host RAM per one-GPU task. All 62 tasks were pending. These in-place overrides supersede the resource defaults above for this run.
+
+```bash
+scontrol update JobId=5370189 ArrayTaskThrottle=2
+scontrol update JobId=5370189 NumCPUs=4 CPUsPerTask=4 MinCPUsNode=4 MinMemoryNode=16384
+```
+
+Slurm rejected the initial memory argument `16G` for scontrol. The corrected value uses MiB. `scontrol show job 5370189` confirmed throttle 2 and `squeue -r -j 5370189 -h -o '%C %m %b %T'` confirmed four CPUs, 16G and one GPU for each of the 62 pending tasks. The job ID, executable revision, outputs and judging coordinator are unchanged.
