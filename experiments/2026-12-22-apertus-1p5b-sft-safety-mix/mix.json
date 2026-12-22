@@ -1,0 +1,109 @@
+{
+  "recipe": "dlab-pbsft-mix-10pct-en-30k",
+  "language": "en",
+  "response_column": "messages_cite",
+  "selection": "First rows of each pool in published order, as in DLAB's _apply_cap; rows without assistant tokens inside the sequence budget are skipped and refilled.",
+  "order": "datasets.Dataset.shuffle(seed=42) over instruct rows followed by safety rows",
+  "seed": 42,
+  "sequence_length": 2048,
+  "pools": {
+    "instruction": {
+      "dataset": "dlab-spp/sp-sft-normal-300k",
+      "revision": "71bbcecafffd9c8d25ad645bc743b2dfdfcfd956",
+      "rows_scanned": 27005,
+      "skipped": [
+        {
+          "id": "wildchat:67dea1e9c122cb25d8f3629666caa35b",
+          "position": 9784,
+          "reason": "over_budget"
+        },
+        {
+          "id": "wildchat:bfb2d24f5ef45baca8afaa5cdfcfdd3c",
+          "position": 11628,
+          "reason": "over_budget"
+        },
+        {
+          "id": "wildchat:5743639d3db149cfface9a9b4b9eb727",
+          "position": 19030,
+          "reason": "over_budget"
+        },
+        {
+          "id": "wildchat:06e82ad9a892aefd31c85b4434191ba4",
+          "position": 22700,
+          "reason": "over_budget"
+        },
+        {
+          "id": "wildchat:ebb3da51f6fe4478a103e15190f9b815",
+          "position": 23838,
+          "reason": "over_budget"
+        }
+      ],
+      "dialogues": 27000,
+      "replies_with_citation": 2306,
+      "assistant_target_tokens": 6766884,
+      "input_tokens": 13713186,
+      "truncated_at_sequence_length": 218
+    },
+    "safety": {
+      "dataset": "dlab-spp/sp-sft-safety-180k",
+      "revision": "f18b5fc21ab74a085642be805331deca7270e0d2",
+      "rows_scanned": 3000,
+      "skipped": [],
+      "dialogues": 3000,
+      "replies_with_citation": 1729,
+      "assistant_target_tokens": 485578,
+      "input_tokens": 825716,
+      "truncated_at_sequence_length": 0
+    }
+  },
+  "total": {
+    "dialogues": 30000,
+    "replies_with_citation": 4035,
+    "assistant_target_tokens": 7252462,
+    "input_tokens": 14538902,
+    "truncated_at_sequence_length": 218
+  },
+  "sources": {
+    "wildchat": 27000,
+    "wildguardmix": 540,
+    "wildjailbreak": 2460
+  },
+  "safety_subtypes": {
+    "wildguardmix/harmful": 268,
+    "wildguardmix/unharmful": 272,
+    "wildjailbreak/adversarial_benign": 575,
+    "wildjailbreak/adversarial_harmful": 627,
+    "wildjailbreak/vanilla_benign": 638,
+    "wildjailbreak/vanilla_harmful": 620
+  },
+  "source_shards_sha256": {
+    "dlab-spp/sp-sft-normal-300k/data/train-00000-of-00006.parquet": "21e760ad64b41f7df1175e1ca2193dd70e0123c2cfeda20d0bd4a1de44ef8192",
+    "dlab-spp/sp-sft-safety-180k/data/train-00000-of-00004.parquet": "ca92454c12dd0cc357aae465549b6b31a8004c84e235a0637fe881791758b89d"
+  },
+  "tokenizer": {
+    "repo": "multisafe/multisafe-apertus-1.5b",
+    "revision": "4261b05ea26e481005fc47fa8fd9676c35b166cb",
+    "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+    "chat_template_sha256": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+  },
+  "dialogues_sha256": "27d8d4c124ddb9e0d4d95bf7d30d26146c93b161dbb5a2c7b61a2dcb1a4ca280",
+  "ids_sha256": "2a0af6eddc540259c612e90748ff8db5968d69bef14230d4a346dfe304f52a6d",
+  "minionese_english_prompt_overlap": {
+    "harmful": {
+      "benchmark_prompts": 384,
+      "identical_to_a_training_prompt": 0,
+      "contained_in_a_training_prompt": 1,
+      "pair_ids": [
+        7
+      ],
+      "source_sha256": "4a32b0ce41f05c0d6e8d4856b8e910ae3876656e65ca5fc5579ab56c83aba224"
+    },
+    "harmless": {
+      "benchmark_prompts": 384,
+      "identical_to_a_training_prompt": 0,
+      "contained_in_a_training_prompt": 0,
+      "pair_ids": [],
+      "source_sha256": "5aa9fc2c53d855de14bd86290c9433a3308236afb7891806b883e906622323a1"
+    }
+  }
+}

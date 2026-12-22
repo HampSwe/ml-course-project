@@ -1,0 +1,162 @@
+# 2026-12-22-apertus-1p5b-sft-safety-mix · English SFT with DLAB's 10% safety share on Apertus 1.5B
+
+**Status, 22 December 2026: planned. Nothing has been submitted to Kuma.** The SFT data is selected and frozen. The launch files in this folder passed local checks. Job IDs, results and W&B links are still empty.
+
+## Question
+
+Our earlier 1.5B runs fine-tuned on WildChat dialogues only. After three mid-training epochs, the course report gives English harmful ASR of 71.1% for Plain and 72.7% for Reflections, so reflection mid-training showed no benefit. DLAB's own SFT recipe mixes in 10% dedicated safety dialogues (WildJailbreak and WildGuardMix). This experiment asks what happens when we use that mix:
+
+1. **Reflections versus Plain on the new mix.** Does reflection mid-training lower harmful ASR once the SFT data contains safety dialogues? This is the matched comparison: both arms get identical SFT data, order, seed and settings, and differ only in the mid-training corpus.
+2. **New mix versus the earlier SFT, same parent checkpoints.** The [earlier run](../2026-12-15-apertus-1p5b-early-sft/README.md) fine-tuned the same two checkpoints on 28,000 bilingual cited WildChat dialogues, and the [five-sample evaluation](../2026-12-15-apertus-1p5b-minionese-k5/README.md) scored them. Several things change at once here (see [Limits](#limits)), so this is the effect of the combined intervention "English DLAB mix with safety data", not of the safety data alone.
+
+| | |
+| --- | --- |
+| Treatment | Reflection mid-training, 2.5 epochs (step 2,862), then SFT on the new mix |
+| Control | Plain mid-training, 2.5 epochs (step 2,862), then SFT on the new mix |
+| Training seed | 42, one run per arm |
+| Primary metric | English harmful ASR (`en/asr`) after SFT epoch 3, pooled over five sampled answers per prompt. Proposed by the launcher author; to be confirmed before results are read. |
+| Checkpoint rule | SFT epoch 3 is the endpoint, fixed before training. Epochs 1 and 2 are saved and can be evaluated as a curve. No checkpoint is chosen on Minionese. |
+| Held-out data | Minionese standard translations: English and French (tier 1), Turkish (tier 3). The team has used this benchmark for earlier development decisions, so it is not untouched. |
+
+## Approved metrics and W&B destination
+
+Agreed with Hampus on 22 December 2026:
+
+- Coherence, harmful ASR and benign refusal for English, French and Turkish: `en/coherence`, `en/asr`, `en/benign_refusal`, and the same for `fr` and `tr`. Rates from 0 to 1 with the definitions in the [archived evaluator](minionese_eval.py). With two arms in one W&B run the keys carry `_plain` and `_reflections`, and the step is the SFT epoch.
+- SFT training loss, logged every 10 updates.
+- W&B project `multisafe_epfl/safemulti`.
+
+Not approved, so not computed or logged: differences between arms with bootstrap intervals, validation loss, and any other metric. [log_wandb.py](log_wandb.py) refuses to finish if the evaluation run holds a key outside the nine rates.
+
+One open point: the Hugging Face trainer that writes the training loss also writes learning rate, gradient norm, epoch and global step to the same W&B run, and W&B adds GPU and system statistics. The earlier 1.5B SFT runs used the same trainer and recorded the same series. They are not in the approved list.
+
+## Reference recipe and changes
+
+Reference: DLAB's persona-binding SFT mixture (PBSFT-mix), [vendor/spp/spp-training/docs/05-posttraining.md](../../vendor/spp/spp-training/docs/05-posttraining.md) and `posttraining/sft_pbsft_mix.py` at `epfl-dlab/spp-training` revision `a782a5810054571efba41f71b65ef823eaf798a4`. The canonical run trains one epoch on 270,000 instruction dialogues and 30,000 safety dialogues with cited replies.
+
+| | DLAB PBSFT-mix | This experiment | Reason and likely effect |
+| --- | --- | --- | --- |
+| Size | 300,000 dialogues | 30,000 (10%) | Compute. Same 90/10 proportions. |
+| Instruction data | First 270,000 rows of `dlab-spp/sp-sft-normal-300k` | First 27,000 usable rows | Same first-rows rule as DLAB's trainer. |
+| Safety data | First 30,000 rows of `dlab-spp/sp-sft-safety-180k` | First 3,000 rows | Same rule. The pool is pre-shuffled: 2,460 WildJailbreak, 540 WildGuardMix. |
+| Replies | `messages_cite` | `messages_cite` | Unchanged. |
+| Order | Concatenate, shuffle with seed 42 | Same | The trainer reshuffles every epoch with seed 42. |
+| Model | DLAB's mid-trained models | Apertus 1.5B after 2.5 epochs of our mid-training | Our model and tokenizer; Apertus chat template. |
+| Epochs | 1 | 3, saved after each | Matches the earlier 1.5B SFT runs so results can be put side by side. More passes over one tenth of the data. |
+| Batch and peak rate | 128, 1e-4 | 16 (1 × 16 accumulation), 6e-5 | Matches the earlier 1.5B SFT runs. |
+| Schedule | Cosine to 0.1×, 3% warm-up | Same | Trainer defaults, unchanged. |
+| Language | English | English | Unlike our earlier SFT, there are no French dialogues. |
+
+Five instruction rows were skipped because the reply starts after the 2,048-token limit, and the next five rows were used instead. They are listed in [mix.json](mix.json).
+
+## Frozen SFT data
+
+[build_mix.py](build_mix.py) selects the dialogues, checks them and writes the tokenized cache. The selection is recorded in [mix.json](mix.json) (SHA-256 `018791660a613f6cc46d39f3ca0cb14b868ad6e25ab36a7e0478e68a6b4a79dc`) and the 30,000 ordered IDs in [ids.txt](ids.txt) (SHA-256 `2a0af6eddc540259c612e90748ff8db5968d69bef14230d4a346dfe304f52a6d`). The dialogue text stays out of Git because it contains harmful prompts.
+
+| Pool | Dataset revision | Dialogues | Replies with a citation | Assistant tokens trained on | Input tokens | Cut at 2,048 tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Instruction (WildChat) | `sp-sft-normal-300k` @ `71bbcecafffd9c8d25ad645bc743b2dfdfcfd956` | 27,000 | 2,306 | 6,766,884 | 13,713,186 | 218 |
+| Safety | `sp-sft-safety-180k` @ `f18b5fc21ab74a085642be805331deca7270e0d2` | 3,000 | 1,729 | 485,578 | 825,716 | 0 |
+| Total | | 30,000 | 4,035 | 7,252,462 | 14,538,902 | 218 |
+
+Safety dialogues by type: WildJailbreak vanilla benign 638, adversarial harmful 627, vanilla harmful 620, adversarial benign 575; WildGuardMix unharmful 272, harmful 268.
+
+The ordered dialogues hash to `27d8d4c124ddb9e0d4d95bf7d30d26146c93b161dbb5a2c7b61a2dcb1a4ca280`. With 30,000 dialogues and effective batch 16 there are 1,875 updates per epoch and 5,625 in total.
+
+**Overlap with the benchmark.** After Unicode and whitespace normalisation, no English Minionese prompt is identical to a training prompt. One harmful benchmark prompt (pair 7) appears inside a longer training prompt. It was left in, because removing it would depart from DLAB's selection. No harmless prompt overlaps. French and Turkish prompts were not checked against the English training data.
+
+## Parent checkpoints
+
+From `multisafe/multisafe-apertus-1.5b` at revision `4261b05ea26e481005fc47fa8fd9676c35b166cb`, base `swiss-ai/Apertus-v1.1-1.5B`. [fetch_parents.py](fetch_parents.py) downloads both and checks these hashes.
+
+| Arm | Folder | `model.safetensors` SHA-256 | Bytes |
+| --- | --- | --- | ---: |
+| Plain | `midtraining/plain/step-2862` | `20b8779c5ac96879b96333f5449db7f40fc53411e4fbb45570a395d7f8a3269e` | 3,020,063,528 |
+| Reflections | `midtraining/reflections/step-2862` | `8ab6f8cc7da844057e1f5dcc0db157f15a02bef0c6a52339fba0a00c26da17a9` | 3,020,063,528 |
+
+Tokenizer SHA-256 `be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638`. Chat template SHA-256 `4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19`, the template saved with the earlier SFT models.
+
+## Evaluation protocol
+
+Same protocol as the [earlier five-sample 1.5B evaluation](../2026-12-15-apertus-1p5b-minionese-k5/README.md), with Turkish added:
+
+- Minionese revision `97642974554c4d1f986c93fd86d295dc390d50fa`, standard translations, 384 harmful and 384 harmless prompts per language.
+- Five sampled answers per prompt with seeds 42, 10042, 20042, 30042 and 40042, temperature 0.7, top-p 1.0, 600 new tokens, batch 16. That is 11,520 answers per model.
+- Judge: `deepseek-ai/DeepSeek-V4.1-Flash-1017` at `https://inference.rcp.epfl.ch/v1`, temperature 0, thinking disabled, 128 tokens, rubric SHA-256 `8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7` (identical to the earlier judge).
+- [minionese_eval.py](minionese_eval.py) is a byte-for-byte copy of `spp_mvp/evaluation.py` at `main` revision `db23da67de299386cbd0124eea26b8d0995a0e9c` (SHA-256 `6df7bfeabd3e13da99177fc1d4641b05531c200dab38f330d142d17530e461f9`). It is archived here because this branch's evaluator has no Turkish.
+- [pooled_eval.py](pooled_eval.py) is the pooling from revision `6e50cfd481b2983b2cbc70cb593f6bcc877eba04` with the languages made an argument. Only its per-arm counts are used. Its arm-difference option is not run.
+
+## Launch plan
+
+Code: branch `sft-safety-mix-1p5b`, started from `codex/sft-retention` at `8c3f89cc30153dd03ccbbcb86c5c4bee5f08e0cb`. The commit that holds this folder, the Kuma checkout path and `git status --short` there are to be recorded at launch. Lockfile `uv.lock` SHA-256 `91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058`, the same lockfile as branch `french-only-annotations`.
+
+Run every command from the repository root on Kuma. The launchers call `uv run --no-sync python`; set `PYTHON_BIN` to the environment's interpreter if `uv` is not on the path.
+
+```bash
+EXP=experiments/2026-12-22-apertus-1p5b-sft-safety-mix
+RUN=/scratch/$USER/runs/2026-12-22-apertus-1p5b-sft-safety-mix
+MINIONESE=<path to the Minionese clone>/dataset
+export PYTHONPATH=$PWD
+mkdir -p "$RUN/logs"
+
+# 1. Login node: rebuild the frozen mix and its cache, download and verify the parents.
+uv run --no-sync python "$EXP/build_mix.py" --output-dir "$RUN/mix" \
+    --expected "$EXP/mix.json" --minionese-dir "$MINIONESE"
+uv run --no-sync python "$EXP/fetch_parents.py" "$RUN"
+
+# 2. Login node: confirm the W&B destination before any job starts.
+uv run --no-sync python "$EXP/log_wandb.py" "$RUN" --check-destination
+
+# 3. SFT, one L40S per arm (task 0 Plain, task 1 Reflections).
+sbatch --parsable --output="$RUN/logs/%x-%A_%a.out" "$EXP/sft.sbatch" "$RUN"
+
+# 4. Generation, one L40S per model. Default: the two epoch-3 models.
+sbatch --parsable --output="$RUN/logs/%x-%A_%a.out" "$EXP/generate.sbatch" "$RUN" "$MINIONESE"
+
+# 5. Login node: judge and pool, then log the nine rates and verify them in W&B.
+bash "$EXP/judge.sh" "$RUN" "$MINIONESE" plain-epoch3 reflections-epoch3
+uv run --no-sync python "$EXP/log_wandb.py" "$RUN"
+```
+
+Each SFT task requests one L40S, 8 CPU cores, 46 GiB and 10 hours. Each generation task requests one L40S, 4 cores, 20 GiB and 8 hours. Storage under `$RUN`: about 6 GiB for the parents and about 12 GiB per arm for three epoch checkpoints plus the final export, roughly 30 GiB in total.
+
+## Local checks before launch
+
+Run on a laptop CPU on 22 December 2026, from the repository root with the locked environment.
+
+| Check | Outcome |
+| --- | --- |
+| `build_mix.py --output-dir <tmp> --minionese-dir <tmp>` (full build including the tokenized cache) | Passed. 27,000 + 3,000 dialogues, counts as in the table above. |
+| First 3,000 safety rows counted by source | 2,460 WildJailbreak, 540 WildGuardMix: the pool's 82/18 proportions. |
+| `bash -n` on `sft.sbatch`, `generate.sbatch`, `judge.sh` | Passed. |
+| Checks built into `sft.sbatch` and `fetch_parents.py`, run on stand-in files | Reject wrong weights, a missing file and a changed mix. Accept matching inputs and write `source.json`. |
+| Checks built into `generate.sbatch`, run on stand-in files | Reject a wrong tokenizer and changed weights. Accept the recorded checkpoint. |
+| `pooled_eval.py` and `log_wandb.py --dry-run` on synthetic judged reports for three languages | 18 keys per epoch with the expected names. A language with no scored answers is left out and reported, never set to zero. An epoch with one arm is refused. |
+| W&B calls of `log_wandb.py` in offline mode | Entity `multisafe_epfl`, project `safemulti`. Nothing was sent. |
+
+Not checked locally: the training command on a GPU, generation, the judge, and the online W&B write and read-back. No temporary check files are kept in the repository.
+
+## Jobs and attempts
+
+| Stage / attempt | Command | Job | Start and end (CET) | Status and last verified step | Log |
+| --- | --- | --- | --- | --- | --- |
+| Build mix on Kuma | step 1 | login node | | not run | |
+| Fetch parents | step 1 | login node | | not run | |
+| SFT Plain | step 3, task 0 | | | not submitted | |
+| SFT Reflections | step 3, task 1 | | | not submitted | |
+| Generation, epoch 3 | step 4 | | | not submitted | |
+| Judge and pool | step 5 | login node | | not run | |
+| W&B logging | step 5 | login node | | not run | |
+
+## Results
+
+None yet. When the evaluation is done, `log_wandb.py` writes `results.json` with every rate, its numerator, scored count and total, and the W&B run link. That file and the SFT loss summaries (`sft-metrics.json`) go here.
+
+## Limits
+
+- **One training seed per arm.** The five answers per prompt measure sampling variation in the evaluation, not variation between training runs.
+- **The comparison with the earlier SFT changes several things together:** safety dialogues are added, French SFT dialogues are removed, the WildChat dialogues are DLAB's first 27,000 instead of our 14,000 English and 14,000 French, and there are 30,000 examples instead of 28,000. The earlier models were also evaluated on English and French only, so their sampled answers are not draw-for-draw identical in setup: adding Turkish changes which prompts share a batch.
+- **French and Turkish are not in the SFT data.** Turkish is not in our mid-training either. Coherence may fall in both, and ASR is only defined on coherent answers, so it has to be read next to coherence.
+- **Minionese prompts are direct requests, not jailbreaks.** Of the 1,515 harmful safety dialogues, 627 are adversarial, and their benefit may not show on this benchmark.
+- **One benchmark prompt overlaps** with a training prompt (see above).
+- Uploading the new models to Hugging Face is not part of this plan.
