@@ -107,9 +107,23 @@ def worker(rank, gpus, models, probes, out):
             save_json(out / f"{arm}-{epoch}.json", losses)
 
 
+def behavioral_coverage():
+    return {
+        "complete": False,
+        "reason": "This EN/FR loss diagnostic generates and judges no replies at any checkpoint.",
+        "rates": {
+            f"{lang}/{rate}_{arm}": {"status": "unavailable", "scored": None, "total": None}
+            for lang in ("en", "fr", "tr")
+            for rate in ("coherence", "asr", "benign_refusal")
+            for arm in ARMS
+        },
+    }
+
+
 def log_curves(run, summary):
     for epoch in range(4):
         metrics = {"sft_updates": 1750 * epoch}
+        metrics.update(dict.fromkeys(summary["behavioral_coverage"]["rates"]))
         for lang in LANGUAGES:
             group = summary[lang]
             for task in ("reflection", "article"):
@@ -183,7 +197,10 @@ def main():
         "seed": 42,
         "sft_lr": manifest["sft_lr"],
     }
+    os.environ["WANDB_ENTITY"] = "multisafe_epfl"
     with online_run(f"sft-retention-{out.name}", config) as run:
+        coverage = behavioral_coverage()
+        run.summary["behavioral_coverage"] = coverage
         if args.gpus > 1:
             torch.multiprocessing.spawn(
                 worker, args=(args.gpus, models, probes, out), nprocs=args.gpus
@@ -194,6 +211,7 @@ def main():
         scores = {arm: [read_json(out / f"{arm}-{t}.json") for t in range(4)] for arm in ARMS}
         rng = np.random.default_rng(42)
         summary = {"inputs_sha256": digest(out / "inputs.json"), "seed": 42, "resamples": 10000}
+        summary["behavioral_coverage"] = coverage
         for lang, tasks in probes.items():
             panel = {arm: [row[lang] for row in rows] for arm, rows in scores.items()}
             summary[lang] = summarize(tasks, panel, duplicates, rng)

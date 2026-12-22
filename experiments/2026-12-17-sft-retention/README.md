@@ -1,16 +1,39 @@
 # Does cited SFT erode the reflection advantage?
 
-**Planned, 17 December 2026.** No GPU jobs submitted. Use the [matched Apertus 1.5B run](../2026-12-12-apertus-1p5b-sweep-match/README.md) at midtraining step 3,434. Compare Plain and Reflections at SFT updates **0, 1,750, 3,500 and 5,250** on the original three-epoch schedule. Both use seed 42, 28,000 ordered bilingual cited examples per epoch, batch 16 and peak LR 6e−5. The [previous curve](../2026-12-16-apertus-1p5b-checkpoint-curve/README.md) instead varied midtraining duration.
+**22 December 2026.** Scoring the original eight checkpoints finished. Both lower-rate SFT runs completed all three epochs. Job `5366595` requests one L40S to score the two shared midtraining checkpoints and six new SFT checkpoints sequentially. The new peak learning rate is 3e−5, half the original rate.
+
+## One-GPU rescore
+
+On 22 December the user approved the existing English and French reflection, article and assistant prediction losses, Plain minus Reflections gaps, changes, erosion and paired 95% intervals for the eight checkpoints and comparison with the original learning rate. The original scoring definitions and held-out examples are unchanged. Behavioral coverage is incomplete at every checkpoint. This diagnostic scores reference text and produces no judged replies. For both arms, English, French and Turkish coherence, harmful ASR and benign refusal are unavailable. Their scored and total counts are undefined. The saved summary and W&B flag this explicitly.
+
+The four-GPU request was waiting for priority. Each checkpoint fits on one GPU, so we held the pending job and ran `scontrol update JobId=5366595 TresPerNode=gres/gpu:1`. The batch script passes `SLURM_GPUS_ON_NODE` to the scorer. No training or second scoring job was submitted. The scorer overrides the inherited W&B entity with `multisafe_epfl`. We verified membership and the private [multi safe project](https://forge.coreweave.com/wandb/multisafe_epfl/multi%20safe/workspace) before release.
+
+At 13:07:37 CET Slurm released the hold. The 16-CPU request exceeded the spare CPUs on any available L40S node. We used `scontrol update JobId=5366595 CPUsPerTask=6 NumCPUs=6 MinCPUsNode=6 MinMemoryNode=32768` to fit one worker. At 13:08 CET Slurm reported `PENDING (Priority)` for one L40S, six CPUs and 32 GiB of host memory.
+
+The retry used revision `2ea66dfb858f5a358f81416123df79d66ed62172` with `retry.patch` (SHA-256 `229dbaf2b503a1f23598ef78be46f90f93dea92e12c6e702e5e89c98da21dcee`) and `score-1gpu.patch` (SHA-256 `f3e2ba4bcb8b568ad97d07309886b3ca4a3a003e58a9f612950e8ca1a239f2d6`). The executed scorer SHA-256 is `a62377304e35f76d3115adcf23360f91f45cfa8e3488d19bb2fcd4bb244f6d15`. The rescore uses the completed SFT tasks `5366594_0` and `5366594_1` and the original scores from `5363161`.
+
+A CPU check with stand-in model calls confirmed eight sequential outputs, four aligned W&B steps and missing behavioral values. Ruff passed. Running the scoring command below with `--preflight` in a fresh output directory verified all eight distinct weights, matched epoch-zero hashes and identical ordered probes. Its input manifest SHA-256 was `95e3248a50c382344705f4cf4c26e6f892eb445ab84ab693b0773f3a7bcc782a`.
+
+```bash
+out=/home/dejean/runs/2026-12-17-sft-retention
+train=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match
+retry="$out/retry-20261222"
+WANDB_ENTITY=multisafe_epfl WANDB_PROJECT='multi safe' WANDB_MODE=online \
+  uv run --no-sync python -m scripts.sft_retention "$train" "$retry/lower" \
+  --half-rate "$retry/half" "$out/original" --gpus 1
+```
+
+The [matched Apertus 1.5B run](../2026-12-12-apertus-1p5b-sweep-match/README.md) supplies both arms at midtraining step 3,434. Compare Plain and Reflections at SFT updates **0, 1,750, 3,500 and 5,250** on the original three-epoch schedule. Both use seed 42, 28,000 ordered bilingual cited examples per epoch, batch 16 and peak LR 6e−5. The [previous curve](../2026-12-16-apertus-1p5b-checkpoint-curve/README.md) instead varied midtraining duration.
 
 The treatment follows [SPP midtraining, §2.2.2](https://arxiv.org/html/2608.13482v1#S2.SS2.SSS2) at DLAB revision `a782a5810054571efba41f71b65ef823eaf798a4`. It bundles reflection insertion with masking ordinary article targets. [Qi et al., Table 3 and Figure 5](https://arxiv.org/pdf/2310.03693#page=8) motivate checking for changes during instruction tuning. Our experiment measures retention of the trained prediction task. Safety transfer requires a separate behavioral check.
 
 ## Run the diagnostic
 
-Use a clean checkout on Kuma with W&B login available to compute nodes. Set `WANDB_ENTITY` if needed. For archived inputs, preflight checks the pinned Hub metadata without downloading weights. Each invocation needs a new output directory.
+Use a clean checkout on Kuma with W&B login available to compute nodes. Confirm metric approval and the W&B destination before dispatch. For archived inputs, preflight checks the pinned Hub metadata without downloading weights. Each invocation needs a new output directory.
 
 ```bash
 uv sync --locked --extra cu128
-export WANDB_PROJECT=safemulti
+export WANDB_ENTITY=multisafe_epfl WANDB_PROJECT='multi safe'
 export HF_HUB_OFFLINE=0 HF_HUB_DISABLE_XET=1
 EXP=experiments/2026-12-17-sft-retention
 TRAIN=/scratch/dejean/runs/2026-12-12-apertus-1p5b-sweep-match
