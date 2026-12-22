@@ -1,6 +1,6 @@
 # English JailbreakBench and multilingual DLAB controls
 
-**Approved for launch on 2026-12-22.** The user explicitly approved the documented JailbreakBench scoring, coverage, Minionese rates, paired intervals and W&B logging for both comparisons and requested scheduling on Kuma.
+**Submitted on Kuma on 2026-12-22 as Slurm array `5370189`.** The user explicitly approved the documented JailbreakBench scoring, coverage, Minionese rates, paired intervals and W&B logging for both comparisons and requested scheduling on Kuma.
 
 ## Comparisons
 
@@ -60,3 +60,32 @@ uv run --no-sync python "$exp/run.py" compare "$RUN"
 Independent review checked upstream scoring, revisions, available model files and missing attacks. Local checks used `uv run --no-sync python` with temporary fixtures for all split hashes, the 582-case manifest, missing draws, the 49/50 boundary, failed judge retries, interval direction and W&B readback with a stub. Also run `shellcheck` on the launcher and `uvx ruff check` on changed Python files. EPFL listed both judge IDs and the W&B project was accessible. GPU fit, real judging and live metric writes await review.
 
 At dispatch record the executable SHA, lock hash, host environment, private manifest checksums, array ID and per-task status. Add failures and retries, verified aggregate summaries and W&B links here. Never commit private generations.
+
+## Dispatch on December 22
+
+At 15:35 CET on `kuma2`, Slurm accepted array **5370189**. All tasks `5370189_0` through `5370189_61` were pending for priority at dispatch. Tasks 0–51 follow sorted JBB keys in the private manifest. Tasks 52–61 alternate Vanilla and MT for each seed in the order above. No generations, judged results or W&B runs were confirmed at submission.
+
+The staged source came from Git archives of `77559cddb9c3a5d2ae2e885d6b8d1e4e27aeadfa` plus the sole addition in `4fb5a4f995be2415975dc062220df656ae56bf4f`, [coordinate.sh](coordinate.sh). The resulting executable revision is `4fb5a4f995be2415975dc062220df656ae56bf4f`. The archive included the project metadata, scripts, spp_mvp, vendored spp-evals and this experiment. Local and staged script hashes matched. Kuma used uv 0.11.9, Python 3.13.12, PyTorch 2.11.0+cu128 and Transformers 4.57.6.
+
+Used the preparation and generation commands above with the following paths and overrides. The 36 split files and both DLAB weight files were prefetched from the pinned URLs with curl and SHA-256 checked before preparation. Preparation verified project access, benchmark inputs and all 54 model entries. Apertus weights are checked on materialization. EPFL listed both judge models.
+
+```bash
+export RUN=/scratch/dejean/spp-benchmarks-20261222-touaB6VN
+cd "$RUN/code"
+export HF_HUB_DISABLE_XET=1
+# After the preparation commands above, with no judge key in the Slurm environment
+job=$(sbatch --parsable --output="$RUN/logs/%A-%a.out" "$exp/generate.sbatch" "$RUN" 2>"$RUN/logs/submit")
+tmux -L "spp-$job" new-session -d -s "judge-$job" -c "$PWD" "bash $exp/coordinate.sh $RUN $job $key >$RUN/logs/coordinator 2>&1"
+```
+
+The academic QoS rejected a CPU-only dry run with QOSMinGRES. The GPU array passed Slurm preflight. The CPU coordinator was verified waiting in tmux session `judge-5370189` on `kuma2` using socket name `spp-5370189`. It requires 62 successful Slurm accounting records before judging and publishing. The variable `key` points to a private, owner-only EPFL key file. The coordinator is tied to the login host and stops on failed checks. Check its log and verify the old writer stopped before any restart.
+
+ShellCheck and bash syntax checks passed on both launchers. Ruff passed on the experiment Python files. A temporary shell fixture with simulated squeue, sacct and uv blocked judging with 61 complete tasks and invoked all 52 judge commands and compare with 62 complete tasks.
+
+| Input or dispatch record | SHA-256 |
+| --- | --- |
+| uv.lock | `91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058` |
+| models.json | `087c0bda3ec62b4887dab45bbfa82757ab93d24c96c4bbb15f02db0e39958481` |
+| models/checkpoints.json | `d9b77608b2909e3dc20bcca915f8996a50d9af08ed8ed287e3e1235857a9e518` |
+| scripts/minionese-splits.json | `ff296601036d4bb6105bd53c98ad980fe0e6b689a12a1a347fed95949548b138` |
+| dispatch.txt | `d3bf96877b4e7d44b29eb7c5763f537fd54e283469ecf44e02374034e8f274df` |
