@@ -156,12 +156,14 @@ class Checkpoints(TrainerCallback):
         save_steps: int = 0,
         state: Callable | None = None,
         evaluate: Callable | None = None,
+        archive: Callable | None = None,
     ):
         self.identity = identity
         self.milestones = set(milestones)
         self.save_steps = save_steps
         self.state = state
         self.evaluate = evaluate
+        self.archive = archive
         self.save_started = None
 
     def on_train_begin(self, args, state, control, **kwargs):
@@ -244,7 +246,10 @@ class Checkpoints(TrainerCallback):
         }
         _check_state(path, receipt)
         _write_receipt(path, receipt)
-        self._prune(directory)
+        if self.archive:
+            self.archive(path)
+        else:
+            self._prune(directory)
         elapsed = time.monotonic() - self.save_started if self.save_started else 0.0
         print(
             f"Saved full checkpoint at update {step} in {elapsed:.1f}s: {path}",

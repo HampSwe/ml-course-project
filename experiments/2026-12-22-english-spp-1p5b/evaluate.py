@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import subprocess
 from pathlib import Path
 
 from scripts.kuma_matched_records import read_json, verify
@@ -27,6 +28,11 @@ def checkpoint(run, arm):
     sha, name = (path / "model.sha256").read_text().split()
     if name != "model.safetensors":
         raise ValueError("Expected the single-file Apertus 1.5B checkpoint")
+    if not (path / name).exists():
+        hub = Path(__file__).with_name("hub.py")
+        subprocess.run(
+            ["uv", "run", "--locked", "--script", hub, "fetch", path], check=True
+        )
     verify(path / name, sha)
     return path, sha
 

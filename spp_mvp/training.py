@@ -586,6 +586,9 @@ def train(args):
     project = configure_wandb(run_name) if args.wandb else None
     plan = json.loads((args.run_dir / "corpus.metadata.json").read_text())
     english = plan.get("recipe") == "english-spp-1p5b"
+    archive = getattr(args, "archive_script", None)
+    if archive and not english:
+        raise ValueError("Public checkpointing is only for English SPP")
     if english and (
         args.arm not in ("baseline", "en")
         or (args.arm == "en") != bool(args.reflections)
@@ -700,7 +703,7 @@ def train(args):
     identity = {
         "stage": "midtrain",
         "arm": args.arm,
-        "model": str(args.model),
+        "model": "swiss-ai/Apertus-v1.1-1.5B" if archive else str(args.model),
         "model_revision": args.model_revision,
         "base_hashes": base_hashes,
         "inputs_sha256": hashes,
@@ -949,6 +952,14 @@ def train(args):
             read_checkpoint,
         )
 
+        def publish(path):
+            import subprocess
+
+            subprocess.run(
+                ["uv", "run", "--locked", "--script", archive, "save", path],
+                check=True,
+            )
+
         trainer.add_callback(
             Checkpoints(
                 identity,
@@ -956,6 +967,7 @@ def train(args):
                 save_steps=save_steps,
                 state=checkpoint_state,
                 evaluate=evaluate_milestone if milestones else None,
+                archive=publish if archive else None,
             )
         )
         if resume:
@@ -1095,6 +1107,7 @@ def main():
     parser.add_argument("--val-compact", default=0, type=int)
     parser.add_argument("--eval-steps", type=int, nargs="+")
     parser.add_argument("--save-steps", default=0, type=int)
+    parser.add_argument("--archive-script", type=Path)
     parser.add_argument(
         "--stop-at-step", type=int, help="End an allocation at a verified checkpoint"
     )
