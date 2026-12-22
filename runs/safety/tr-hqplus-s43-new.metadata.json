@@ -1,0 +1,10 @@
+{
+  "input": "tr-hqplus-s43-220k.jsonl",
+  "input_sha256": "be21860f0ddf1a5097035b3aac7d80a546dec5fb4bb94723041aee4f3d282acb",
+  "excluded_samples": [
+    "tr-hqplus-250k.jsonl"
+  ],
+  "already_sampled": 7458,
+  "count": 212542,
+  "output_sha256": "532de110affa0071e3132bbaa18f753943b403161abbaacd94b6b614a4496266"
+}
