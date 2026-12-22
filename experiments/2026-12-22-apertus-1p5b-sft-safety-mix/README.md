@@ -140,15 +140,15 @@ Not checked locally: the training command on a GPU, generation, the judge, and t
 
 | Stage / attempt | Command | Job | Start and end (CET) | Status and last verified step | Log |
 | --- | --- | --- | --- | --- | --- |
-| Build mix on Kuma | step 1 | login node | 22 Dec | Ran; output not yet copied here. Run folder was 6.4 GiB afterwards, consistent with the data and both parents. | |
-| Fetch parents | step 1 | login node | 22 Dec | Ran; hashes not yet copied here. | |
-| SFT Plain | step 3, task 0, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_0 | submitted 22 Dec | Pending after hold and release | `$RUN/logs/sft-safety-mix-5369044_0.out` |
-| SFT Reflections | step 3, task 1, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_1 | submitted 22 Dec | Pending after hold and release | `$RUN/logs/sft-safety-mix-5369044_1.out` |
+| Build mix on Kuma | step 1 | login node `kuma1` | 22 Dec, done by 12:16 | Complete. `mix.json` on Kuma has the committed SHA-256 `0187…79dc`, so the selection is identical. Cache: 27,000 + 3,000 dialogues, 7,252,462 assistant tokens, length 2,048. Cache manifest `sft.json` SHA-256 `3590d3e369002ddcf9cd7f65a1d0b44ea1560b76010b1b0aadc0631af3cf76a1`. | |
+| Fetch parents | step 1 | login node `kuma1` | 22 Dec, done by 12:17 | Complete. `parents.json` records the pinned weight hashes `20b8779c…` (Plain) and `8ab6f8cc…` (Reflections) and the pinned tokenizer hash for both. | |
+| SFT Plain | step 3, task 0, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_0 | submitted 22 Dec 12:21:14 | Pending (Priority) at 13:38, after hold and release | `$RUN/logs/sft-safety-mix-5369044_0.out` |
+| SFT Reflections | step 3, task 1, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_1 | submitted 22 Dec 12:21:14 | Pending (Priority) at 13:38, after hold and release | `$RUN/logs/sft-safety-mix-5369044_1.out` |
 | Generation, epoch 3 | step 4 | | | not submitted | |
 | Judge and pool | step 5 | login node | | not run | |
 | W&B logging | step 5 | login node | | not run | |
 
-Execution checkout: Git worktree `~/ml-course-project-safety-mix` on Kuma at commit `e655b6d9a14463604f5ceaccdf921c744cf948c2`, using the environment of `~/ml-course-project` (same lockfile) through `PYTHON_BIN`. Run folder `/scratch/serneke/runs/2026-12-22-apertus-1p5b-sft-safety-mix`.
+Execution checkout: Git worktree `~/ml-course-project-safety-mix` on Kuma at commit `e655b6d9a14463604f5ceaccdf921c744cf948c2` with a clean `git status --short`, using the environment of `~/ml-course-project` (same lockfile) through `PYTHON_BIN`: Python 3.12.16, PyTorch 2.11.0+cu128, transformers 4.57.6, datasets 5.0.1, wandb 0.31.2. GPU type and driver are to be read from the job log. The Minionese clone is at revision `97642974554c4d1f986c93fd86d295dc390d50fa` and holds the English, French and Turkish files. Run folder `/scratch/serneke/runs/2026-12-22-apertus-1p5b-sft-safety-mix`.
 
 **W&B destination check before submission: failed.** `log_wandb.py --check-destination` reported that `multisafe_epfl/safemulti` was not visible with the W&B login made on Kuma that day. The SFT array was submitted anyway. The check only passes when the project already exists, so it cannot tell a missing team membership from a project that has not been created yet. If the account cannot write to the team, both tasks will fail when the trainer opens its W&B run. Follow-up the same day: the array was put on hold (`scontrol hold 5369044`) and the login was checked directly. Its default entity is `multisafe_epfl` and `multisafe_epfl` is among its teams, so the account has access and the failed check meant that the project `safemulti` did not exist yet. The check in `log_wandb.py` was corrected afterwards to test team membership. A listing of the team's projects returned none. The array was released (`scontrol release 5369044`) without any change. The later launcher revision `75f3b65`, which takes the project name from `WANDB_PROJECT`, was not used for this array; the Kuma worktree stays at `e655b6d` until both tasks are running.
 
