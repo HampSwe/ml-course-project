@@ -12,7 +12,35 @@ from pathlib import Path
 from transformers import TrainerCallback
 
 RECEIPT = "checkpoint.json"
-STATE_FILES = {"optimizer.pt", "scheduler.pt", "rng_state.pth"}
+
+
+def _state_files(identity):
+    world = identity.get("world_size", 1)
+    if type(world) is not int or world < 1:
+        raise ValueError("Invalid checkpoint world size")
+    rng = (
+        {"rng_state.pth"}
+        if world == 1
+        else {f"rng_state_{r}.pth" for r in range(world)}
+    )
+    return {"optimizer.pt", "scheduler.pt"} | rng
+
+
+def _check_state(path, receipt):
+    identity, files = receipt["identity"], receipt["files"]
+    required = _state_files(identity) | {"trainer_state.json", "config.json"}
+    if not required.issubset(files) or not any(
+        name.endswith(".safetensors") for name in files
+    ):
+        raise ValueError(f"Incomplete state in checkpoint receipt: {path}")
+    world = identity.get("world_size", 1)
+    if world > 1:
+        ranks = (receipt.get("state") or {}).get("ranks", [])
+        if len(ranks) != world or any(
+            not isinstance(row, dict) or row.get("rank") != rank
+            for rank, row in enumerate(ranks)
+        ):
+            raise ValueError(f"Missing or misordered rank exposure: {path}")
 
 
 def _file_record(path):
@@ -50,11 +78,7 @@ def read_checkpoint(path, identity=None):
     if identity is not None and receipt["identity"] != identity:
         raise ValueError(f"Checkpoint inputs or training settings changed: {path}")
     files = receipt["files"]
-    required = STATE_FILES | {"trainer_state.json", "config.json"}
-    if not required.issubset(files) or not any(
-        name.endswith(".safetensors") for name in files
-    ):
-        raise ValueError(f"Incomplete state in checkpoint receipt: {path}")
+    _check_state(path, receipt)
     for name, expected in files.items():
         if (
             not name
@@ -141,9 +165,22 @@ class Checkpoints(TrainerCallback):
         self.save_started = None
 
     def on_train_begin(self, args, state, control, **kwargs):
-        if args.world_size != 1 or args.save_only_model or args.save_total_limit:
+        if args.save_only_model or args.save_total_limit:
             raise ValueError(
-                "Full checkpoint callback requires one rank and no Trainer retention"
+                "Full checkpoints require optimizer state and no Trainer retention"
+            )
+        if args.world_size != self.identity.get("world_size", 1):
+            raise ValueError(
+                "Checkpoint identity does not match the training world size"
+            )
+        if args.world_size > 1 and (
+            self.state is None
+            or self.evaluate is not None
+            or args.fsdp
+            or args.deepspeed
+        ):
+            raise ValueError(
+                "Distributed checkpoints require plain DDP and per-rank exposure"
             )
         if self.save_steps < 0 or any(
             step < 1 or step > state.max_steps for step in self.milestones
@@ -163,7 +200,32 @@ class Checkpoints(TrainerCallback):
         return control
 
     def on_save(self, args, state, control, **kwargs):
-        step = state.global_step
+        if args.world_size == 1:
+            report = self.state() if self.state is not None else None
+            self._seal(args, state.global_step, report, kwargs.get("model"))
+            return control
+
+        import torch.distributed as dist
+
+        # Trainer writes one RNG file per rank and shared state only on rank zero.
+        dist.barrier()
+        error = [None]
+        try:
+            report = self.state()
+            if dist.get_rank() == 0:
+                self._seal(args, state.global_step, report, kwargs.get("model"))
+        except Exception as exc:
+            error[0] = f"{type(exc).__name__}: {exc}"
+            raise
+        finally:
+            # Do not leave peers hanging or let them continue after a failed save.
+            dist.broadcast_object_list(error, src=0)
+            dist.barrier()
+        if error[0]:
+            raise RuntimeError(f"Checkpoint sealing failed: {error[0]}")
+        return control
+
+    def _seal(self, args, step, report, model):
         directory = Path(args.output_dir)
         path = directory / f"checkpoint-{step}"
         if (path / RECEIPT).exists():
@@ -173,18 +235,14 @@ class Checkpoints(TrainerCallback):
             "step": step,
             "resume": True,
             "identity": self.identity,
-            "state": self.state() if self.state is not None else None,
+            "state": report,
             "files": {
                 p.name: _file_record(p)
                 for p in sorted(path.iterdir())
                 if p.is_file() and not p.is_symlink()
             },
         }
-        required = STATE_FILES | {"trainer_state.json", "config.json"}
-        if not required.issubset(receipt["files"]) or not any(
-            name.endswith(".safetensors") for name in receipt["files"]
-        ):
-            raise ValueError(f"Trainer did not save the required full state: {path}")
+        _check_state(path, receipt)
         _write_receipt(path, receipt)
         self._prune(directory)
         elapsed = time.monotonic() - self.save_started if self.save_started else 0.0
@@ -204,8 +262,7 @@ class Checkpoints(TrainerCallback):
                     }
                 )
         if self.evaluate is not None and step in self.milestones:
-            evaluate_checkpoint(self.evaluate, path, step, kwargs.get("model"))
-        return control
+            evaluate_checkpoint(self.evaluate, path, step, model)
 
     def _prune(self, directory):
         retained = 0
@@ -227,8 +284,9 @@ class Checkpoints(TrainerCallback):
             # Retain weights and provenance. A reader will never select a partly
             # pruned directory as resumable, even if pruning is interrupted.
             receipt["resume"] = False
-            for name in STATE_FILES:
+            state_files = _state_files(self.identity)
+            for name in state_files:
                 receipt["files"].pop(name, None)
             _write_receipt(path, receipt)
-            for name in STATE_FILES:
+            for name in state_files:
                 (path / name).unlink(missing_ok=True)

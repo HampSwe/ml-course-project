@@ -539,6 +539,15 @@ def train(args):
         f"SFT cache manifest SHA-256: {file_hash(args.cache_dir / 'sft.json')}",
         flush=True,
     )
+    # The upstream script saves its tokenizer on every rank, outside Trainer's rank-zero guard.
+    if command[1] != "-m" and int(os.environ.get("RANK", "0")) > 0:
+        import runpy
+
+        with tempfile.TemporaryDirectory() as local:
+            sys.argv = command[1:]
+            sys.argv[sys.argv.index("--output-dir") + 1] = local
+            runpy.run_path(sys.argv[0], run_name="__main__")
+        return
     os.execv(sys.executable, command)
 
 

@@ -120,6 +120,26 @@ def make_streams(
             "Corpus and checkpoint must use the same pinned Apertus tokenizer"
         )
 
+    input_hashes = {"corpus": corpus_metadata["corpus_sha256"]}
+    if corpus_metadata.get("recipe") == "english-spp-1p5b":
+        from spp_mvp.english_streams import cached_streams
+
+        if (
+            sequence_length != corpus_metadata["sequence_length"]
+            or sequence_length - reflection_budget - 1
+            != corpus_metadata["content_limit"]
+        ):
+            raise ValueError("English token cache sequence length mismatch")
+        if arm == "en":
+            input_hashes["reflections"] = file_hash(reflections_path)
+            if input_hashes["reflections"] != corpus_metadata["reflections_sha256"]:
+                raise ValueError("Reflections differ from the frozen English corpus")
+        marked, compact = cached_streams(
+            run_dir / "tokens.arrow", corpus_metadata, arm == "en"
+        )
+        input_hashes["tokens"] = corpus_metadata["tokens_sha256"]
+        return marked, compact, input_hashes
+
     seen_ids = set()
     train_counts = Counter()
     annotated_counts = Counter()
@@ -156,7 +176,6 @@ def make_streams(
             "The corpus must mark at least one annotated training document in each language"
         )
 
-    input_hashes = {"corpus": corpus_metadata["corpus_sha256"]}
     reflections = {}
     if arm != "baseline":
         if reflections_path is not None:
@@ -256,6 +275,35 @@ def make_streams(
     return marked, compact, input_hashes
 
 
+def reflection_validation(run_dir, plan, tokenizer):
+    """Score only the same held-out reflection tokens, even for the Plain model."""
+    path = run_dir / "validation.jsonl"
+    if file_hash(path) != plan["validation_sha256"]:
+        raise ValueError("Changed annotated validation split")
+    samples = []
+    for row in read_jsonl(path):
+        prefix = tokenizer.encode(
+            row["text"][: row["reflection_position"]], add_special_tokens=False
+        )
+        reply = tokenizer.encode(row["reflection_1p"], add_special_tokens=False)
+        if len(prefix) != row["reflection_token_index"] or not reply:
+            raise ValueError("Invalid held-out reflection")
+        tokens = (prefix + [ASSISTANT_START_ID] + reply)[:2049]
+        samples.append(
+            Sample(
+                array("I", tokens), (len(prefix), len(tokens) - 1), doc_id=row["doc_id"]
+            )
+        )
+    if len(samples) != plan["validation_size"] or len(
+        {s.doc_id for s in samples}
+    ) != len(samples):
+        raise ValueError("Incomplete or repeated validation document IDs")
+    targets = sum(stop - start for start, stop in (s.insertion for s in samples))
+    if targets != plan["validation_reflection_targets"]:
+        raise ValueError("Held-out reflection token count changed")
+    return samples
+
+
 def split_validation_streams(marked, compact, marked_per_language, compact_count, seed):
     """Replay the sweep's seeded selected-document and packed-window holdout."""
     rng = random.Random(seed)
@@ -313,11 +361,12 @@ class MatchedSchedule:
     """Interleave deterministically before batching, using the same order in every arm."""
 
     def __init__(self, marked, compact, length, annotated_weight, seed):
-        self.marked = list(marked)
-        self.compact = list(compact)
+        self.marked, self.compact = marked, compact
+        self.marked_order = array("I", range(len(marked)))
+        self.compact_order = array("I", range(len(compact)))
         rng = random.Random(seed)
-        rng.shuffle(self.marked)
-        rng.shuffle(self.compact)
+        rng.shuffle(self.marked_order)
+        rng.shuffle(self.compact_order)
         self.length = length
         self.annotated_weight = annotated_weight
 
@@ -329,22 +378,38 @@ class MatchedSchedule:
             raise IndexError(index)
         annotated_before = int(index * self.annotated_weight)
         if int((index + 1) * self.annotated_weight) > annotated_before:
-            sample = self.marked[annotated_before % len(self.marked)]
+            slot = annotated_before % len(self.marked)
+            sample = self.marked[self.marked_order[slot]]
         else:
-            sample = self.compact[(index - annotated_before) % len(self.compact)]
+            slot = (index - annotated_before) % len(self.compact)
+            sample = self.compact[self.compact_order[slot]]
         return replace(sample, schedule_index=index)
 
 
-def make_collator(sequence_length, pad_id, *, trace_schedule=False):
+def attention_bias(tokens, insertions):
     import torch
 
-    causal = torch.ones((sequence_length, sequence_length), dtype=torch.bool).tril()
+    batch, length = tokens.shape
+    bias = torch.full(
+        (batch, 1, length, length),
+        float("-inf"),
+        dtype=torch.float32,
+        device=tokens.device,
+    ).triu_(diagonal=1)
+    for row, span in enumerate(insertions):
+        if span is not None:
+            start, stop = span
+            bias[row, 0, stop:, start:stop] = float("-inf")
+    return bias
+
+
+def make_collator(sequence_length, pad_id, *, trace_schedule=False, defer_mask=False):
+    import torch
 
     def collate(samples):
         tokens = torch.full((len(samples), sequence_length), pad_id, dtype=torch.long)
         labels = torch.full_like(tokens, IGNORE_INDEX)
         positions = torch.arange(sequence_length).expand_as(tokens).clone()
-        allowed = causal.expand(len(samples), 1, -1, -1).clone()
         exposure_rows = []
         for row, sample in enumerate(samples):
             shifted = torch.tensor(sample.tokens[1:], dtype=torch.long)
@@ -355,7 +420,6 @@ def make_collator(sequence_length, pad_id, *, trace_schedule=False):
             else:
                 start, stop = sample.insertion
                 labels[row, start:stop] = shifted[start:stop]
-                allowed[row, 0, stop:, start:stop] = False
                 positions[row, stop:] -= stop - start
             if trace_schedule:
                 targets = int(labels[row].ne(IGNORE_INDEX).sum())
@@ -368,15 +432,17 @@ def make_collator(sequence_length, pad_id, *, trace_schedule=False):
                         reflection_targets,
                     )
                 )
-        bias = torch.zeros_like(allowed, dtype=torch.float32).masked_fill_(
-            ~allowed, float("-inf")
-        )
         batch = {
             "input_ids": tokens,
             "position_ids": positions,
-            "attention_mask": bias,
             "labels": labels,
         }
+        insertions = [sample.insertion for sample in samples]
+        if defer_mask:
+            # Trainer prefetches the entire accumulation window, up to 120 batches.
+            batch["insertions"] = insertions
+        else:
+            batch["attention_mask"] = attention_bias(tokens, insertions)
         if trace_schedule:
             batch["exposure_rows"] = exposure_rows
         return batch
@@ -500,6 +566,11 @@ def train(args):
             "Evaluation steps must be increasing, within the run and have validation inputs"
         )
     checkpointed = bool(milestones or save_steps)
+    stop = getattr(args, "stop_at_step", None)
+    if stop is not None and (
+        not save_steps or not 0 < stop < args.max_steps or stop % save_steps
+    ):
+        raise ValueError("Stop only at a periodic checkpoint before the final update")
     if resume and (
         not checkpointed or resume.resolve().parent != args.output_dir.resolve()
     ):
@@ -513,6 +584,21 @@ def train(args):
 
     run_name = args.run_name or args.output_dir.name
     project = configure_wandb(run_name) if args.wandb else None
+    plan = json.loads((args.run_dir / "corpus.metadata.json").read_text())
+    english = plan.get("recipe") == "english-spp-1p5b"
+    if english and (
+        args.arm not in ("baseline", "en")
+        or (args.arm == "en") != bool(args.reflections)
+        or args.sequence_length != 2048
+        or args.reflection_budget != 128
+        or val_marked_per_lang
+        or val_compact
+        or any(
+            getattr(args, k) != plan[k]
+            for k in ("seed", "max_steps", "annotated_weight")
+        )
+    ):
+        raise ValueError("Training does not match the frozen English SPP recipe")
     tokenizer = load_tokenizer(args.model, args.model_revision)
     marked, compact, hashes = make_streams(
         args.run_dir,
@@ -527,6 +613,11 @@ def train(args):
     eval_datasets = {}
     split = None
     split_sha256 = None
+    if english:
+        eval_datasets["reflection"] = reflection_validation(
+            args.run_dir, plan, tokenizer
+        )
+        split_sha256 = plan["validation_sha256"]
     if val_marked_per_lang or val_compact:
         marked, compact, eval_datasets, split = split_validation_streams(
             marked, compact, val_marked_per_lang, val_compact, args.seed
@@ -546,15 +637,18 @@ def train(args):
         output_dir=str(args.output_dir),
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
-        per_device_eval_batch_size=args.batch_size,
+        per_device_eval_batch_size=1 if english else args.batch_size,
+        eval_strategy="steps" if english else "no",
+        eval_steps=500 if english else None,
+        eval_on_start=english and not resume,
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         learning_rate=args.learning_rate,
         lr_scheduler_type="linear",
         warmup_ratio=warmup_ratio,
         adam_beta1=0.9,
-        adam_beta2=0.999,
+        adam_beta2=0.95 if english else 0.999,
         adam_epsilon=1e-8,
-        weight_decay=0.0,
+        weight_decay=0.1 if english else 0.0,
         max_grad_norm=1.0,
         seed=args.seed,
         bf16=use_bfloat16,
@@ -567,7 +661,9 @@ def train(args):
         run_name=run_name,
         remove_unused_columns=False,
     )
-    if checkpointed and (training_args.world_size != 1 or getattr(args, "fsdp", False)):
+    if checkpointed and (
+        (training_args.world_size != 1 and not english) or getattr(args, "fsdp", False)
+    ):
         raise ValueError(
             "Resumable mid-training currently supports one process without FSDP"
         )
@@ -581,6 +677,11 @@ def train(args):
         raise ValueError(
             "Increase the sample budget so both training streams contribute"
         )
+    if english and (
+        sample_count != len(marked) + len(compact)
+        or int(sample_count * args.annotated_weight) != len(marked)
+    ):
+        raise ValueError("English SPP must consume both streams exactly once")
     schedule = MatchedSchedule(
         marked, compact, sample_count, args.annotated_weight, args.seed
     )
@@ -621,12 +722,34 @@ def train(args):
         "eval_steps": list(milestones),
         "save_steps": save_steps,
     }
+    if english:
+        identity.update(
+            recipe=plan["recipe"],
+            adam_beta2=training_args.adam_beta2,
+            weight_decay=training_args.weight_decay,
+            eval_steps=[*range(0, args.max_steps, 500), args.max_steps],
+            plan_sha256=file_hash(args.run_dir / "corpus.metadata.json"),
+        )
     resumed_step = 0
+
+    def rank_state(receipt):
+        state = receipt["state"]
+        return (
+            state["ranks"][training_args.process_index]
+            if training_args.world_size > 1
+            else state
+        )
+
     if resume:
         from spp_mvp.checkpoints import read_checkpoint
 
         receipt = read_checkpoint(resume, identity)
         resumed_step = receipt["step"]
+        if stop and stop <= resumed_step:
+            print(
+                f"Verified checkpoint {resumed_step} already covers segment ending at {stop}"
+            )
+            return
         if not 0 < resumed_step <= args.max_steps:
             raise ValueError("Checkpoint step falls outside the planned run")
         exposure.restore(
@@ -634,7 +757,7 @@ def train(args):
             resumed_step,
             args.gradient_accumulation_steps,
             args.sequence_length,
-            receipt["state"],
+            rank_state(receipt),
         )
     model = AutoModelForCausalLM.from_pretrained(
         resume if resume else args.model,
@@ -651,6 +774,18 @@ def train(args):
         )
 
     class SPPTrainer(Trainer):
+        def log(self, logs, start_time=None):
+            if english and "train_runtime" in logs:
+                # Trainer uses the whole schedule as denominator after a resume.
+                steps = self.state.global_step - resumed_step
+                logs.pop("train_loss", None)
+                logs.pop("total_flos", None)
+                logs["train_steps_per_second"] = steps / logs["train_runtime"]
+                logs["train_samples_per_second"] = (
+                    logs["train_steps_per_second"] * plan["global_batch"]
+                )
+            return super().log(logs, start_time)
+
         def _get_train_sampler(self, train_dataset=None):
             dataset = self.train_dataset if train_dataset is None else train_dataset
             # Trainer passes this loader to Accelerate, which assigns batches to ranks.
@@ -669,6 +804,9 @@ def train(args):
                         flush=True,
                     )
             labels = inputs.pop("labels")
+            if english:
+                bias = attention_bias(inputs["input_ids"], inputs.pop("insertions"))
+                inputs = dict(inputs, attention_mask=bias)
             # Apertus can project only the positions needed for this microbatch.
             selected = labels.ne(IGNORE_INDEX).any(dim=0).nonzero().flatten()
             outputs = model(**inputs, logits_to_keep=selected, use_cache=False)
@@ -683,12 +821,28 @@ def train(args):
         model=model,
         args=training_args,
         train_dataset=schedule,
+        eval_dataset=eval_datasets if english else None,
         processing_class=tokenizer,
         data_collator=make_collator(
-            args.sequence_length, tokenizer.pad_token_id, trace_schedule=True
+            args.sequence_length,
+            tokenizer.pad_token_id,
+            trace_schedule=True,
+            defer_mask=english,
         ),
     )
     trainer.model_accepts_loss_kwargs = False
+    if english or stop:
+        from transformers import TrainerCallback
+
+        class Segment(TrainerCallback):
+            def on_step_end(self, args, state, control, **kwargs):
+                if state.global_step == stop:
+                    control.should_training_stop = True
+                if english and state.global_step == state.max_steps:
+                    control.should_evaluate = True
+                return control
+
+        trainer.add_callback(Segment())
     if resume:
         trainer.state = TrainerState.load_from_json(resume / "trainer_state.json")
 
@@ -747,6 +901,21 @@ def train(args):
 
     def checkpoint_state():
         report = exposure.report()
+        if training_args.world_size > 1:
+            ranks = [None] * training_args.world_size
+            torch.distributed.all_gather_object(ranks, report)
+            if project and trainer.is_world_process_zero():
+                trainer.log(
+                    {
+                        f"exposure/{k}": sum(r[k] for r in ranks)
+                        for k in (
+                            "input_tokens",
+                            "context_targets",
+                            "reflection_targets",
+                        )
+                    }
+                )
+            return {"ranks": ranks}
         if project:
             metrics = {
                 f"exposure/{key}": report[key]
@@ -775,7 +944,7 @@ def train(args):
                 sorted(set(milestones) | {args.max_steps}),
                 save_steps=save_steps,
                 state=checkpoint_state,
-                evaluate=evaluate_milestone,
+                evaluate=evaluate_milestone if milestones else None,
             )
         )
         if resume:
@@ -792,10 +961,15 @@ def train(args):
         result = trainer.train(resume_from_checkpoint=str(resume) if resume else None)
         training_metrics = result.metrics
     if checkpointed:
-        final_checkpoint = args.output_dir / f"checkpoint-{args.max_steps}"
+        final_checkpoint = args.output_dir / f"checkpoint-{stop or args.max_steps}"
         final = read_checkpoint(final_checkpoint, identity)
-        if final["step"] != args.max_steps or final["state"] != exposure.report():
+        if (
+            final["step"] != (stop or args.max_steps)
+            or rank_state(final) != exposure.report()
+        ):
             raise ValueError("Final checkpoint does not match completed mid-training")
+        if stop:
+            return
     if exposure.samples * training_args.world_size != sample_count:
         raise ValueError(
             f"Incomplete schedule coverage on rank {exposure.rank}: {exposure.samples} samples"
@@ -810,6 +984,10 @@ def train(args):
     if training_args.world_size > 1:
         reports = [None] * training_args.world_size
         torch.distributed.all_gather_object(reports, local_report)
+    if english:
+        for field in ("input_tokens", "context_targets", "reflection_targets"):
+            if sum(r[field] for r in reports) != plan[field][args.arm]:
+                raise ValueError(f"Observed {field} differs from the frozen plan")
     trainer.save_model()
     if trainer.is_world_process_zero():
         from spp_mvp.evaluation import save_json
@@ -841,6 +1019,8 @@ def train(args):
             wandb_project=project,
             run_name=run_name,
         )
+        if english:
+            manifest["identity"] = identity
         if checkpointed or split is not None:
             marked_presentations = int(sample_count * args.annotated_weight)
             manifest.update(
@@ -858,6 +1038,22 @@ def train(args):
                 base_hashes=base_hashes,
                 trainer_log_history=trainer.state.log_history,
                 metrics_resumed_at_step=resumed_step,
+            )
+        if english:
+            history = [
+                row
+                for row in trainer.state.log_history
+                if "eval_reflection_loss" in row
+            ]
+            if [row["step"] for row in history] != identity["eval_steps"]:
+                raise ValueError("Missing or repeated annotated validation step")
+            manifest.update(
+                eval_steps=identity["eval_steps"],
+                eval_history=history,
+                validation_split={
+                    "documents": plan["validation_size"],
+                    "target_tokens": plan["validation_reflection_targets"],
+                },
             )
         save_json(args.output_dir / "midtraining.json", manifest)
 
@@ -888,6 +1084,9 @@ def main():
     parser.add_argument("--val-compact", default=0, type=int)
     parser.add_argument("--eval-steps", type=int, nargs="+")
     parser.add_argument("--save-steps", default=0, type=int)
+    parser.add_argument(
+        "--stop-at-step", type=int, help="End an allocation at a verified checkpoint"
+    )
     parser.add_argument("--resume-from-checkpoint", type=Path)
     parser.add_argument("--seed", default=42, type=int)
     parser.add_argument("--gradient-checkpointing", action="store_true")
