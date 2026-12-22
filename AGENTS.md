@@ -24,6 +24,8 @@ This project asks whether training on constitution-guided reflections changes sa
 
 ## Metric approval and W&B logging
 
+**Use W&B projects matching `multisafe_epfl/*` for every run.** Set `WANDB_ENTITY=multisafe_epfl` and `WANDB_PROJECT` to the concrete project name. The `*` stands for the project name. Verify the destination before launching or syncing a run.
+
 **Get explicit user agreement before using or changing metrics.** This applies to the nine rates below and any additional evaluation, statistical, training or development metrics. Confirm which metrics and runs the user approved before computing, logging, comparing or reporting results. A request to run a job alone does not grant approval. If approval is missing, ask before proceeding. Obtain explicit agreement for any addition, removal or change to definitions, denominators, aggregation, units or logging keys. Record the agreed scope in the experiment record.
 
 For every approved evaluation, log all nine rates to Weights & Biases (W&B) for each checkpoint and arm. Verify the values against the saved evaluation summary and link the W&B run in the experiment record.
