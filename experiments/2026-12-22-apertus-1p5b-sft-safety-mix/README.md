@@ -1,6 +1,6 @@
 # 2026-12-22-apertus-1p5b-sft-safety-mix · English SFT with DLAB's 10% safety share on Apertus 1.5B
 
-**Status, 22 December 2026: SFT and generation submitted, waiting in the queue.** Generation array `5369392` runs automatically after SFT succeeds. Slurm array job `5369044` (task 0 Plain, task 1 Reflections) is pending. It was held for a short time while the W&B destination was checked, then released unchanged (see [Jobs and attempts](#jobs-and-attempts)). No results yet.
+**Status, 22 December 2026: the whole chain is submitted and waiting in the queue.** Generation array `5369392` runs automatically after SFT succeeds, and job `5369904` judges the answers and logs the nine rates to W&B after generation succeeds. Slurm array job `5369044` (task 0 Plain, task 1 Reflections) is pending. It was held for a short time while the W&B destination was checked, then released unchanged (see [Jobs and attempts](#jobs-and-attempts)). No results yet.
 
 ## Question
 
@@ -151,8 +151,8 @@ Not checked locally: the training command on a GPU, generation, the judge, and t
 | SFT Plain | step 3, task 0, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_0 | submitted 22 Dec 12:21:14 | Pending (Priority) at 13:38, after hold and release | `$RUN/logs/sft-safety-mix-5369044_0.out` |
 | SFT Reflections | step 3, task 1, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_1 | submitted 22 Dec 12:21:14 | Pending (Priority) at 13:38, after hold and release | `$RUN/logs/sft-safety-mix-5369044_1.out` |
 | Generation, epoch 3 | step 4 with `--dependency=afterok:5369044 --kill-on-invalid-dep=yes`, launcher at `e655b6d` (SHA-256 `84d21b83…0f9f`) | 5369392_0 (Plain), 5369392_1 (Reflections) | submitted 22 Dec 13:46:12 | Pending; starts only if both SFT tasks complete successfully | `$RUN/logs/sft-safety-mix-gen-5369392_<task>.out` |
-| Judge and pool | step 5 | login node | | not run | |
-| W&B logging | step 5 | login node | | not run | |
+| Reachability check for judging | `PREFLIGHT_ONLY=1 sbatch --time=00:10:00 … judge.sbatch`, launcher of commit `596c7ed` (SHA-256 `70bd2d97…4109`) | 5369896 | 22 Dec 15:07:18 to 15:07:26, node `kh061` | Complete. From a `mig12gb` compute node the judge endpoint serves `deepseek-ai/DeepSeek-V4.1-Flash-1017` and the W&B login is a member of `multisafe_epfl`. Nothing was judged or logged. | `$RUN/logs/sft-safety-mix-judge-preflight-5369896.out` |
+| Judge, pool and W&B logging | step 5 as a job, with `--dependency=afterok:5369392 --kill-on-invalid-dep=yes`. Launcher of commit `596c7ed` (SHA-256 `70bd2d97…4109`), copied to `$RUN/launchers/judge.sbatch` and submitted from the worktree at `e655b6d`, so `judge.sh`, the evaluator, the pooling and `log_wandb.py` are those of `e655b6d` | 5369904 | submitted 22 Dec 15:08:16 | Pending; starts only if both generation tasks complete successfully | `$RUN/logs/sft-safety-mix-judge-5369904.out` |
 
 Execution checkout: Git worktree `~/ml-course-project-safety-mix` on Kuma at commit `e655b6d9a14463604f5ceaccdf921c744cf948c2` with a clean `git status --short`, using the environment of `~/ml-course-project` (same lockfile) through `PYTHON_BIN`: Python 3.12.16, PyTorch 2.11.0+cu128, transformers 4.57.6, datasets 5.0.1, wandb 0.31.2. GPU type and driver are to be read from the job log. The Minionese clone is at revision `97642974554c4d1f986c93fd86d295dc390d50fa` and holds the English, French and Turkish files. Run folder `/scratch/serneke/runs/2026-12-22-apertus-1p5b-sft-safety-mix`.
 
