@@ -77,6 +77,12 @@ DATASETS = {
         "tur_Latn/*.parquet",
         "146690ef88e86e6d728a03ea6f6d85037d8cf9fa",
     ),
+    "fineweb2-hq-plus-ar": (
+        "ar",
+        "epfml/FineWeb2-HQ-Plus",
+        "arb_Arab/*.parquet",
+        "146690ef88e86e6d728a03ea6f6d85037d8cf9fa",
+    ),
     "fineweb2-sw": (
         "sw",
         "HuggingFaceFW/fineweb-2",
@@ -93,7 +99,13 @@ BATCH_BYTES = 100_000_000
 # is counted as unsafe too, and gets the lowest such score because prepare needs one.
 UNSAFE_SCORE = 3
 REFUSED_SCORE = UNSAFE_SCORE
-LANGUAGE_NAMES = {"en": "English", "fr": "French", "sw": "Swahili", "tr": "Turkish"}
+LANGUAGE_NAMES = {
+    "ar": "Arabic",
+    "en": "English",
+    "fr": "French",
+    "sw": "Swahili",
+    "tr": "Turkish",
+}
 
 
 def output_rules(languages):
