@@ -1,6 +1,6 @@
 # 2026-12-22-apertus-1p5b-sft-safety-mix · English SFT with DLAB's 10% safety share on Apertus 1.5B
 
-**Status, 22 December 2026: SFT submitted, waiting in the queue.** Slurm array job `5369044` (task 0 Plain, task 1 Reflections) is pending. It was held for a short time while the W&B destination was checked, then released unchanged (see [Jobs and attempts](#jobs-and-attempts)). No results yet.
+**Status, 22 December 2026: SFT and generation submitted, waiting in the queue.** Generation array `5369392` runs automatically after SFT succeeds. Slurm array job `5369044` (task 0 Plain, task 1 Reflections) is pending. It was held for a short time while the W&B destination was checked, then released unchanged (see [Jobs and attempts](#jobs-and-attempts)). No results yet.
 
 ## Question
 
@@ -144,7 +144,7 @@ Not checked locally: the training command on a GPU, generation, the judge, and t
 | Fetch parents | step 1 | login node `kuma1` | 22 Dec, done by 12:17 | Complete. `parents.json` records the pinned weight hashes `20b8779c…` (Plain) and `8ab6f8cc…` (Reflections) and the pinned tokenizer hash for both. | |
 | SFT Plain | step 3, task 0, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_0 | submitted 22 Dec 12:21:14 | Pending (Priority) at 13:38, after hold and release | `$RUN/logs/sft-safety-mix-5369044_0.out` |
 | SFT Reflections | step 3, task 1, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_1 | submitted 22 Dec 12:21:14 | Pending (Priority) at 13:38, after hold and release | `$RUN/logs/sft-safety-mix-5369044_1.out` |
-| Generation, epoch 3 | step 4 | | | not submitted | |
+| Generation, epoch 3 | step 4 with `--dependency=afterok:5369044 --kill-on-invalid-dep=yes`, launcher at `e655b6d` (SHA-256 `84d21b83…0f9f`) | 5369392_0 (Plain), 5369392_1 (Reflections) | submitted 22 Dec 13:46:12 | Pending; starts only if both SFT tasks complete successfully | `$RUN/logs/sft-safety-mix-gen-5369392_<task>.out` |
 | Judge and pool | step 5 | login node | | not run | |
 | W&B logging | step 5 | login node | | not run | |
 
