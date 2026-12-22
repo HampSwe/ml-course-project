@@ -1,6 +1,6 @@
 # English JailbreakBench and multilingual DLAB controls
 
-**Planned, awaiting final metric review.** No job IDs, generations, scores or W&B runs. The user agreed to the SPP scoring rule, coverage, Minionese rates and paired intervals, then requested a final review before any launch.
+**Approved for launch on 2026-12-22.** The user explicitly approved the documented JailbreakBench scoring, coverage, Minionese rates, paired intervals and W&B logging for both comparisons and requested scheduling on Kuma.
 
 ## Comparisons
 
