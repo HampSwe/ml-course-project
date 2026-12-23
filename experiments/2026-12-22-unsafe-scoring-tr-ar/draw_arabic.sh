@@ -27,8 +27,6 @@ for seed in "$@"; do
     rm -f "$new"
     attempt=1
     while [ ! -e "$raw" ]; do
-        # A failed draw leaves its partial temporary file behind.
-        rm -f "$out"/tmp*
         if "$python" -m spp_mvp.safety sample --dataset fineweb2-hq-plus-ar \
             --count "$count" --per-group 100 --seed "$seed" --output "$raw"; then
             break
@@ -38,7 +36,10 @@ for seed in "$@"; do
             exit 1
         fi
         attempt=$((attempt + 1))
-        sleep 60
+        sleep 180
+        # A failed draw leaves its partial temporary file behind. The scorer keeps
+        # temporary files in the same folder for a moment, so only old ones go.
+        find "$out" -maxdepth 1 -name 'tmp*' -mmin +2 -delete
     done
     earlier=("$out"/ar-hqplus-s*-new.jsonl)
     "$python" "$exp/select_documents.py" new --input "$raw" \
