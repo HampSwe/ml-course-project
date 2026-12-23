@@ -1,0 +1,12 @@
+{
+  "input": "ar-hqplus-s45-raw.jsonl",
+  "input_sha256": "a320887ed9acf7d12eb03aed83942935c99e127221b6645d11705fdfa0deca01",
+  "excluded_samples": [
+    "ar-hqplus-1000.jsonl",
+    "ar-hqplus-s43-new.jsonl",
+    "ar-hqplus-s44-new.jsonl"
+  ],
+  "already_sampled": 1755,
+  "count": 48245,
+  "output_sha256": "94d4f8c976b0003e4c8497e8acc6719c8e44ce1ded712c179069a268fc14196c"
+}
