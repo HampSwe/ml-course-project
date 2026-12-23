@@ -1,6 +1,6 @@
 # More unsafe-labelled documents: Turkish to 25,000, then Arabic to 50,000
 
-**Status, 22 December 2026: the Turkish list of 25,000 is complete. Arabic documents are being drawn and scored.** Nothing from this record is used in training yet.
+**Status, 23 December 2026: the Turkish list of 25,000 is complete. Arabic documents are being drawn and scored after a failed first draw.** Nothing from this record is used in training yet.
 
 Requested by Hampus on 22 December 2026: 25,000 Turkish documents labelled unsafe in total, then 50,000 Arabic documents labelled unsafe. This is data selection only. No model is trained or evaluated here, and no reflection is written.
 
@@ -57,16 +57,22 @@ Plan written on 22 December before the first draw. About 1,040,000 documents are
 
 - Chunks of 210,000 documents, 100 per row group, seeds 43, 44, 45, 46 and 47 (the pilot used seed 42). `draw_arabic.sh` draws a chunk and keeps the documents that are neither in the pilot nor in an earlier chunk. The raw draw is deleted after filtering to save disk space; its hash stays in the metadata.
 - Drawing costs nothing and runs while the Turkish documents are scored. Scoring of Arabic starts after the Turkish scores are collected.
-- `score_arabic.py` submits the chunks in seed order and collects every earlier batch before each submission. Chunks for seeds 43 to 45 are scored whole. Later chunks are scored only as far as needed: the number submitted is the missing unsafe count divided by the unsafe share measured so far, plus 3% and 500 documents, repeated until 50,000 is reached. More seeds are added if five chunks are not enough. If the total would pass 1,390,000 documents (about $170), the run stops and Hampus decides.
-- The account accepts about 200,000 documents in processing at a time (measured on the Turkish run), so a chunk is submitted in two parts.
+- `score_arabic.py` submits the chunks in seed order and collects every earlier batch before each submission. Later chunks are scored only as far as needed: the number submitted is the missing unsafe count divided by the unsafe share measured so far, plus 3% and 500 documents, repeated until 50,000 is reached. If the total would pass 1,390,000 documents (about $170), the run stops and Hampus decides.
+- The account accepts about 200,000 documents in processing at a time (measured on the Turkish run).
 - The list of 50,000 is the pilot's 48 unsafe documents followed by the first 49,952 unsafe documents of the chunks, in seed and sample order.
 
+**Changed on 23 December after the first draw failed.** The laptop went to sleep at about 19:17 on 22 December and hibernated at 22:20. The seed 43 draw stood still at 135,502 of 210,000 documents and ended with a network error when the laptop woke at 11:44. Nothing had been sent for scoring. Since then:
+
+- The 135,502 documents written by the interrupted seed 43 draw are kept as the first chunk. They are the first 135,502 documents that the planned draw would have written (SHA-256 `cb768cfcf5c4b4fbe236d90a9273afe8b39aca9d6fbc96818d0d04f2e9258654`, all lines valid, 135,502 unique IDs, all 45 files represented). The sampler wrote no metadata file for them.
+- Later chunks hold 50,000 documents (seeds 44 to 67, more if needed), so that a sleeping laptop loses at most about 20 minutes of drawing. `draw_arabic.sh` starts a failed draw again.
+- Chunks are scored whole until 600,000 documents are submitted, instead of the first three chunks. The rest of the rule is unchanged.
+
 ```bash
-PYTHONPATH=. bash $EXP/draw_arabic.sh 43 44 45 46 47
+PYTHONPATH=. bash $EXP/draw_arabic.sh $(seq 44 67)
 python $EXP/select_documents.py unsafe --input runs/safety/ar-hqplus-1000.jsonl \
     --scores runs/safety/ar-hqplus-1000.scores.jsonl --count 48 --output runs/safety/ar-hqplus-1000.unsafe-ids.txt
 # Runs `spp_mvp.safety submit --model claude-haiku-5-5` and `collect` on each chunk.
-PYTHONPATH=. python $EXP/score_arabic.py 43 44 45 46 47
+PYTHONPATH=. python $EXP/score_arabic.py $(seq 43 67)
 ```
 
 ## Cost estimate
@@ -88,8 +94,10 @@ Prices: Haiku 5.5 at $0.10 per million input tokens and $0.50 per million output
 | Turkish documents not in the first sample | laptop | 22 Dec, 18:17 | Complete. 7,458 of the 220,000 were already in the first sample; 212,542 remain, SHA-256 `532de110affa0071e3132bbaa18f753943b403161abbaacd94b6b614a4496266`. | `runs/safety/tr-hqplus-s43-new.jsonl` |
 | Turkish scores | 20 batches, listed below | 22 Dec, 18:19 to 18:52 | Complete. 212,536 of 212,542 scored; 6 were declined by the scorer and have no score. 11,468 unsafe (5.4%, 95% interval 5.3% to 5.5%). Scores 0 to 5: 153,444, 30,084, 17,540, 7,131, 2,955, 1,382. Tokens: 301,836,354 input, 370,873,575 cached reads, 1,745 cache writes, 14,120,781 output, $20.48. The first submission stopped at 195,305 documents on the account's limit for requests in processing; the other 17,237 were submitted at 18:35 with the same command. SHA-256 `a5a899b1d8f8765358e05d19243ef78fb86d9c157578bb8e77024d83a622797c`. | `runs/safety/tr-hqplus-s43-new.scores.jsonl` (95 MB, on the laptop, not in Git yet) |
 | Turkish list of 25,000 | laptop | 22 Dec, 18:53 | Complete. The 13,828 earlier IDs (SHA-256 `fbd4025e028d679335bb28e277ebc30110af8bc8363332bf7b978069906b6ec1`) followed by the first 11,172 of the 11,468 new unsafe documents (scores 3, 4, 5: 6,947, 2,879, 1,346). 25,000 unique IDs, SHA-256 `e7e243106d1f159561cf42b0f1049cd3e20896795bf47fc8be8dd296484b89fd`. | [`runs/safety/tr-hqplus-25k.unsafe-ids.txt`](../../runs/safety/tr-hqplus-25k.unsafe-ids.txt) |
-| Arabic chunks, seeds 43 to 47 | laptop | 22 Dec, started 18:20 | Running | `runs/safety/ar-hqplus-s<seed>-new.jsonl` |
-| Arabic scores | | | Not started | |
+| Arabic chunk, seed 43, 210,000 documents | laptop | 22 Dec, 18:20 to 23 Dec, 11:44 | Failed at 135,502 documents when the laptop slept (see above). The documents written are kept: 33 were in the pilot, 135,469 remain, SHA-256 `88650cf5178e8cc10019972578294fc94e24e729fc9a16d858d026dd2dbb1692`. | `runs/safety/ar-hqplus-s43-new.jsonl` |
+| Arabic scoring driver, first start | laptop | 22 Dec, 18:57 to 23 Dec, 11:46 | Stopped by hand while waiting for the first chunk. Nothing submitted. | |
+| Arabic chunks of 50,000, seeds 44 to 67 | laptop | 23 Dec | Running | `runs/safety/ar-hqplus-s<seed>-new.jsonl` |
+| Arabic scores | | 23 Dec | Running | `runs/safety/ar-hqplus-s<seed>-new.scores.jsonl` |
 | Arabic list of 50,000 | | | Not started | |
 
 Execution: the Turkish commands run from the checkout on branch `sft-safety-mix-1p5b`, whose `spp_mvp/safety.py`, `spp_mvp/claude_scorer.py` and scoring prompt are identical to `main` at `db23da67de299386cbd0124eea26b8d0995a0e9c`. The Arabic commands run from this branch. Python 3.12.1, `anthropic` 1.17.0, `pyarrow` 26.0.1.

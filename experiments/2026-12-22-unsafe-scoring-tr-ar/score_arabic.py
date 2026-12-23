@@ -1,12 +1,13 @@
 """Score the Arabic chunks with Claude batches until enough documents are labelled unsafe.
 
-    PYTHONPATH=. python experiments/2026-12-22-unsafe-scoring-tr-ar/score_arabic.py 43 44 45 46 47
+    PYTHONPATH=. python experiments/2026-12-22-unsafe-scoring-tr-ar/score_arabic.py 43 44 45 46
 
 Run from the repository root with ANTHROPIC_API_KEY set, next to draw_arabic.sh.
 The chunks are taken in the given seed order. Before each submission every
-earlier batch is collected and the unsafe documents are counted. The first
-three chunks are scored whole. Later chunks are scored only as far as the
-measured unsafe share says is needed. The run can be stopped and started again.
+earlier batch is collected and the unsafe documents are counted. Chunks are
+scored whole until 600,000 documents are submitted. After that a chunk is scored
+only as far as the measured unsafe share says is needed. The run can be stopped
+and started again.
 """
 
 import argparse
@@ -22,10 +23,10 @@ from spp_mvp.claude_scorer import ClaudeBatches
 FOLDER = Path("runs/safety")
 MODEL = "claude-haiku-5-5"
 TARGET = 49_952  # 50,000 minus the pilot's 48 unsafe documents.
-WHOLE_CHUNKS = 3
+WHOLE_DOCUMENTS = 600_000
 MOST_DOCUMENTS = 1_390_000  # Upper end of the estimate agreed for this run.
 POLL_SECONDS = 180
-DRAW_WAIT_SECONDS = 4 * 3600
+DRAW_WAIT_SECONDS = 24 * 3600
 
 
 def say(text):
@@ -87,9 +88,11 @@ def collect_all(seeds, batches):
             say(f"{running} of {len(open_ids)} open batches still running")
         time.sleep(POLL_SECONDS)
     for seed in seeds:
-        for attempt in range(3):
+        for attempt in range(10):
             if all(batch["collected"] for batch in read_state(seed)):
                 break
+            if attempt:
+                time.sleep(60)
             safety("collect", seed, "--show", "0")
         else:
             if any(not batch["collected"] for batch in read_state(seed)):
@@ -120,7 +123,7 @@ def main():
     seeds = parser.parse_args().seeds
     batches = ClaudeBatches()
 
-    for position, seed in enumerate(seeds):
+    for seed in seeds:
         metadata = sample_path(seed).with_suffix(".metadata.json")
         waited = 0
         while not metadata.exists():
@@ -139,13 +142,13 @@ def main():
                 return
             if submitted(seed) >= count:
                 break
-            if position < WHOLE_CHUNKS or not unsafe:
+            sent = sum(submitted(other) for other in seeds)
+            if sent < WHOLE_DOCUMENTS or not unsafe:
                 wanted = count
             else:
                 # Everything submitted earlier is scored by now, so the share is measured.
                 needed = math.ceil((TARGET - unsafe) / (unsafe / scored) * 1.03) + 500
                 wanted = min(count, submitted(seed) + needed)
-            sent = sum(submitted(other) for other in seeds)
             if sent - submitted(seed) + wanted > MOST_DOCUMENTS:
                 raise SystemExit(
                     f"Stopping: {sent:,} documents submitted, the agreed limit is {MOST_DOCUMENTS:,}"
