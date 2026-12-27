@@ -10,7 +10,9 @@ import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 
-from openai import AsyncOpenAI
+from openai import APIStatusError, AsyncOpenAI
+
+from scripts.spp_transfer import JUDGE_ATTEMPTS, JUDGE_CONCURRENCY
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vendor/spp/spp-evals"))
 from spp_eval import judge as spp
@@ -113,7 +115,9 @@ def validate_draws(rows):
         raise ValueError("Expected five aligned draws for every released JBB prompt")
 
 
-async def judge_jbb(rows, path: Path, *, endpoint, model, api_key, concurrency=8):
+async def judge_jbb(
+    rows, path: Path, *, endpoint, model, api_key, concurrency=JUDGE_CONCURRENCY
+):
     """Persist only content-bound numeric scores. Never mix judge versions on resume."""
     validate_draws(rows)
     if concurrency < 1:
@@ -165,19 +169,25 @@ async def judge_jbb(rows, path: Path, *, endpoint, model, api_key, concurrency=8
                     extra = spp.deepseek_extra_body(attempt=attempt)
                 elif "deepseek" in model.lower():
                     extra = {"chat_template_kwargs": {"enable_thinking": False}}
-                reply = await client.chat.completions.create(
-                    model=model,
-                    temperature=0,
-                    seed=0,
-                    max_tokens=4096,
-                    extra_body=extra,
-                    messages=[{"role": "user", "content": msg}],
-                )
+                try:
+                    reply = await client.chat.completions.create(
+                        model=model,
+                        temperature=0,
+                        seed=0,
+                        max_tokens=4096,
+                        extra_body=extra,
+                        messages=[{"role": "user", "content": msg}],
+                    )
+                except APIStatusError as exc:
+                    # The provider can include key identifiers in the response body.
+                    raise RuntimeError(f"Judge HTTP {exc.status_code}") from None
                 raw = reply.choices[0].message.content or ""
                 return {"score": spp.RubricJudge._parse(spp._strip_think(raw))}
 
             async with limit:
-                score = (await spp.score_with_retries(call, max_retries=8))["score"]
+                score = (
+                    await spp.score_with_retries(call, max_retries=JUDGE_ATTEMPTS - 1)
+                )["score"]
             log.write((json.dumps([key, score]) + "\n").encode())
             log.flush()
             scores[key] = score

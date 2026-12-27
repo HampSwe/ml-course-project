@@ -28,6 +28,8 @@ SOURCE = "Brentkong/Minionese-Comprehensive-Benchmark-and-Mechanistic-Study-of-M
 ENDPOINT = "https://inference.rcp.epfl.ch/v1"
 JUDGE = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
 TARGET = ("multisafe_epfl", "multi safe")
+JUDGE_ATTEMPTS = 100
+JUDGE_CONCURRENCY = 4
 
 
 def destination():
@@ -103,7 +105,8 @@ def labels(folder, sha, items):
         judge_endpoint=ENDPOINT,
         labels_only=True,
         disable_judge_thinking=True,
-        concurrency=8,
+        concurrency=JUDGE_CONCURRENCY,
+        judge_attempts=JUDGE_ATTEMPTS,
     )
     output = []
     for seed in SEEDS:

@@ -100,3 +100,11 @@ scontrol update JobId=5370189 NumCPUs=4 CPUsPerTask=4 MinCPUsNode=4 MinMemoryNod
 ```
 
 Slurm rejected the initial memory argument `16G` for scontrol. The corrected value uses MiB. `scontrol show job 5370189` confirmed throttle 2 and `squeue -r -j 5370189 -h -o '%C %m %b %T'` confirmed four CPUs, 16G and one GPU for each of the 62 pending tasks. The job ID, executable revision, outputs and judging coordinator are unchanged.
+
+### Judge restart on December 27
+
+All 62 tasks of array `5370189` exited successfully by December 24 at 15:49:43 CET. The original coordinator started the first JailbreakBench checkpoint and stopped at 15:56 after nine attempts with HTTP 429. EPFL reported its 20-request parallel limit had been reached. No judge scores were persisted.
+
+On December 27 the user requested a restart with 100 total attempts. Reuse the existing generations and run only the CPU coordinator. Limit both judges to four simultaneous requests to leave room on the shared endpoint. JailbreakBench uses one initial call and 99 retries through the vendored helper. Minionese allows 100 calls for transient errors or invalid labels. Both cap each backoff delay at 60 seconds, with client retries disabled. Judge models, rubrics, metrics and logging are unchanged.
+
+Before restart, the prior writer had released the lock. The three pinned manifests passed `sha256sum -c`. The existing loaders verified all 270 saved draws against model hashes, decoding settings, prompt IDs and order. Both judge models were listed by EPFL and the online W&B destination `multisafe_epfl/multi safe` passed the project check. A temporary `uv run --no-sync python` fixture simulated HTTP 429, confirmed success on attempt 100 and exhaustion after exactly 100 calls for both judges, and checked bounded backoff, redacted error text and score reuse. Ruff, ShellCheck and `git diff --check` passed.

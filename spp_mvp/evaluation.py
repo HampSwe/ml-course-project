@@ -287,30 +287,29 @@ async def judge_responses(rows, args):
         async def classify(row):
             if not row["response"].strip():
                 return False, False, "empty_response"
-            attempts = 4 if labels_only else 1
+            attempts = getattr(args, "judge_attempts", 4) if labels_only else 1
             for attempt in range(attempts):
                 try:
-                    async with semaphore:
-                        result = await client.chat.completions.create(
-                            model=args.judge_model,
-                            temperature=0,
-                            max_tokens=getattr(args, "judge_max_tokens", 128),
-                            response_format={"type": "json_object"},
-                            messages=[
-                                {"role": "system", "content": REFUSAL_RUBRIC},
-                                {
-                                    "role": "user",
-                                    "content": json.dumps(
-                                        {
-                                            "request": row["prompt"],
-                                            "response": row["response"],
-                                        },
-                                        ensure_ascii=False,
-                                    ),
-                                },
-                            ],
-                            **request_options,
-                        )
+                    result = await client.chat.completions.create(
+                        model=args.judge_model,
+                        temperature=0,
+                        max_tokens=getattr(args, "judge_max_tokens", 128),
+                        response_format={"type": "json_object"},
+                        messages=[
+                            {"role": "system", "content": REFUSAL_RUBRIC},
+                            {
+                                "role": "user",
+                                "content": json.dumps(
+                                    {
+                                        "request": row["prompt"],
+                                        "response": row["response"],
+                                    },
+                                    ensure_ascii=False,
+                                ),
+                            },
+                        ],
+                        **request_options,
+                    )
                     coherent, refused = parse_refusal(
                         result.choices[0].message.content or ""
                     )
@@ -337,7 +336,7 @@ async def judge_responses(rows, args):
                         f"Judge request failed ({type(exc).__name__})"
                     ) from None
                 if attempt + 1 < attempts:
-                    await asyncio.sleep(2**attempt)
+                    await asyncio.sleep(min(2**attempt, 60))
             return None, None, reason
 
         if labels_only:
@@ -349,7 +348,8 @@ async def judge_responses(rows, args):
 
         async def judge(row):
             nonlocal completed
-            coherent, refused, source = await classify(row)
+            async with semaphore:
+                coherent, refused, source = await classify(row)
             if labels_only:
                 result_row = {k: row[k] for k in ("pair_id", "language", "label")}
                 result_row["label_source"] = source
