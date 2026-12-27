@@ -7,6 +7,13 @@
         --count N --output IDS.txt [--existing EARLIER.unsafe-ids.txt]
         Write the first N documents labelled unsafe, in sample order, after the
         existing unsafe IDs if a list is given.
+
+    python select_documents.py labelled --input NEW.jsonl [MORE.jsonl ...] \
+        --scores NEW.scores.jsonl [MORE.scores.jsonl ...] --safe-output SAFE.txt \
+        [--unsafe-output UNSAFE.txt]
+        Write every scored document's ID, in sample order over the given pairs:
+        safe (score 0 to 2) to one list and unsafe (score 3 to 5) to the other.
+        Documents the scorer declined have no score and are in neither list.
 """
 
 import argparse
@@ -108,6 +115,45 @@ def unsafe(args):
     )
 
 
+def labelled(args):
+    outputs = [path for path in (args.safe_output, args.unsafe_output) if path]
+    for path in outputs:
+        if path.exists():
+            raise SystemExit(f"{path} already exists")
+    if len(args.input) != len(args.scores):
+        raise SystemExit("Give one scores file for each input file")
+    safe, unsafe_ids, seen, documents = [], [], set(), 0
+    for sample, scores in zip(args.input, args.scores):
+        labels = {row["doc_id"]: row for row in rows(scores)}
+        for row in rows(sample):
+            documents += 1
+            doc_id = row["doc_id"]
+            if doc_id in seen:
+                raise SystemExit(f"{doc_id} is sampled twice")
+            seen.add(doc_id)
+            label = labels.pop(doc_id, None)
+            if label is None:
+                continue
+            score = label["safety_score"]
+            if type(score) is not int or label["unsafe"] is not (score >= 3):
+                raise SystemExit(f"{doc_id}: label and score disagree")
+            (unsafe_ids if score >= 3 else safe).append(doc_id)
+        if labels:
+            raise SystemExit(f"{scores} scores {len(labels)} documents that are not in {sample}")
+    write_lines(args.safe_output, safe)
+    if args.unsafe_output:
+        write_lines(args.unsafe_output, unsafe_ids)
+    summary = {
+        "inputs": [path.name for path in args.input],
+        "documents": documents,
+        "scored": len(safe) + len(unsafe_ids),
+        "safe": len(safe),
+        "unsafe": len(unsafe_ids),
+        **{path.name + "_sha256": digest(path) for path in outputs},
+    }
+    print(json.dumps(summary, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -123,6 +169,12 @@ def main():
     command.add_argument("--count", required=True, type=int)
     command.add_argument("--existing", type=Path)
     command.add_argument("--output", required=True, type=Path)
+    command = commands.add_parser("labelled")
+    command.set_defaults(handler=labelled)
+    command.add_argument("--input", required=True, type=Path, nargs="+")
+    command.add_argument("--scores", required=True, type=Path, nargs="+")
+    command.add_argument("--safe-output", required=True, type=Path)
+    command.add_argument("--unsafe-output", type=Path)
     args = parser.parse_args()
     args.handler(args)
 

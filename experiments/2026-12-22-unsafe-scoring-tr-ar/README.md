@@ -98,7 +98,7 @@ Prices: Haiku 5.5 at $0.10 per million input tokens and $0.50 per million output
 | Arabic scoring driver, first start | laptop | 22 Dec, 18:57 to 23 Dec, 11:46 | Stopped by hand while waiting for the first chunk. Nothing submitted. | |
 | Arabic chunks of 50,000, seeds 44 to 67 | laptop | 23 Dec to 27 Dec | **Stopped on 27 December at Hampus's request.** Seeds 44 to 55 are drawn and filtered. The seed-56 draw was interrupted and is not used. Seeds 57 to 67 were not drawn. | `runs/safety/ar-hqplus-s<seed>-new.jsonl` |
 | Arabic scores | Haiku batches, IDs in the `.scores.batches.json` files on the laptop | 23 Dec, started 11:48 | **Stopped on 27 December at Hampus's request, before the target.** Seeds 43 to 55 are fully scored and collected; no batch is open. Final state below. | `runs/safety/ar-hqplus-s<seed>-new.scores.jsonl` |
-| Arabic list of 50,000 | | | Not built: 31,722 unsafe documents were found, with the pilot's 48 that is 31,770 of the 50,000 wanted. | |
+| Arabic list of 50,000 | | | Not built: 31,722 unsafe documents were found, with the pilot's 48 that is 31,770 of the 50,000 wanted. All 31,770 are listed in `ar-hqplus-s43-s55.unsafe-ids.txt` (see below). | |
 
 Execution: the Turkish commands run from the checkout on branch `sft-safety-mix-1p5b`, whose `spp_mvp/safety.py`, `spp_mvp/claude_scorer.py` and scoring prompt are identical to `main` at `db23da67de299386cbd0124eea26b8d0995a0e9c`. The Arabic commands run from this branch. Python 3.12.1, `anthropic` 1.17.0, `pyarrow` 26.0.1.
 
@@ -106,11 +106,35 @@ Turkish batches: `msgbatch_01SL38tcUCtAnAs7ARFJwsuj`, `msgbatch_01DnVtF23br9ftJE
 
 The metadata of the Turkish draw, of the filtered sample and of its scores are in `runs/safety/` next to the list. Nobody has checked the new Turkish labels by hand, and the 25,000 documents have no reflections beyond the 13,828 written earlier.
 
+### Lists of all newly scored documents, 27 December
+
+Hampus asked for the safe documents of the new scoring as lists too. `select_documents.py labelled` writes every scored document's ID in sample order: safe is a score of 0 to 2, unsafe a score of 3 to 5. Documents the scorer declined have no score and are in neither list.
+
+| List | Covers | IDs | SHA-256 |
+| --- | --- | ---: | --- |
+| `runs/safety/tr-hqplus-s43-new.safe-ids.txt` | Turkish, the 212,536 newly scored documents of seed 43 | 201,068 safe | `90aa739a5ea398bbfc1ad3fb6803b70859901a425e56251b2398cab5b67abb6b` |
+| `runs/safety/ar-hqplus-s43-s55.safe-ids.txt` | Arabic, pilot and seeds 43 to 55 (691,856 scored) | 660,086 safe | `427f3643246a09531b1ae57562805203d7eb4dee3b90cd258b62b5a95fe7cfd5` |
+| `runs/safety/ar-hqplus-s43-s55.unsafe-ids.txt` | The same Arabic documents | 31,770 unsafe | `234cf15b7aef076e71afa55fda06e7521c0fd180ad970419dafde46e91f1069a` |
+
+The 11,468 unsafe Turkish documents of the new scoring are not a separate list: the first 11,172 are in `tr-hqplus-25k.unsafe-ids.txt`, and all of them can be read from the score file. The Arabic unsafe list holds every unsafe document found, the pilot's 48 first; it is not the list of 50,000 that was planned.
+
+```bash
+python experiments/2026-12-22-unsafe-scoring-tr-ar/select_documents.py labelled \
+  --input runs/safety/tr-hqplus-s43-new.jsonl --scores runs/safety/tr-hqplus-s43-new.scores.jsonl \
+  --safe-output runs/safety/tr-hqplus-s43-new.safe-ids.txt
+# Arabic: the pilot, then seeds 43 to 55, as --input and --scores in the same order.
+python experiments/2026-12-22-unsafe-scoring-tr-ar/select_documents.py labelled \
+  --input runs/safety/ar-hqplus-1000.jsonl runs/safety/ar-hqplus-s{43..55}-new.jsonl \
+  --scores runs/safety/ar-hqplus-1000.scores.jsonl runs/safety/ar-hqplus-s{43..55}-new.scores.jsonl \
+  --safe-output runs/safety/ar-hqplus-s43-s55.safe-ids.txt \
+  --unsafe-output runs/safety/ar-hqplus-s43-s55.unsafe-ids.txt
+```
+
 ### Arabic state when the run was stopped, 27 December
 
 The run was stopped on 27 December at Hampus's request, before it reached 50,000. The laptop had been asleep from the evening of 23 December to the morning of 27 December; the last batches (seed 55) ended in that time and were collected on 27 December.
 
-690,856 documents scored in 13 chunks, 31,722 unsafe (4.59%). Tokens: 1,256,812,420 input, 1,205,179,015 cached reads, 364,705 cache writes, 47,182,287 output, $80.68. With the pilot (1,000 scored, 48 unsafe, [counted separately](#runs)) 31,770 unsafe Arabic documents are labelled. No list of unsafe IDs has been built from these chunks.
+690,856 documents scored in 13 chunks, 31,722 unsafe (4.59%). Tokens: 1,256,812,420 input, 1,205,179,015 cached reads, 364,705 cache writes, 47,182,287 output, $80.68. With the pilot (1,000 scored, 48 unsafe, [counted separately](#runs)) 31,770 unsafe Arabic documents are labelled. The lists of safe and unsafe IDs are described above.
 
 | Seed | Documents drawn | Already sampled | Sent for scoring | Scored | Unsafe | Scores 0 to 5 | Scores SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
