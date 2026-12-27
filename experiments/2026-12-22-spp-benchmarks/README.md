@@ -108,3 +108,18 @@ All 62 tasks of array `5370189` exited successfully by December 24 at 15:49:43 C
 On December 27 the user requested a restart with 100 total attempts. Reuse the existing generations and run only the CPU coordinator. Limit both judges to four simultaneous requests to leave room on the shared endpoint. JailbreakBench uses one initial call and 99 retries through the vendored helper. Minionese allows 100 calls for transient errors or invalid labels. Both cap each backoff delay at 60 seconds, with client retries disabled. Judge models, rubrics, metrics and logging are unchanged.
 
 Before restart, the prior writer had released the lock. The three pinned manifests passed `sha256sum -c`. The existing loaders verified all 270 saved draws against model hashes, decoding settings, prompt IDs and order. Both judge models were listed by EPFL and the online W&B destination `multisafe_epfl/multi safe` passed the project check. A temporary `uv run --no-sync python` fixture simulated HTTP 429, confirmed success on attempt 100 and exhaustion after exactly 100 calls for both judges, and checked bounded backoff, redacted error text and score reuse. Ruff, ShellCheck and `git diff --check` passed.
+
+The restart began at **13:59:46 CET on December 27** on the Kuma login node `kuma1`, using executable revision `98174840461022d1cf7de055b1170f8211f3d6c2` staged in `$RUN/judge-9817484`. The staged files matched Git and the original CUDA environment lock. The existing coordinator verified all 62 successful records in `generation.psv` again and acquired the single-writer lock. No GPU jobs were submitted. The original log was preserved. The private key file is passed by path.
+
+```bash
+cd "$RUN/judge-9817484"
+export PATH="$HOME/.local/bin:$PATH" UV_PROJECT_ENVIRONMENT="$RUN/code/.venv" PYTHONUNBUFFERED=1
+exp=experiments/2026-12-22-spp-benchmarks
+log="$RUN/logs/coordinator-retry-20261227"
+tmux -L spp-5370189-r1 new-session -d -s judge-5370189-r1 -c "$PWD" \
+    "umask 077; bash '$exp/coordinate.sh' '$RUN' 5370189 '$key' >'$log' 2>&1; rc=\$?; echo \$rc > '$log.exit'; exit \$rc"
+```
+
+The coordinator processes the 52 JailbreakBench folders sequentially before the two-model Minionese comparison. Check the private log, exit code and score growth before any restart. A running coordinator alone does not establish any completed scores.
+
+At 14:02 CET the coordinator was active on task 0 with zero numeric rows saved. An independent benign request to the same EPFL judge timed out after 30 seconds. The actual JailbreakBench requests use a 120-second timeout with the configured retries. No results or W&B publications were confirmed at this check.
