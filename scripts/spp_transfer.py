@@ -134,6 +134,19 @@ def labels(folder, sha, items):
     return output
 
 
+def _coverage_matches(summary, expected):
+    # W&B can flatten this object and omit the null reason on complete coverage.
+    flat = {
+        k.removeprefix("coverage."): v
+        for k, v in summary.items()
+        if k.startswith("coverage.")
+    }
+    coverage = summary.get("coverage", flat)
+    if not isinstance(coverage, dict) or (flat and flat != coverage):
+        return False
+    return {"reason": None, **coverage} == expected
+
+
 def publish(folder, name, result, metrics):
     """Re-read the saved aggregate and verify the one logged step online."""
     import wandb
@@ -159,7 +172,7 @@ def publish(folder, name, result, metrics):
         saved = wandb.Api().run("/".join((*TARGET, ref["id"])))
         if (
             saved.config.get("summary_sha256") == digest(path)
-            and saved.summary_metrics.get("coverage") == result["coverage"]
+            and _coverage_matches(saved.summary_metrics, result["coverage"])
             and all(
                 (
                     saved.summary_metrics.get(k) is None

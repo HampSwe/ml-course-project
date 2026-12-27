@@ -123,3 +123,15 @@ tmux -L spp-5370189-r1 new-session -d -s judge-5370189-r1 -c "$PWD" \
 The coordinator processes the 52 JailbreakBench folders sequentially before the two-model Minionese comparison. Check the private log, exit code and score growth before any restart. A running coordinator alone does not establish any completed scores.
 
 At 14:02 CET the coordinator was active on task 0 with zero numeric rows saved. An independent benign request to the same EPFL judge timed out after 30 seconds. The actual JailbreakBench requests use a 120-second timeout with the configured retries. No results or W&B publications were confirmed at this check.
+
+### Resume after W&B verification stopped the first checkpoint
+
+The first retry finished scoring task 0 at 14:28 CET on December 27 and exited at 14:29 during verification. All 2,910 unique scores, the local summary and the [W&B run](https://forge.coreweave.com/wandb/multisafe_epfl/multi%20safe/runs/ay347zyb) were saved. All 19 numeric fields and the summary SHA-256 matched. The reader expected one nested coverage object. The W&B API returned all six fields as dotted keys with the correct values.
+
+The user requested a fix and restart from saved scores. Accept nested or dotted coverage on read, with an omitted null reason allowed for complete Minionese coverage. Reject inconsistent representations and changed or missing required fields. The logged fields, scoring, judge models, 100-attempt limit and four-request concurrency stay unchanged. A temporary `uv run --no-sync python` check exercised both representations, null handling, conflicting coverage, mismatched hashes and values, and receipt reuse without publishing a second run. Ruff, ShellCheck and `git diff --check` passed.
+
+| Saved task 0 artifact | SHA-256 before restart |
+| --- | --- |
+| `scores.jsonl` | `5036a9425e53e88012e8c100735fc5e7d3d4549216288d46bdc298e800f58090` |
+| `summary.json` | `9145c75819197bbcd3927593bbba9fd74e5e4c95495b58e68ceb932d09749345` |
+| `wandb.json` | `8519920d31b2f235d044902f17a1265f392761b5517cd55ce2fc304db519f278` |
