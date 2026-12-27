@@ -135,3 +135,18 @@ The user requested a fix and restart from saved scores. Accept nested or dotted 
 | `scores.jsonl` | `5036a9425e53e88012e8c100735fc5e7d3d4549216288d46bdc298e800f58090` |
 | `summary.json` | `9145c75819197bbcd3927593bbba9fd74e5e4c95495b58e68ceb932d09749345` |
 | `wandb.json` | `8519920d31b2f235d044902f17a1265f392761b5517cd55ce2fc304db519f278` |
+
+On December 27 at 14:33:39 CET, replaying task 0 with fresh judge calls and new W&B runs blocked verified the existing run `ay347zyb` online. All three file hashes above matched before and after verification. The prior coordinator had exited with code 1, the writer lock was free and the preflight found exactly 2,910 unique valid saved scores. The project access check passed for `multisafe_epfl/multi safe`.
+
+The CPU coordinator resumed on Kuma's `kuma1` login node at **14:33:49 CET** using revision `dcd5eefbc39d62e12dcf6b1a70ff409be385fe3c`. All staged source files matched Git. The original environment lock, input manifests, generation array `5370189` and run directory were reused. No GPU tasks were submitted. The launch used the same private key path as the previous attempt.
+
+```bash
+cd "$RUN/judge-dcd5eef"
+export PATH="$HOME/.local/bin:$PATH" UV_PROJECT_ENVIRONMENT="$RUN/code/.venv" PYTHONUNBUFFERED=1
+exp=experiments/2026-12-22-spp-benchmarks
+log="$RUN/logs/coordinator-coverage-20261227"
+tmux -L spp-5370189-r2 new-session -d -s judge-5370189-r2 -c "$PWD" \
+    "umask 077; bash '$exp/coordinate.sh' '$RUN' 5370189 '$key' >'$log' 2>&1; rc=\$?; echo \$rc > '$log.exit'; exit \$rc"
+```
+
+The live coordinator verified task 0 on W&B and advanced to task 1. All three task 0 hashes remained unchanged. Task 1 grew from zero to 25 and then 98 unique scores by 14:34:32 CET. A read-only check revalidated all 270 generation files and matched the saved score IDs to the prompts, responses, seeds, endpoint, judge and rubric. No duplicate or invalid scores were found. Judging is in progress. The multilingual comparison follows all 52 JailbreakBench tasks.
