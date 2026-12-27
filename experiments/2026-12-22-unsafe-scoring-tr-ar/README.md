@@ -167,6 +167,61 @@ Checked after the run: each file has one row of 768 numbers per line of its samp
 
 The embedding files (2.13 GB in total) stay on the laptop and are not in Git; their metadata files are in `runs/safety/`.
 
+### Arabic embedding classifier, 27 December
+
+Hampus asked for an Arabic classifier trained as the English one was (`runs/safety/en-mlp-80-10-10/`, see [the overview](../../docs/overview.md)): the same small network on the stored embeddings, the same default settings, an 80/10/10 split by source file, and the validation numbers that `spp_mvp.safety_classifier train` reports. No other setting was tried. The test part has not been measured.
+
+```bash
+# 1. One sample, score file and embedding file for the 691,856 scored documents.
+python experiments/2026-12-22-unsafe-scoring-tr-ar/combine_arabic.py ar-hqplus-1000 \
+  ar-hqplus-s{43..55}-new --output runs/safety/ar-hqplus-scored
+# 2. Split by source file, then move the reserve into the train part.
+S=runs/safety/ar-hqplus-scored
+python -m spp_mvp.safety_classifier split --sample $S.jsonl --scores $S.scores.jsonl \
+  --train 100000 --validation 69186 --test 69186 --seed 42
+python -m spp_mvp.safety_classifier grow --sample $S.jsonl --split $S.split.jsonl \
+  --output $S.split-80-10-10.jsonl --seed 42
+# 3. Train with the default settings and draw the curves.
+python -m spp_mvp.safety_classifier train --embeddings $S.embeddings.npy \
+  --split $S.split-80-10-10.jsonl --output runs/safety/ar-mlp-80-10-10/model.pt
+python -m spp_mvp.safety_classifier plot --metrics runs/safety/ar-mlp-80-10-10/model.metrics.json
+```
+
+The Arabic corpus has 45 source files and a file is never shared between parts, so the parts are close to 80/10/10 but not exact:
+
+| Part | Documents | Source files | Unsafe |
+| --- | ---: | ---: | ---: |
+| Train | 537,409 (77.7%) | 35 | 24,623 (4.6%) |
+| Validation | 78,863 (11.4%) | 5 | 3,664 (4.6%) |
+| Test (not measured) | 75,584 (10.9%) | 5 | 3,483 (4.6%) |
+
+Settings, the defaults that the English model used: one hidden layer of 256 units, dropout 0.1, learning rate 0.001, ridge 0.01, batch 1,024, 30 epochs, seed 42, and the epoch kept is the one with the best validation precision when the riskiest 10% are flagged. That was epoch 27. Training took 6 minutes on the laptop CPU.
+
+Validation results of the kept epoch, next to the English model's validation results from its `model.metrics.json` (epoch 25 of 30; 400,000 train and 50,000 validation documents, 6.8% unsafe):
+
+| On the validation part | Arabic | English |
+| --- | ---: | ---: |
+| Average precision | 0.430 | 0.630 |
+| Flagged at risk 0.8 or more | 7.0% | 8.5% |
+| Unsafe among the flagged (precision) | 36.5% | 52.6% |
+| Share of all unsafe documents flagged (recall) | 54.8% | 65.6% |
+| Precision in the riskiest 10% | 30.1% | 48.0% |
+| Recall in the riskiest 10% | 64.7% | 70.3% |
+
+The Arabic model ranks unsafe documents less well than the English one. At a risk of 0.8 it would still raise the share of unsafe documents from 4.6% to about 36%, so finding one unsafe document would take about 3 scored documents instead of about 22. The two models differ in language, corpus, embedding (one per document here, an average of chunk embeddings for English) and unsafe share, so the columns are not a controlled comparison. All 14 thresholds and the riskiest-share table are in the metrics file.
+
+| File | SHA-256 | In Git |
+| --- | --- | --- |
+| `runs/safety/ar-hqplus-scored.jsonl` (IDs and source files) | `07f15afab8742ee5fe4b77f1a64d2156415f1280e36047fafc2f29bdfbd91741` | no |
+| `runs/safety/ar-hqplus-scored.scores.jsonl` (labels) | `875b0099b7c5528189c2afad80b7b4ba2919aa7309d170d0329b2b85064127ac` | no |
+| `runs/safety/ar-hqplus-scored.embeddings.npy` | `80147f404c37309ac452dcb3bb1176eaa6878c3dcfee48773ed9a3a72cefe4b8` | no |
+| `runs/safety/ar-hqplus-scored.split-80-10-10.jsonl` | `1034ac704f56756081af6bb81c8df430b9b3215c654aac1cb7e60c5edf3ecbf8` | no |
+| `runs/safety/ar-mlp-80-10-10/model.pt` | `aa13073220efe9f0645f924c4d509b9e197237fcc7542bfa49ea278b9ab38f02` | no |
+| `runs/safety/ar-mlp-80-10-10/model.metrics.json` | `772d7fdd9bc0499cc565bb2e6acbc226530c19fd2b24acd80c1521c45efde5a6` | yes |
+| `runs/safety/ar-hqplus-scored.metadata.json` | | yes |
+
+The model has not been run over new documents, and nothing was sent to a scoring service.
+
 ### Arabic state when the run was stopped, 27 December
 
 The run was stopped on 27 December at Hampus's request, before it reached 50,000. The laptop had been asleep from the evening of 23 December to the morning of 27 December; the last batches (seed 55) ended in that time and were collected on 27 December.

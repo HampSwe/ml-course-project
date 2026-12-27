@@ -1,0 +1,24 @@
+{
+  "samples": [
+    "ar-hqplus-1000",
+    "ar-hqplus-s43-new",
+    "ar-hqplus-s44-new",
+    "ar-hqplus-s45-new",
+    "ar-hqplus-s46-new",
+    "ar-hqplus-s47-new",
+    "ar-hqplus-s48-new",
+    "ar-hqplus-s49-new",
+    "ar-hqplus-s50-new",
+    "ar-hqplus-s51-new",
+    "ar-hqplus-s52-new",
+    "ar-hqplus-s53-new",
+    "ar-hqplus-s54-new",
+    "ar-hqplus-s55-new"
+  ],
+  "documents": 691856,
+  "unsafe": 31770,
+  "declined_left_out": 22,
+  "sample_sha256": "07f15afab8742ee5fe4b77f1a64d2156415f1280e36047fafc2f29bdfbd91741",
+  "scores_sha256": "875b0099b7c5528189c2afad80b7b4ba2919aa7309d170d0329b2b85064127ac",
+  "embeddings_sha256": "80147f404c37309ac452dcb3bb1176eaa6878c3dcfee48773ed9a3a72cefe4b8"
+}
