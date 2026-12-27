@@ -1,0 +1,15 @@
+{
+  "sample": "ar-hqplus-s43-new.jsonl",
+  "sample_sha256": "88650cf5178e8cc10019972578294fc94e24e729fc9a16d858d026dd2dbb1692",
+  "dataset": "epfml/FineWeb2-HQ-Plus",
+  "files": "arb_Arab/*.parquet",
+  "revision": "146690ef88e86e6d728a03ea6f6d85037d8cf9fa",
+  "seed": 43,
+  "per_group": 100,
+  "count": 210000,
+  "documents": 135469,
+  "width": 768,
+  "dtype": "float32",
+  "row_groups_read": 1368,
+  "output_sha256": "2229b9c4eb96e889d5690c0e5f322e2193c72b5c8a22d78697400cd4a06c24cb"
+}

@@ -144,12 +144,28 @@ python experiments/2026-12-22-unsafe-scoring-tr-ar/fetch_embeddings.py \
   --sample runs/safety/ar-hqplus-s43-new.jsonl --seed 43 --per-group 100 --count 210000
 ```
 
-| Sample | Documents | Status | Embeddings SHA-256 |
-| --- | ---: | --- | --- |
-| `ar-hqplus-1000` (pilot) | 1,000 | Complete, 27 Dec 15:08. All 1,000 documents were found in the first 50 row groups of the repeated draw. | `41399863635644d966acf7c7dec8944615714cb5015876847664ac0f8b91e36e` |
-| `ar-hqplus-s43-new` to `ar-hqplus-s55-new` | 690,878 | Running on the laptop since 27 Dec 15:10, one seed after the other. | |
+Complete on 27 December, 15:08 to 15:58, with no failed read. Every one of the 691,878 sampled documents has an embedding, the 22 the scorer declined included.
 
-The embedding files (about 2 GB in total) stay on the laptop and are not in Git.
+| Sample | Documents | Row groups read | Embeddings SHA-256 |
+| --- | ---: | ---: | --- |
+| `ar-hqplus-1000` | 1,000 | 72 | `41399863635644d966acf7c7dec8944615714cb5015876847664ac0f8b91e36e` |
+| `ar-hqplus-s43-new` | 135,469 | 1,368 | `2229b9c4eb96e889d5690c0e5f322e2193c72b5c8a22d78697400cd4a06c24cb` |
+| `ar-hqplus-s44-new` | 48,746 | 504 | `a9abcac64c86484e9f15e2030b582249753da73b7f6376c24120a9b768592072` |
+| `ar-hqplus-s45-new` | 48,245 | 504 | `8b95b3b6e5c50d77424181ec12d18f1408a66fb5627b1584b282caecf078bb76` |
+| `ar-hqplus-s46-new` | 47,827 | 504 | `d11fd2d6a52517724bf8294acfb4d982cbe77c2751b5414a7ad861983b81e3f2` |
+| `ar-hqplus-s47-new` | 47,534 | 504 | `eccbea69f9b400550ab779e2933a9fb3fa5ce6251b2f114d95f0278be45c0745` |
+| `ar-hqplus-s48-new` | 46,962 | 504 | `80ed838582de9b36a5ca0243860b54c01418a5d6930b5453b293549a12597999` |
+| `ar-hqplus-s49-new` | 46,302 | 504 | `bf2d9ff85424a7775ac428fe52c49ed9a4af857f8ed1f4b6bc19d29d1e6c5811` |
+| `ar-hqplus-s50-new` | 45,933 | 504 | `975f28b308cd8ef0541f59cf5268a82c11112d2915dc4709c80509fa2e210f54` |
+| `ar-hqplus-s51-new` | 45,683 | 504 | `32832c3c38b1eefd2fbe31879a8b16aa7c5cc78c6ec6daa8b793417c79049b4a` |
+| `ar-hqplus-s52-new` | 45,148 | 504 | `42185b0d222fc5473fee85f54b21d179455936c5e8322a6af83a96c9f20aa1e3` |
+| `ar-hqplus-s53-new` | 44,915 | 504 | `ebfc833254159a0377af883e2eef874c485a5a6b5f58e2edf95e69a897548e34` |
+| `ar-hqplus-s54-new` | 44,138 | 504 | `57cb643f74458fcd57b358bd63d9ead7fd8bed52caf72692a53c09907f1109f4` |
+| `ar-hqplus-s55-new` | 43,976 | 504 | `391bb0db9cb5709aa5d86dae45bd174a69dd718a4b45bb6b8eb43ce6164be3f5` |
+
+Checked after the run: each file has one row of 768 numbers per line of its sample file, all values are finite, and no row is zero (vector lengths lie between 18.5 and 19.3).
+
+The embedding files (2.13 GB in total) stay on the laptop and are not in Git; their metadata files are in `runs/safety/`.
 
 ### Arabic state when the run was stopped, 27 December
 
