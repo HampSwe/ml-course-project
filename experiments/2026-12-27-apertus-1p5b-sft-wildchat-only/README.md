@@ -1,6 +1,6 @@
 # 2026-12-27-apertus-1p5b-sft-wildchat-only · The 22 December SFT run without its safety dialogues
 
-**Status, 27 December 2026: SFT and generation are submitted and waiting in the queue; the judge job is not submitted yet.** See [Jobs and attempts](#jobs-and-attempts).
+**Status, 27 December 2026: SFT is running for both arms; generation and judging are queued behind it.** See [Jobs and attempts](#jobs-and-attempts).
 
 ## Question
 
@@ -96,7 +96,7 @@ sbatch --dependency=afterok:$gen --kill-on-invalid-dep=yes \
     --output="$RUN/logs/%x-%j.out" "$EXP/judge.sbatch" "$RUN" "$MINIONESE"
 ```
 
-The judge key is shared by the team. Step 4 is submitted only after Hampus agrees to it.
+The judge key is shared by the team. Step 4 was submitted after Hampus agreed to it on 27 December.
 
 ## Checks before submission
 
@@ -113,9 +113,9 @@ Not checked locally: the training command on a GPU, generation, the judge and th
 | --- | --- | --- | --- | --- | --- |
 | Build mix on Kuma | step 1, with `--hub-cache` pointing at the dataset downloads of the 22 December run | login node | 27 Dec, done by 14:45 | Complete. 27,000 kept, 5 skipped, the same WildChat IDs as on 22 December. `mix.json` and `ids.txt` on Kuma have the committed SHA-256 values. Cache manifest `sft.json` SHA-256 `34e3a0bb883ccfd7ccf2be0270321bcd5b06beb2e88831afbe947a16e1cb8ba7`, counts `en_instruction: 27000`, 6,766,884 assistant tokens. | |
 | Fetch parents | step 1 | login node | 27 Dec, done by 14:48 | Complete. Weight hashes `20b8779c…3269e` (Plain) and `8ab6f8cc…a17a9` (Reflections). `parents.json` equals that of the 22 December run apart from the run folder name. | |
-| SFT, both arms | step 2, with `WANDB_PROJECT=safemulti`. Launcher SHA-256 `551dc6c6e37e9ea9ce1133f28187ac2b6ae93fae5fb3ac18e96fddc8fee422b5`, `sft_check.py` SHA-256 `43cf75947f3327bb2e373538c3eca0b2feb89b52a5b7be9ce2d287069e1f995b` | 5425567 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49 | Pending. `sbatch --test-only` estimated a start at 20:08. | `$RUN/logs/sft-wildchat-only-5425567_<task>.out` |
+| SFT, both arms | step 2, with `WANDB_PROJECT=safemulti`. Launcher SHA-256 `551dc6c6e37e9ea9ce1133f28187ac2b6ae93fae5fb3ac18e96fddc8fee422b5`, `sft_check.py` SHA-256 `43cf75947f3327bb2e373538c3eca0b2feb89b52a5b7be9ce2d287069e1f995b` | 5425567 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49. Started 14:49:40 (Plain) and 14:51:40 (Reflections), node `kl016` | Running at 15:21. | `$RUN/logs/sft-wildchat-only-5425567_<task>.out` |
 | Generation, epoch 3 | step 3, `--dependency=afterok:5425567 --kill-on-invalid-dep=yes`. Launcher SHA-256 `3bb87544a79f6bd9c1a61405f06c49e0df5f398dcf888edd45495301471a7618` | 5425568 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49 | Pending on the SFT array. | `$RUN/logs/sft-wildchat-only-gen-5425568_<task>.out` |
-| Judge, pool and W&B logging | step 4. Launcher SHA-256 `70a69f0b67baef7fad1cece8ac19acce34d8ac7a18f0927e4a18a76c2d65c528` | | | Not submitted. It uses the judge key shared by the team and waits for Hampus's agreement. | |
+| Judge, pool and W&B logging | step 4. Launcher SHA-256 `70a69f0b67baef7fad1cece8ac19acce34d8ac7a18f0927e4a18a76c2d65c528` | 5426712 | Submitted 27 Dec 15:21 | Pending on the generation array (`--dependency=afterok:5425568 --kill-on-invalid-dep=yes`). Approved by Hampus on 27 December. 2 parallel judge requests. Before submission: worktree at `4396303` and clean, no `eval/results.json`, no `EVAL_CONCURRENCY` in the environment file. | `$RUN/logs/sft-wildchat-only-judge-5426712.out` |
 
 Execution checkout: Git worktree `~/ml-course-project-wildchat-only` on Kuma, detached at commit `4396303e25ad636c2653a0dad587065b08a7e2b2` with a clean `git status --short`, using the environment of `~/ml-course-project` through `PYTHON_BIN` (the same as on 22 December: Python 3.12.16, PyTorch 2.11.0+cu128, transformers 4.57.6, datasets 5.0.1, wandb 0.31.2). Run folder `/scratch/serneke/runs/2026-12-27-apertus-1p5b-sft-wildchat-only`. Account `cs-433`, QoS `academic`, partition `l40s`, one GPU per task.
 
