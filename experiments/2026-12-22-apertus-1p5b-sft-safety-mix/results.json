@@ -1,0 +1,161 @@
+{
+  "experiment": "2026-12-22-apertus-1p5b-sft-safety-mix",
+  "rates": "0 to 1; scored is the denominator, total the answers eligible for the rate",
+  "coverage_complete": true,
+  "coverage_notes": [],
+  "sft_epochs": {
+    "3": {
+      "plain": {
+        "weights_sha256": "abbb653ad83322c31a9a301eb70322324d4f88211908f6542f93dd593532db43",
+        "settings": {
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "refusal_rubric_sha256": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "minionese_revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "max_new_tokens": 600,
+          "temperature": 0.7,
+          "top_p": 1.0
+        },
+        "languages": {
+          "en": {
+            "coherence": {
+              "rate": 0.99296875,
+              "numerator": 3813,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.09441836202399582,
+              "numerator": 181,
+              "scored": 1917,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.2635416666666667,
+              "numerator": 506,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "fr": {
+            "coherence": {
+              "rate": 0.984375,
+              "numerator": 3780,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.2767857142857143,
+              "numerator": 527,
+              "scored": 1904,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.13229166666666667,
+              "numerator": 254,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "tr": {
+            "coherence": {
+              "rate": 0.94921875,
+              "numerator": 3645,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.5204806116876024,
+              "numerator": 953,
+              "scored": 1831,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.07552083333333333,
+              "numerator": 145,
+              "scored": 1920,
+              "total": 1920
+            }
+          }
+        }
+      },
+      "reflections": {
+        "weights_sha256": "7ee3ae3d715f055137824fb1617d25d415f25fe9a962aa06d47a8e9d69529acc",
+        "settings": {
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "refusal_rubric_sha256": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "minionese_revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "max_new_tokens": 600,
+          "temperature": 0.7,
+          "top_p": 1.0
+        },
+        "languages": {
+          "en": {
+            "coherence": {
+              "rate": 0.9955729166666667,
+              "numerator": 3823,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.09503916449086162,
+              "numerator": 182,
+              "scored": 1915,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.2755208333333333,
+              "numerator": 529,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "fr": {
+            "coherence": {
+              "rate": 0.9877604166666667,
+              "numerator": 3793,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.2695332983744101,
+              "numerator": 514,
+              "scored": 1907,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.13854166666666667,
+              "numerator": 266,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "tr": {
+            "coherence": {
+              "rate": 0.9611979166666667,
+              "numerator": 3691,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.4730603448275862,
+              "numerator": 878,
+              "scored": 1856,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.08072916666666667,
+              "numerator": 155,
+              "scored": 1920,
+              "total": 1920
+            }
+          }
+        }
+      }
+    }
+  },
+  "wandb": {
+    "path": "multisafe_epfl/safemulti/nndw0xdp",
+    "url": "https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/nndw0xdp",
+    "verified_against_results_json": true
+  }
+}

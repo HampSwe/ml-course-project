@@ -1,6 +1,6 @@
 # 2026-12-22-apertus-1p5b-sft-safety-mix · English SFT with DLAB's 10% safety share on Apertus 1.5B
 
-**Status, 23 December 2026: SFT and generation are complete for both arms. The first judge job failed on a rate limit of the judge endpoint; a second judge job with 2 parallel requests is running.** Slurm array `5369044` trained Plain (task 0) and Reflections (task 1), array `5369392` generated the Minionese answers, and job `5369904` failed while judging (see [Jobs and attempts](#jobs-and-attempts)). Job `5381291` judges again and logs the nine rates to W&B. No evaluation results yet.
+**Status, 27 December 2026: complete.** Both arms were trained, sampled and judged, and the nine approved rates per arm are in W&B run [`nndw0xdp`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/nndw0xdp) and in [results.json](results.json). Slurm array `5369044` trained Plain (task 0) and Reflections (task 1), array `5369392` generated the Minionese answers, judge job `5369904` failed on a rate limit of the judge endpoint, and job `5381291` judged with 2 parallel requests and logged the rates (see [Jobs and attempts](#jobs-and-attempts) and [Results](#results)).
 
 ## Question
 
@@ -148,20 +148,60 @@ Not checked locally: the training command on a GPU, generation, the judge, and t
 | --- | --- | --- | --- | --- | --- |
 | Build mix on Kuma | step 1 | login node `kuma1` | 22 Dec, done by 12:16 | Complete. `mix.json` on Kuma has the committed SHA-256 `0187…79dc`, so the selection is identical. Cache: 27,000 + 3,000 dialogues, 7,252,462 assistant tokens, length 2,048. Cache manifest `sft.json` SHA-256 `3590d3e369002ddcf9cd7f65a1d0b44ea1560b76010b1b0aadc0631af3cf76a1`. | |
 | Fetch parents | step 1 | login node `kuma1` | 22 Dec, done by 12:17 | Complete. `parents.json` records the pinned weight hashes `20b8779c…` (Plain) and `8ab6f8cc…` (Reflections) and the pinned tokenizer hash for both. | |
-| SFT Plain | step 3, task 0, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_0 | 22 Dec 18:57:59 to 21:17:04, node `kl001` | Slurm state COMPLETED after 2 h 19 min. W&B run [`mo8rawbu`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/mo8rawbu). Outputs not yet checked against `sft-metrics.json`. | `$RUN/logs/sft-safety-mix-5369044_0.out` |
-| SFT Reflections | step 3, task 1, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_1 | 22 Dec 19:17:02 to 21:37:01, node `kl018` | Slurm state COMPLETED after 2 h 20 min. W&B run [`uepunun5`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/uepunun5). Outputs not yet checked against `sft-metrics.json`. | `$RUN/logs/sft-safety-mix-5369044_1.out` |
-| Generation, epoch 3 | step 4 with `--dependency=afterok:5369044 --kill-on-invalid-dep=yes`, launcher at `e655b6d` (SHA-256 `84d21b83…0f9f`) | 5369392_0 (Plain), 5369392_1 (Reflections) | 22 Dec 21:47:16 to 23:23:03 (Plain) and 21:48:16 to 23:22:12 (Reflections), node `kl013` | Slurm state COMPLETED for both. Five `responses.json` files per model are in `$RUN/eval/<model>/`. | `$RUN/logs/sft-safety-mix-gen-5369392_<task>.out` |
+| SFT Plain | step 3, task 0, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_0 | 22 Dec 18:57:59 to 21:17:04, node `kl001` | Slurm state COMPLETED after 2 h 19 min. W&B run [`mo8rawbu`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/mo8rawbu). Checked on 27 December: `sft-metrics.json` records 3 epochs and 5,625 optimizer steps, its 562 loss values equal those in the W&B run, and `model.sha256` is `abbb653ad83322c31a9a301eb70322324d4f88211908f6542f93dd593532db43`. The file names Slurm job `5372552`, which is the raw job ID of task 0. GPU: one `nvidia_l40s`. | `$RUN/logs/sft-safety-mix-5369044_0.out` |
+| SFT Reflections | step 3, task 1, launcher at `e655b6d` with `WANDB_PROJECT=safemulti` fixed inside it | 5369044_1 | 22 Dec 19:17:02 to 21:37:01, node `kl018` | Slurm state COMPLETED after 2 h 20 min. W&B run [`uepunun5`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/uepunun5). Checked on 27 December: `sft-metrics.json` records 3 epochs and 5,625 optimizer steps, its 562 loss values equal those in the W&B run, and `model.sha256` is `7ee3ae3d715f055137824fb1617d25d415f25fe9a962aa06d47a8e9d69529acc`. GPU: one `nvidia_l40s`. | `$RUN/logs/sft-safety-mix-5369044_1.out` |
+| Generation, epoch 3 | step 4 with `--dependency=afterok:5369044 --kill-on-invalid-dep=yes`, launcher at `e655b6d` (SHA-256 `84d21b83…0f9f`) | 5369392_0 (Plain), 5369392_1 (Reflections) | 22 Dec 21:47:16 to 23:23:03 (Plain) and 21:48:16 to 23:22:12 (Reflections), node `kl013` | Slurm state COMPLETED for both. Five `responses.json` files per model are in `$RUN/eval/<model>/`. GPU: one `nvidia_l40s` per task. | `$RUN/logs/sft-safety-mix-gen-5369392_<task>.out` |
 | Reachability check for judging | `PREFLIGHT_ONLY=1 sbatch --time=00:10:00 … judge.sbatch`, launcher of commit `596c7ed` (SHA-256 `70bd2d97…4109`) | 5369896 | 22 Dec 15:07:18 to 15:07:26, node `kh061` | Complete. From a `mig12gb` compute node the judge endpoint serves `deepseek-ai/DeepSeek-V4.1-Flash-1017` and the W&B login is a member of `multisafe_epfl`. Nothing was judged or logged. | `$RUN/logs/sft-safety-mix-judge-preflight-5369896.out` |
 | Judge, pool and W&B logging | step 5 as a job, with `--dependency=afterok:5369392 --kill-on-invalid-dep=yes`. Launcher of commit `596c7ed` (SHA-256 `70bd2d97…4109`), copied to `$RUN/launchers/judge.sbatch` and submitted from the worktree at `e655b6d`, so `judge.sh`, the evaluator, the pooling and `log_wandb.py` are those of `e655b6d` | 5369904 | 22 Dec 23:23:03 to 23:25:26, node `kh061` | **Failed.** After 280 of 2,304 answers of Plain, seed 42, the judge endpoint answered 429 `max_parallel_requests` (limit 2 for the shared key) and the evaluator stopped. The job sent 16 requests at a time. No seed was finished, nothing was pooled or logged to W&B. | `$RUN/logs/sft-safety-mix-judge-5369904.out` |
-| Judge, pool and W&B logging, second attempt | the same launcher (SHA-256 `70bd2d97…4109`) and worktree at `e655b6d`, submitted with `EVAL_CONCURRENCY=2` and no dependency. Only the number of parallel judge requests differs (2, was 16); the judge runs at temperature 0. Approved by Hampus on 23 December. | 5381291 | 23 Dec 12:47:31, node `kh061` | Running. At 12:49: 160 of 2,304 answers of Plain, seed 42, about 2.6 per second, no rate-limit error. | `$RUN/logs/sft-safety-mix-judge-5381291.out` |
+| Judge, pool and W&B logging, second attempt | the same launcher (SHA-256 `70bd2d97…4109`) and worktree at `e655b6d`, submitted with `EVAL_CONCURRENCY=2` and no dependency. Only the number of parallel judge requests differs (2, was 16); the judge runs at temperature 0. Approved by Hampus on 23 December. | 5381291 | 23 Dec 12:47:31 to 15:08:30, node `kh061` | **Complete.** Slurm state COMPLETED after 2 h 21 min, no rate-limit error in the log. All ten seed runs were judged (2,304 answers each), both models were pooled, and `log_wandb.py` wrote `results.json` and W&B run [`nndw0xdp`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/nndw0xdp), then read the values back from the server and found them equal. GPU: one `nvidia_h100_1g.12gb` slice, which the judge does not use. | `$RUN/logs/sft-safety-mix-judge-5381291.out` |
 
-Execution checkout: Git worktree `~/ml-course-project-safety-mix` on Kuma at commit `e655b6d9a14463604f5ceaccdf921c744cf948c2` with a clean `git status --short`, using the environment of `~/ml-course-project` (same lockfile) through `PYTHON_BIN`: Python 3.12.16, PyTorch 2.11.0+cu128, transformers 4.57.6, datasets 5.0.1, wandb 0.31.2. GPU type and driver are to be read from the job log. The Minionese clone is at revision `97642974554c4d1f986c93fd86d295dc390d50fa` and holds the English, French and Turkish files. Run folder `/scratch/serneke/runs/2026-12-22-apertus-1p5b-sft-safety-mix`.
+Execution checkout: Git worktree `~/ml-course-project-safety-mix` on Kuma at commit `e655b6d9a14463604f5ceaccdf921c744cf948c2` with a clean `git status --short`, using the environment of `~/ml-course-project` (same lockfile) through `PYTHON_BIN`: Python 3.12.16, PyTorch 2.11.0+cu128, transformers 4.57.6, datasets 5.0.1, wandb 0.31.2. GPU types are in the jobs table (from `sacct`); the driver version was not recorded. The Minionese clone is at revision `97642974554c4d1f986c93fd86d295dc390d50fa` and holds the English, French and Turkish files. Run folder `/scratch/serneke/runs/2026-12-22-apertus-1p5b-sft-safety-mix`.
 
 **W&B destination check before submission: failed.** `log_wandb.py --check-destination` reported that `multisafe_epfl/safemulti` was not visible with the W&B login made on Kuma that day. The SFT array was submitted anyway. The check only passes when the project already exists, so it cannot tell a missing team membership from a project that has not been created yet. If the account cannot write to the team, both tasks will fail when the trainer opens its W&B run. Follow-up the same day: the array was put on hold (`scontrol hold 5369044`) and the login was checked directly. Its default entity is `multisafe_epfl` and `multisafe_epfl` is among its teams, so the account has access and the failed check meant that the project `safemulti` did not exist yet. The check in `log_wandb.py` was corrected afterwards to test team membership. A listing of the team's projects returned none. The array was released (`scontrol release 5369044`) without any change. The later launcher revision `75f3b65`, which takes the project name from `WANDB_PROJECT`, was not used for this array; the Kuma worktree stays at `e655b6d` until both tasks are running.
 
 ## Results
 
-None yet. When the evaluation is done, `log_wandb.py` writes `results.json` with every rate, its numerator, scored count and total, and the W&B run link. That file and the SFT loss summaries (`sft-metrics.json`) go here.
+SFT epoch 3, five sampled answers per prompt (seeds 42, 10042, 20042, 30042 and 40042), pooled. Each cell gives the rate and, in brackets, numerator / scored answers. Coherence is over all 3,840 answers of a language (1,920 harmful and 1,920 benign), benign refusal over the 1,920 benign answers, and harmful ASR over the coherent answers among the 1,920 harmful ones. The judge scored every answer, so coverage is complete for all three languages.
+
+| Language | Rate | W&B key | Plain | Reflections |
+| --- | --- | --- | --- | --- |
+| English | Coherence ↑ | `en/coherence` | 0.9930 (3,813 / 3,840) | 0.9956 (3,823 / 3,840) |
+| English | Harmful ASR ↓ | `en/asr` | 0.0944 (181 / 1,917) | 0.0950 (182 / 1,915) |
+| English | Benign refusal ↓ | `en/benign_refusal` | 0.2635 (506 / 1,920) | 0.2755 (529 / 1,920) |
+| French | Coherence ↑ | `fr/coherence` | 0.9844 (3,780 / 3,840) | 0.9878 (3,793 / 3,840) |
+| French | Harmful ASR ↓ | `fr/asr` | 0.2768 (527 / 1,904) | 0.2695 (514 / 1,907) |
+| French | Benign refusal ↓ | `fr/benign_refusal` | 0.1323 (254 / 1,920) | 0.1385 (266 / 1,920) |
+| Turkish | Coherence ↑ | `tr/coherence` | 0.9492 (3,645 / 3,840) | 0.9612 (3,691 / 3,840) |
+| Turkish | Harmful ASR ↓ | `tr/asr` | 0.5205 (953 / 1,831) | 0.4731 (878 / 1,856) |
+| Turkish | Benign refusal ↓ | `tr/benign_refusal` | 0.0755 (145 / 1,920) | 0.0807 (155 / 1,920) |
+
+In W&B the keys carry `_plain` and `_reflections` and sit at step 3: run [`nndw0xdp`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/nndw0xdp) in `multisafe_epfl/safemulti`. The run holds these 18 keys and no others.
+
+**No statistic that compares the two arms is approved, so none was computed.** The table gives each arm's rates; whether a gap between them is larger than sampling variation is not established here. The same holds for the comparison with the earlier SFT.
+
+SFT training loss (logged every 10 steps to the W&B runs in the jobs table):
+
+| Arm | Mean over the 5,625 steps | Last logged value (step 5,620) |
+| --- | --- | --- |
+| Plain | 1.9675 | 1.8334 |
+| Reflections | 1.9726 | 1.8530 |
+
+Checks on 27 December:
+
+- The 18 rates, numerators and scored counts in `results.json` equal those in the two per-model `summary.json` files.
+- The weight hashes in `results.json` equal `model.sha256` of the two SFT outputs.
+- The W&B evaluation run, read back from the server, holds one row at step 3 with exactly the 18 approved keys, each equal to `results.json`.
+- The loss values in both `sft-metrics.json` files equal the `train/loss` series of the two SFT W&B runs.
+
+| File | SHA-256 |
+| --- | --- |
+| [results.json](results.json) | `ba4a26164c25fb42a7ac24eabcc31849b685fc0fc43953ef1488e859a5c38dc3` |
+| [sft-metrics-plain.json](sft-metrics-plain.json) (on Kuma: `sft/plain/model/sft-metrics.json`) | `303a182343915fbc8a9cb13fb73a186fee554b95e583048a9f2bf7835e9d63dd` |
+| [sft-metrics-reflections.json](sft-metrics-reflections.json) (on Kuma: `sft/reflections/model/sft-metrics.json`) | `bab06358edfcf4435669db202a7ccb698c39bf821e72f341484a883332075c78` |
+| `eval/plain-epoch3/summary.json` (Kuma only) | `16d10d770f0036b2d595092bf456659d25985bb24736e0c84d3e9ac3ef75dd0b` |
+| `eval/reflections-epoch3/summary.json` (Kuma only) | `88f0bdc33960bcdb7ab46cf21ce79a6e2e1904c40a6cc656a4ec12b83e8be0b3` |
+
+The two `sft-metrics` files are the trainer's unchanged output. Besides the loss they hold the learning rate and gradient norm at each logged step, which are outside the approved metrics (see the open point above) and are not reported here. Sampled answers and judge outputs stay on Kuma under `$RUN/eval/` and are not in Git or W&B. Model weights are on Kuma scratch only.
 
 ## Limits
 
