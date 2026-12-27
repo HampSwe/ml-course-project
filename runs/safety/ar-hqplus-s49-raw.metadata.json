@@ -1,0 +1,11 @@
+{
+  "dataset": "epfml/FineWeb2-HQ-Plus",
+  "files": "arb_Arab/*.parquet",
+  "revision": "146690ef88e86e6d728a03ea6f6d85037d8cf9fa",
+  "files_available": 45,
+  "selection": "random rows from random row groups of shuffled files",
+  "seed": 49,
+  "per_group": 100,
+  "count": 50000,
+  "output_sha256": "882e46bb3ab95b53c98f25b73bdd1a7a2838e0675b043f409cda4fbf359e0290"
+}

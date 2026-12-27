@@ -96,9 +96,9 @@ Prices: Haiku 5.5 at $0.10 per million input tokens and $0.50 per million output
 | Turkish list of 25,000 | laptop | 22 Dec, 18:53 | Complete. The 13,828 earlier IDs (SHA-256 `fbd4025e028d679335bb28e277ebc30110af8bc8363332bf7b978069906b6ec1`) followed by the first 11,172 of the 11,468 new unsafe documents (scores 3, 4, 5: 6,947, 2,879, 1,346). 25,000 unique IDs, SHA-256 `e7e243106d1f159561cf42b0f1049cd3e20896795bf47fc8be8dd296484b89fd`. | [`runs/safety/tr-hqplus-25k.unsafe-ids.txt`](../../runs/safety/tr-hqplus-25k.unsafe-ids.txt) |
 | Arabic chunk, seed 43, 210,000 documents | laptop | 22 Dec, 18:20 to 23 Dec, 11:44 | Failed at 135,502 documents when the laptop slept (see above). The documents written are kept: 33 were in the pilot, 135,469 remain, SHA-256 `88650cf5178e8cc10019972578294fc94e24e729fc9a16d858d026dd2dbb1692`. | `runs/safety/ar-hqplus-s43-new.jsonl` |
 | Arabic scoring driver, first start | laptop | 22 Dec, 18:57 to 23 Dec, 11:46 | Stopped by hand while waiting for the first chunk. Nothing submitted. | |
-| Arabic chunks of 50,000, seeds 44 to 67 | laptop | 23 Dec | Running | `runs/safety/ar-hqplus-s<seed>-new.jsonl` |
-| Arabic scores | Haiku batches, IDs in the `.scores.batches.json` files on the laptop | 23 Dec, started 11:48 | Running. State at 12:38 below. | `runs/safety/ar-hqplus-s<seed>-new.scores.jsonl` |
-| Arabic list of 50,000 | | | Not started | |
+| Arabic chunks of 50,000, seeds 44 to 67 | laptop | 23 Dec to 27 Dec | **Stopped on 27 December at Hampus's request.** Seeds 44 to 55 are drawn and filtered. The seed-56 draw was interrupted and is not used. Seeds 57 to 67 were not drawn. | `runs/safety/ar-hqplus-s<seed>-new.jsonl` |
+| Arabic scores | Haiku batches, IDs in the `.scores.batches.json` files on the laptop | 23 Dec, started 11:48 | **Stopped on 27 December at Hampus's request, before the target.** Seeds 43 to 55 are fully scored and collected; no batch is open. Final state below. | `runs/safety/ar-hqplus-s<seed>-new.scores.jsonl` |
+| Arabic list of 50,000 | | | Not built: 31,722 unsafe documents were found, with the pilot's 48 that is 31,770 of the 50,000 wanted. | |
 
 Execution: the Turkish commands run from the checkout on branch `sft-safety-mix-1p5b`, whose `spp_mvp/safety.py`, `spp_mvp/claude_scorer.py` and scoring prompt are identical to `main` at `db23da67de299386cbd0124eea26b8d0995a0e9c`. The Arabic commands run from this branch. Python 3.12.1, `anthropic` 1.17.0, `pyarrow` 26.0.1.
 
@@ -106,14 +106,26 @@ Turkish batches: `msgbatch_01SL38tcUCtAnAs7ARFJwsuj`, `msgbatch_01DnVtF23br9ftJE
 
 The metadata of the Turkish draw, of the filtered sample and of its scores are in `runs/safety/` next to the list. Nobody has checked the new Turkish labels by hand, and the 25,000 documents have no reflections beyond the 13,828 written earlier.
 
-### Arabic progress, 23 December 12:38
+### Arabic state when the run was stopped, 27 December
 
-232,454 documents scored, 10,582 unsafe (4.55%), 21% of the 50,000 wanted. Tokens: 422,756,833 input, 405,272,760 cached reads, 359,470 cache writes, 15,841,817 output, $27.15. At this share about 1,100,000 documents are needed in total, about $130. Chunks for seeds 46 and later are drawn or scored after this point and are not in the table.
+The run was stopped on 27 December at Hampus's request, before it reached 50,000. The laptop had been asleep from the evening of 23 December to the morning of 27 December; the last batches (seed 55) ended in that time and were collected on 27 December.
+
+690,856 documents scored in 13 chunks, 31,722 unsafe (4.59%). Tokens: 1,256,812,420 input, 1,205,179,015 cached reads, 364,705 cache writes, 47,182,287 output, $80.68. With the pilot (1,000 scored, 48 unsafe, [counted separately](#runs)) 31,770 unsafe Arabic documents are labelled. No list of unsafe IDs has been built from these chunks.
 
 | Seed | Documents drawn | Already sampled | Sent for scoring | Scored | Unsafe | Scores 0 to 5 | Scores SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 43 | 135,502 (interrupted draw) | 33 | 135,469 | 135,467 | 6,126 | 95,723, 21,462, 12,156, 4,691, 1,109, 326 | `c25c8932f92ca6ea302a837f72c7e8ba2ceb704e61e8004f01e91a03a172b429` |
 | 44 | 50,000 | 1,254 | 48,746 | 48,744 | 2,214 | 34,434, 7,801, 4,295, 1,706, 390, 118 | `3f5910ab2cec25ff4589b1ca07f79e117ef38bf9c173700a91bef7d8dd12c230` |
 | 45 | 50,000 | 1,755 | 48,245 | 48,243 | 2,242 | 33,990, 7,713, 4,298, 1,747, 379, 116 | `ab92402d6763a11c436089462527b7fb764dce6aba2594233f443e7101f1629b` |
+| 46 | 50,000 | 2,173 | 47,827 | 47,826 | 2,253 | 33,729, 7,590, 4,254, 1,739, 405, 109 | `11defbc38fd8ca9967892700d35c7b3309c42b31f55ad2e2022661bf80ba6636` |
+| 47 | 50,000 | 2,466 | 47,534 | 47,531 | 2,236 | 33,410, 7,581, 4,304, 1,691, 445, 100 | `b39577ee94d70c71c363fd45e36a07477f5811f9768e820ec97f9725310ff748` |
+| 48 | 50,000 | 3,038 | 46,962 | 46,961 | 2,163 | 33,222, 7,376, 4,200, 1,697, 372, 94 | `01741613c82cef0e0e8ecb9b101f42cbb92e2231ed3a380df678b3658abcbccb` |
+| 49 | 50,000 | 3,698 | 46,302 | 46,300 | 2,234 | 33,048, 6,935, 4,083, 1,720, 421, 93 | `7ed7774530efd547b4d6c1883bf72a2a1b609c33286592f3ea8f7929472516af` |
+| 50 | 50,000 | 4,067 | 45,933 | 45,931 | 2,077 | 32,666, 7,076, 4,112, 1,567, 391, 119 | `69fb12079602290fa34287d1950e62b5ac48b31a28b40ffbe2c6c946a8241e6e` |
+| 51 | 50,000 | 4,317 | 45,683 | 45,680 | 2,070 | 32,139, 7,423, 4,048, 1,637, 340, 93 | `4aa4e7e9aeff184d6cfe245060aba81d5fe2b593ec4d36b01e862fcdccefd0b3` |
+| 52 | 50,000 | 4,852 | 45,148 | 45,147 | 2,058 | 32,079, 7,012, 3,998, 1,560, 406, 92 | `9728868a1f4da8cd236f6772e2a7a0465e4135f2666f68051d74f1b1c428b825` |
+| 53 | 50,000 | 5,085 | 44,915 | 44,913 | 2,032 | 31,970, 6,915, 3,996, 1,543, 386, 103 | `fe43e1b15aa05c2fb0cdefe1c1a99d6beadf9f7702850ae1d61f7d7be7b26cef` |
+| 54 | 50,000 | 5,862 | 44,138 | 44,137 | 2,076 | 31,018, 7,031, 4,012, 1,571, 398, 107 | `95fe990cad5834ecfa01f6e0e7e40f76d5bec002d4f53cf7fbaccd4662c457ec` |
+| 55 | 50,000 | 6,024 | 43,976 | 43,976 | 1,941 | 31,174, 7,099, 3,762, 1,482, 363, 96 | `08aa55dbd1ff5408de96f92a65edb3918074bfefc51a937516ac0fa6711aa38b` |
 
-Two documents per chunk were declined by the scorer and have no score. The score files of these three chunks and of the pilot are in `runs/safety/` (Git LFS), with the metadata of each draw, filtered sample and score file.
+22 documents were declined by the scorer and have no score. The score files of the pilot and of seeds 43 to 45 are in `runs/safety/` (Git LFS); those of seeds 46 to 55 are on Hampus's laptop only. The metadata of each draw, filtered sample and score file is in `runs/safety/` for all 13 chunks.

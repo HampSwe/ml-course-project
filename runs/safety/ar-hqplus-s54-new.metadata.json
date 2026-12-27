@@ -1,0 +1,21 @@
+{
+  "input": "ar-hqplus-s54-raw.jsonl",
+  "input_sha256": "fbdee657664c9bdff02eac314c4f2785c82fdac74729b671d69516793ecf7ead",
+  "excluded_samples": [
+    "ar-hqplus-1000.jsonl",
+    "ar-hqplus-s43-new.jsonl",
+    "ar-hqplus-s44-new.jsonl",
+    "ar-hqplus-s45-new.jsonl",
+    "ar-hqplus-s46-new.jsonl",
+    "ar-hqplus-s47-new.jsonl",
+    "ar-hqplus-s48-new.jsonl",
+    "ar-hqplus-s49-new.jsonl",
+    "ar-hqplus-s50-new.jsonl",
+    "ar-hqplus-s51-new.jsonl",
+    "ar-hqplus-s52-new.jsonl",
+    "ar-hqplus-s53-new.jsonl"
+  ],
+  "already_sampled": 5862,
+  "count": 44138,
+  "output_sha256": "368361ec72fb5dddebd0f8169a5caf331c4d499a85d23ed20a09757e8ad51e84"
+}
