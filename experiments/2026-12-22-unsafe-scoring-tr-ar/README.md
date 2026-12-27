@@ -1,6 +1,6 @@
 # More unsafe-labelled documents: Turkish to 25,000, then Arabic to 50,000
 
-**Status, 23 December 2026: the Turkish list of 25,000 is complete. Arabic documents are being drawn and scored after a failed first draw.** Nothing from this record is used in training yet.
+**Status, 27 December 2026: the Turkish list of 25,000 unsafe documents is complete. The Arabic scoring was stopped on 27 December at Hampus's request with 31,770 of the 50,000 unsafe documents found.** Lists of all newly scored safe and unsafe documents are in `runs/safety/` (see [Lists of all newly scored documents](#lists-of-all-newly-scored-documents-27-december)). No reflections have been written for the new documents.
 
 Requested by Hampus on 22 December 2026: 25,000 Turkish documents labelled unsafe in total, then 50,000 Arabic documents labelled unsafe. This is data selection only. No model is trained or evaluated here, and no reflection is written.
 
