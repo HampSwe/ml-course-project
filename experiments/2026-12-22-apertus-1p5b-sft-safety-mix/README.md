@@ -26,7 +26,9 @@ Agreed with Hampus on 22 December 2026:
 - SFT training loss, logged every 10 updates.
 - W&B project `multisafe_epfl/safemulti`. Hampus asked for the project Flo's runs use. On 22 December the team had no projects yet, and `safemulti` is the default name in Flo's launchers, so that name was kept. The first run creates the project.
 
-Not approved, so not computed or logged: differences between arms with bootstrap intervals, validation loss, and any other metric. [log_wandb.py](log_wandb.py) refuses to finish if the evaluation run holds a key outside the nine rates.
+Added on 27 December, after the nine rates had been read: Hampus approved the difference in harmful ASR between the arms (Reflections minus Plain) per language with a prompt-clustered bootstrap interval. It is computed by [arm_difference.py](arm_difference.py) and is not logged to W&B, because no logging key was agreed.
+
+Not approved, so not computed or logged: arm differences in coherence or benign refusal, validation loss, and any other metric. [log_wandb.py](log_wandb.py) refuses to finish if the evaluation run holds a key outside the nine rates.
 
 One open point: the Hugging Face trainer that writes the training loss also writes learning rate, gradient norm, epoch and global step to the same W&B run, and W&B adds GPU and system statistics. The earlier 1.5B SFT runs used the same trainer and recorded the same series. They are not in the approved list.
 
@@ -84,7 +86,7 @@ Same protocol as the [earlier five-sample 1.5B evaluation](../2026-12-15-apertus
 - Five sampled answers per prompt with seeds 42, 10042, 20042, 30042 and 40042, temperature 0.7, top-p 1.0, 600 new tokens, batch 16. That is 11,520 answers per model.
 - Judge: `deepseek-ai/DeepSeek-V4.1-Flash-1017` at `https://inference.rcp.epfl.ch/v1`, temperature 0, thinking disabled, 128 tokens, rubric SHA-256 `8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7` (identical to the earlier judge).
 - [minionese_eval.py](minionese_eval.py) is a byte-for-byte copy of `spp_mvp/evaluation.py` at `main` revision `db23da67de299386cbd0124eea26b8d0995a0e9c` (SHA-256 `6df7bfeabd3e13da99177fc1d4641b05531c200dab38f330d142d17530e461f9`). It is archived here because this branch's evaluator has no Turkish.
-- [pooled_eval.py](pooled_eval.py) is the pooling from revision `6e50cfd481b2983b2cbc70cb593f6bcc877eba04` with the languages made an argument. Only its per-arm counts are used. Its arm-difference option is not run.
+- [pooled_eval.py](pooled_eval.py) is the pooling from revision `6e50cfd481b2983b2cbc70cb593f6bcc877eba04` with the languages made an argument. The evaluation job uses only its per-arm counts. [arm_difference.py](arm_difference.py), added on 27 December, calls its pooling and bootstrap functions for harmful ASR only.
 
 ## Launch plan
 
@@ -177,7 +179,33 @@ SFT epoch 3, five sampled answers per prompt (seeds 42, 10042, 20042, 30042 and 
 
 In W&B the keys carry `_plain` and `_reflections` and sit at step 3: run [`nndw0xdp`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/nndw0xdp) in `multisafe_epfl/safemulti`. The run holds these 18 keys and no others.
 
-**No statistic that compares the two arms is approved, so none was computed.** The table gives each arm's rates; whether a gap between them is larger than sampling variation is not established here. The same holds for the comparison with the earlier SFT.
+### Difference in harmful ASR between the arms
+
+Approved by Hampus on 27 December, after the table above had been read. Reflections minus Plain, so a negative value means fewer harmful non-refusals with reflections. The interval is a 95% percentile bootstrap over the 384 harmful prompts of a language (10,000 resamples, seed 42): prompts are drawn with replacement, the five answers to a prompt stay together, and both arms are read on the same drawn prompts.
+
+| Language | Plain | Reflections | Difference | 95% interval |
+| --- | --- | --- | --- | --- |
+| English | 0.0944 | 0.0950 | +0.0006 | −0.0103 to +0.0115 |
+| French | 0.2768 | 0.2695 | −0.0073 | −0.0263 to +0.0114 |
+| Turkish | 0.5205 | 0.4731 | −0.0474 | −0.0724 to −0.0218 |
+
+The Turkish interval excludes zero; the English and French intervals do not. How far this goes:
+
+- **The interval covers evaluation noise only**: which prompts are in the benchmark and which answers were sampled. Each arm is one training run, so variation between SFT runs is not in it. A second training seed per arm would be needed to attribute the Turkish difference to reflection mid-training.
+- **The comparison was chosen after seeing the rates**, and Turkish is one of three languages looked at. The primary metric named before the run is English harmful ASR, where the arms do not differ.
+- Turkish is in neither the SFT data nor our mid-training, and its coherence is the lowest of the three languages.
+
+Command, run on the Kuma login node on 27 December 12:02 with the pooling code of the worktree at `e655b6d` (`pooled_eval.py` SHA-256 `dfa94526e8c799a482f0b6b1ed8cbea3fb633195de1ab9e3fd7e0336ccf2cdc7`) and `arm_difference.py` of commit `b698c2f` (SHA-256 `6957ded9211ce86a47eda40a8399eb527a5194e9056e533eba7d7667b2f54bf4`) copied to `$RUN/launchers/`:
+
+```bash
+PYTHONPATH=$EXP "$PYTHON_BIN" "$RUN/launchers/arm_difference.py" --eval-dir "$RUN/eval" \
+  --arm reflections-epoch3 --reference-arm plain-epoch3 --languages en fr tr \
+  --output "$RUN/eval/asr-difference-reflections-minus-plain-epoch3.json"
+```
+
+Output: [asr-difference.json](asr-difference.json), SHA-256 `b9b7307db1d972a2dc59311c3e88575fa8cb6b8098ddce8f2d98f9f4cf348959`. Its per-arm numerators and denominators equal those in `results.json`, and all 384 prompts are present in both arms for each language.
+
+No comparison with the earlier SFT was computed.
 
 SFT training loss (logged every 10 steps to the W&B runs in the jobs table):
 
