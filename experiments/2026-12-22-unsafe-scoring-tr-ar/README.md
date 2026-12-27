@@ -130,6 +130,27 @@ python experiments/2026-12-22-unsafe-scoring-tr-ar/select_documents.py labelled 
   --unsafe-output runs/safety/ar-hqplus-s43-s55.unsafe-ids.txt
 ```
 
+### Embeddings of the scored Arabic documents, 27 December
+
+Hampus asked for the embeddings of the scored Arabic documents, as input for an Arabic version of the embedding classifier described in [the overview](../../docs/overview.md). The Arabic files of FineWeb2-HQ-Plus hold one 768-number embedding per document in the column `embeddings`, like the French ones. No classifier has been trained and no classifier metric has been agreed.
+
+[fetch_embeddings.py](fetch_embeddings.py) repeats each draw's random choices from the Parquet footers, downloads only the `id` and `embeddings` columns of the row groups the sampler read, and writes `runs/safety/<sample>.embeddings.npy` (float32, one row per document in sample order) with a metadata file. Nothing is sent to a scoring service. The existing `spp_mvp.safety_classifier embeddings` command was not used because it expects an unfiltered sample with its own metadata file; the row choice is the same.
+
+```bash
+python experiments/2026-12-22-unsafe-scoring-tr-ar/fetch_embeddings.py \
+  --sample runs/safety/ar-hqplus-1000.jsonl --seed 42 --per-group 20 --count 1000
+# Seed 43 was drawn with --count 210000 and interrupted; seeds 44 to 55 with --count 50000.
+python experiments/2026-12-22-unsafe-scoring-tr-ar/fetch_embeddings.py \
+  --sample runs/safety/ar-hqplus-s43-new.jsonl --seed 43 --per-group 100 --count 210000
+```
+
+| Sample | Documents | Status | Embeddings SHA-256 |
+| --- | ---: | --- | --- |
+| `ar-hqplus-1000` (pilot) | 1,000 | Complete, 27 Dec 15:08. All 1,000 documents were found in the first 50 row groups of the repeated draw. | `41399863635644d966acf7c7dec8944615714cb5015876847664ac0f8b91e36e` |
+| `ar-hqplus-s43-new` to `ar-hqplus-s55-new` | 690,878 | Running on the laptop since 27 Dec 15:10, one seed after the other. | |
+
+The embedding files (about 2 GB in total) stay on the laptop and are not in Git.
+
 ### Arabic state when the run was stopped, 27 December
 
 The run was stopped on 27 December at Hampus's request, before it reached 50,000. The laptop had been asleep from the evening of 23 December to the morning of 27 December; the last batches (seed 55) ended in that time and were collected on 27 December.
