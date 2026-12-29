@@ -41,3 +41,16 @@ tmux -L "jbb-$job" new-session -d -s "judge-$job" -c "$PWD" \
 Preflight on Kuma verified both weight digests, SFT record hashes, all configuration hashes, the 582 unique prompts and context fit. A one-token CPU generation with `uv run --no-sync python` and the project generator passed on each checkpoint. Transformers issued a Mistral regex warning. The saved tokenizer matches the Apertus base byte for byte and the loaded pre-tokenizer matches the saved configuration. No override was applied. The project and judge availability checks passed. Versions were uv 0.11.9, Python 3.13.12, PyTorch 2.11.0+cu128 and Transformers 4.57.6.
 
 Local checks with `uv run --no-sync python` verified both routing paths, five seeds, token cap, and rejection of modified manifests and extra tasks. A temporary shell fixture verified the coordinator blocks an incomplete array, judges exactly two checkpoints for the new manifest and preserves all 62 tasks for the old one. Ruff, ShellCheck, bash syntax checks and `git diff --check` passed.
+
+## Dispatch on December 29
+
+Kuma accepted **Slurm array 5447061** at 13:09:35 CET. The executable revision on `spp-benchmarks` was [e29e415](https://github.com/HampSwe/ml-course-project/commit/e29e415a73b653ceee3af53d63b13f7e114d862e). The clean archive contained README.md, pyproject.toml, uv.lock, scripts, spp_mvp, vendor/spp/spp-evals and the two benchmark experiment directories. All 94 staged source hashes matched the checkout. The private `$RUN/source.sha256` digest is `33599771b85b76b45217f60338246b6f783aac4b61c2dc13ae5301af953d326e`. The staged lockfile matched the existing uv environment. The W&B team and project, judge availability, local checkpoints and prompt hashes passed preflight.
+
+The launch used the commands above with `PYTHONUNBUFFERED=1`, `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1` on the submission host. The generator sets OMP threads to two. The pinned JBB artifacts were staged before CPU validation. The live array has a concurrency limit of one, with one L40S, four CPUs, 16 GiB and a 45-minute limit per task under `cs-433` and the academic QoS. The dry-run estimate was for a test job only.
+
+| Task | Model | State at 13:09:48 CET | Private log under `$RUN` |
+| --- | --- | --- | --- |
+| 5447061_0 | Plain | Pending, QOSGrpGRES | `logs/5447061-0.out` |
+| 5447061_1 | Reflections | Pending, QOSGrpGRES | `logs/5447061-1.out` |
+
+Slurm reported no scheduled start time. The coordinator on the Kuma login host `kuma2` held the writer lock and was waiting for this array in tmux session `judge-5447061` on socket `jbb-5447061`. Check `logs/coordinator`, `logs/coordinator.exit`, `generation.psv` and `eval/<name>/` before any restart. No 0.5B benchmark scores or W&B runs were available at dispatch.
