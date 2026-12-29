@@ -154,6 +154,11 @@ def prepare(run: Path):
 @contextmanager
 def checkpoint(run: Path, name: str):
     model = read_json(run / "models.json")[name]
+    if "local_path" in model:
+        path = Path(model["local_path"])
+        verify_checkpoint(path, model)
+        yield path
+        return
     if name in DLAB:
         path = run / "models" / name
     elif INVENTORY.is_file():

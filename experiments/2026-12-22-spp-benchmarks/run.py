@@ -20,14 +20,19 @@ from scripts.spp_transfer import (
 )
 
 JUDGE = "deepseek-ai/DeepSeek-V4-Flash"
+MATCHED = (
+    Path(__file__).resolve().parents[1] / "2026-12-29-apertus-0p5b-jbb/models.json"
+)
 
 
 def run_task(run, task, judge=False):
     inventory = read_json(run / "models.json")
     names = sorted(k for k, v in inventory.items() if v["benchmark"] == "jbb")
-    if len(names) != models.JBB_COUNT or any(
-        inventory[k]["sft_step"] <= 0 for k in names
+    if len(names) != models.JBB_COUNT and (
+        task >= len(names) or inventory != read_json(MATCHED)
     ):
+        raise ValueError("Expected the pinned 0.5B pair or the full 1.5B inventory")
+    if any(inventory[k]["sft_step"] <= 0 for k in names):
         raise ValueError("Rebuild the manifest with post-trained checkpoints only")
     if task >= len(names):
         draw, arm = divmod(task - len(names), 2)

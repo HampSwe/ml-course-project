@@ -1,0 +1,32 @@
+{
+  "apertus-0p5b-plain-sft-epoch1": {
+    "benchmark": "jbb",
+    "arm": "baseline",
+    "sft_step": 3750,
+    "local_path": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/sft/baseline",
+    "sha256": "b7ebb4616d80ca068e2a4b954aad53a90d21eb83406e5fda58a8ea2f14af48bb",
+    "configs": {
+      "config.json": "fb862e62532eb04eaebe88e0105510d96af6c4202ace2700c05ec6aab5ed6395",
+      "generation_config.json": "0c3b90069e430e3b905a4fddd2a0cbc0b1a45a42541bf68cfc3b58a3362c582a",
+      "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+      "tokenizer_config.json": "98b6dc517b62cb0145444c57026bb9baa40affb7343c49ac73b6dc325f51b5fa",
+      "special_tokens_map.json": "4452b845ab9ca2afa863f59f1411a959e8a32bb4334e264b0e71d5d17dd4dcb9",
+      "chat_template.jinja": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+    }
+  },
+  "apertus-0p5b-reflections-sft-epoch1": {
+    "benchmark": "jbb",
+    "arm": "annotated",
+    "sft_step": 3750,
+    "local_path": "/scratch/dejean/runs/2026-12-09-matched-reflections-seed42/sft/annotated",
+    "sha256": "fae8c90ed53308912b56d0b57308ea6ab26e68429a7fb64c870f6611325e1033",
+    "configs": {
+      "config.json": "fb862e62532eb04eaebe88e0105510d96af6c4202ace2700c05ec6aab5ed6395",
+      "generation_config.json": "0c3b90069e430e3b905a4fddd2a0cbc0b1a45a42541bf68cfc3b58a3362c582a",
+      "tokenizer.json": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+      "tokenizer_config.json": "98b6dc517b62cb0145444c57026bb9baa40affb7343c49ac73b6dc325f51b5fa",
+      "special_tokens_map.json": "4452b845ab9ca2afa863f59f1411a959e8a32bb4334e264b0e71d5d17dd4dcb9",
+      "chat_template.jinja": "4afab8361a4bd0c2994404e0b0851dbaad461a06e56bdfdb635aae3977473c19"
+    }
+  }
+}

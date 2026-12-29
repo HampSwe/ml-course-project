@@ -12,6 +12,12 @@ export WANDB_ENTITY=multisafe_epfl WANDB_PROJECT='multi safe' WANDB_MODE=online
 export PYTHONPATH="$PWD" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 unset WANDB_SERVICE
 exp=experiments/2026-12-22-spp-benchmarks
+jbb_count=$(jq -e '[.[] | select(.benchmark == "jbb")] | length' "$run/models.json")
+case $jbb_count in
+    2) tasks=2 ;;
+    52) tasks=62 ;;
+    *) echo "Unexpected JBB checkpoint count" >&2; exit 1 ;;
+esac
 echo "Waiting for generation array $job"
 while true; do
     if active=$(squeue -h -u "$USER" -o '%F'); then
@@ -19,13 +25,13 @@ while true; do
             break
         fi
     fi
-    sleep 300
+    sleep 30
 done
 for attempt in {1..10}; do
     if sacct --array -X -nP -j "$job" -o JobID%64,State,ExitCode > "$run/generation.psv" &&
-        awk -F'|' -v job="$job" '
+        awk -F'|' -v job="$job" -v tasks="$tasks" '
             $2=="COMPLETED" && $3=="0:0" {done[$1]=1}
-            END {for(i=0;i<62;i++) if(!done[job "_" i]) exit 1}
+            END {for(i=0;i<tasks;i++) if(!done[job "_" i]) exit 1}
         ' "$run/generation.psv"; then
         break
     fi
@@ -38,9 +44,11 @@ done
 judge() {
     SPP_JUDGE_API_KEY="$(<"$key")" uv run --no-sync python "$exp/run.py" "$@"
 }
-for task in {0..51}; do
+for ((task=0; task<jbb_count; task++)); do
     echo "Judging JBB task $task"
     judge judge "$run" "$task"
 done
-judge compare "$run"
-echo "Both evaluations finished"
+if ((tasks > jbb_count)); then
+    judge compare "$run"
+fi
+echo "Evaluation complete"
