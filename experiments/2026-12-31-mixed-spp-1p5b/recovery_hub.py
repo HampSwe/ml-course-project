@@ -21,7 +21,7 @@ OPTIONAL = {"generation_config.json", "special_tokens_map.json", "chat_template.
 STATE = {"optimizer.pt", "scheduler.pt", "trainer_state.json"}
 DIGEST = re.compile("[0-9a-f]{64}")
 STOPS = {i * 2187 // 2 for i in range(1, 9)}
-FOUR_GPU = "reflections-4gpu-v1"
+FOUR_GPU = {arm: f"{arm}-4gpu-v1" for arm in ARMS.values()}
 
 
 def sha(path):
@@ -47,8 +47,7 @@ def validate(receipt, arm, step):
     attempt = identity.get("attempt")
     if attempt is not None:
         if (
-            attempt != FOUR_GPU
-            or arm != "reflections"
+            attempt != FOUR_GPU.get(arm)
             or world != 4
             or identity["batch_size"] != 2
             or identity["gradient_accumulation_steps"] != 40
@@ -270,11 +269,7 @@ def restore(api, out, arm, step, revision, tmp, attempt=None):
         or (attempt is None and step not in STOPS)
         or (
             attempt is not None
-            and (
-                attempt != FOUR_GPU
-                or arm != "reflections"
-                or not 1 <= step <= plan()["max_steps"]
-            )
+            and (attempt != FOUR_GPU.get(arm) or not 1 <= step <= plan()["max_steps"])
         )
     ):
         raise ValueError(
@@ -318,7 +313,7 @@ def main():
     resume.add_argument("--arm", required=True, choices=ARMS.values())
     resume.add_argument(
         "--attempt",
-        choices=[FOUR_GPU],
+        choices=FOUR_GPU.values(),
         help="Select the four-GPU attempt. Omit for the earlier two-GPU run.",
     )
     resume.add_argument("--step", required=True, type=int)
@@ -351,6 +346,25 @@ def main():
                 api, args.path, args.arm, args.step, args.revision, tmp, args.attempt
             )
         else:
+            # Public bucket visibility alone does not imply permission to save.
+            # Check the same Xet write grant used by the pinned upload client.
+            from huggingface_hub.utils import get_session
+            from huggingface_hub.utils._xet import (
+                XetTokenType,
+                xet_connection_info_refresh_url,
+            )
+
+            url = xet_connection_info_refresh_url(
+                token_type=XetTokenType.WRITE,
+                repo_id=BUCKET,
+                repo_type="bucket",
+                endpoint=api.endpoint,
+            )
+            grant = get_session().get(url, headers=api._build_hf_headers(), timeout=30)
+            if grant.status_code != 200:
+                raise RuntimeError(
+                    f"Cannot write to {BUCKET} (HTTP {grant.status_code})"
+                )
             plan()
             print(
                 f"Verified public destinations for {api.whoami()['name']}: {REPO}, {BUCKET}"

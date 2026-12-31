@@ -1,4 +1,4 @@
-"""Check the frozen inputs and run one four-GPU Reflections allocation."""
+"""Check the frozen inputs and run one four-GPU mixed training allocation."""
 
 import argparse
 import hashlib
@@ -15,7 +15,7 @@ from schedule import trainer_args
 from spp_mvp.checkpoints import latest_checkpoint
 from spp_mvp.mixed_recovery import HUB_PLAN_SHA256
 
-ATTEMPT = "reflections-4gpu-v1"
+ARMS = {"plain": "baseline", "reflections": "en"}
 STOPS = [0, 2187, 4374, 6561, 8748]
 WORLD_SIZE = 4
 MICROBATCH = 2
@@ -58,8 +58,9 @@ def verify_inputs(cache):
 
 
 def restart(out, arm, segment):
-    if arm != "reflections" or out.name != ATTEMPT or out.is_symlink():
-        raise ValueError(f"Wrong output directory for {ATTEMPT}: {out}")
+    attempt = f"{arm}-4gpu-v1"
+    if arm not in ARMS or out.name != attempt or out.is_symlink():
+        raise ValueError(f"Wrong output directory for {attempt}: {out}")
     previous, target = STOPS[segment - 1 : segment + 1]
     last = latest_checkpoint(out)
     if last is None:
@@ -71,8 +72,8 @@ def restart(out, arm, segment):
     if (
         last.is_symlink()
         or not previous <= receipt["step"] <= target
-        or identity["arm"] != "en"
-        or identity.get("attempt") != ATTEMPT
+        or identity["arm"] != ARMS[arm]
+        or identity.get("attempt") != attempt
         or identity.get("recovery_interval_seconds") != RECOVERY_INTERVAL_SECONDS
         or identity["inputs_sha256"]["plan"] != HUB_PLAN_SHA256
         or identity["world_size"] != WORLD_SIZE
@@ -100,14 +101,15 @@ def restart(out, arm, segment):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    parser.add_argument("arm", choices=["reflections"])
+    parser.add_argument("arm", choices=ARMS)
     parser.add_argument("segment", type=int, choices=range(1, len(STOPS)))
     args = parser.parse_args()
+    attempt = f"{args.arm}-4gpu-v1"
     if (
         os.environ["WANDB_ENTITY"] != "multisafe_epfl"
         or os.environ["WANDB_PROJECT"] != "mixed-spp-1p5b"
         or os.environ["WANDB_MODE"] != "online"
-        or os.environ["WANDB_RUN_ID"] != f"{args.run.name}-{ATTEMPT}"
+        or os.environ["WANDB_RUN_ID"] != f"{args.run.name}-{attempt}"
     ):
         raise ValueError("Unexpected mixed W&B destination")
     if torch.cuda.device_count() != WORLD_SIZE:
@@ -118,14 +120,14 @@ def main():
                 rank
             ) or not torch.cuda.is_bf16_supported(including_emulation=False):
                 raise ValueError(f"Expected a full native BF16 L40S at rank {rank}")
-    out = args.run / "mt" / ATTEMPT
+    out = args.run / "mt" / attempt
     flags = verify_inputs(args.run / "mt-cache-v3")
     last = restart(out, args.arm, args.segment)
     flags += [
         "--output-dir",
         str(out),
         "--arm",
-        "en",
+        ARMS[args.arm],
         "--recovery-interval-seconds",
         str(RECOVERY_INTERVAL_SECONDS),
         "--gradient-checkpointing",

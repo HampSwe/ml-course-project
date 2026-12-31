@@ -10,7 +10,7 @@ from pathlib import Path
 import torch.distributed as dist
 
 HUB_PLAN_SHA256 = "51b510c3c5684b9f07dead9bc2748c627b490cbb5c1f4e1facc1731397a4a281"
-TIMED_ATTEMPT = "reflections-4gpu-v1"
+TIMED_ATTEMPTS = {"baseline": "plain-4gpu-v1", "en": "reflections-4gpu-v1"}
 RECOVERY_INTERVAL_SECONDS = 4 * 60 * 60
 
 
@@ -34,10 +34,11 @@ def mixed_restart_steps(half_epoch):
 
 
 def timed_recovery(identity):
+    attempt = TIMED_ATTEMPTS.get(identity.get("arm"))
     return (
-        identity.get("attempt") == TIMED_ATTEMPT
+        attempt is not None
+        and identity.get("attempt") == attempt
         and identity.get("recovery_interval_seconds") == RECOVERY_INTERVAL_SECONDS
-        and identity["arm"] == "en"
         and identity["world_size"] == 4
     )
 
@@ -184,14 +185,11 @@ def resume_mixed_checkpoint(args, path, identity):
 
     receipt = _coordinated(args, read_checkpoint, path, identity)
     step = receipt["step"]
-    if (
-        type(step) is not int
-        or not 0 < step <= identity["max_steps"]
-        or (
-            not timed_recovery(identity)
-            and step not in mixed_restart_steps(identity["save_steps"])
-        )
-    ):
+    if "attempt" in identity or "recovery_interval_seconds" in identity:
+        allowed = timed_recovery(identity)
+    else:
+        allowed = step in mixed_restart_steps(identity["save_steps"])
+    if type(step) is not int or not 0 < step <= identity["max_steps"] or not allowed:
         raise ValueError(f"Unexpected mixed checkpoint step: {path}")
     if publish_enabled(identity):
         _mirror(args, path)

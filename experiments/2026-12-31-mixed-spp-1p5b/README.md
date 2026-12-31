@@ -1,8 +1,28 @@
 # Mixed-language reflection midtraining on Apertus 1.5B
 
-**31 December 2026 · Reflections only.** Both original two-GPU attempts were canceled before their first save. The new four-GPU attempt starts from the pinned base model.
+**31 December 2026.** The four-GPU Reflections chain was submitted. A teammate will launch the matched Plain control separately. Both start from the pinned base. The earlier two-GPU attempts were canceled before their first save.
 
 [Decision report and rationale](decisions.md) · [Critical audit and checkpoint status](audit.md) · [Current schedule](schedule.json) · [Current cache manifest](cache-receipt.json)
+
+## Launch Plain on Kuma
+
+**Prepared for a teammate. No four-GPU Plain job was submitted during preparation.** Run this once on a Kuma login node from your own account. No checkout is required.
+
+```bash
+bash /scratch/dejean/plain-spp-1p5b-v1/launch-plain.sh --run-dir "/scratch/$USER/mixed-spp-20261231-$USER" --submit
+```
+
+Use `--dry-run` in place of `--submit` to prepare and check the same private directory and print the four commands. The first invocation installs a locked CUDA environment and copies about 9.8 GiB of inputs. Allow storage for the environment, checkpoints and logs as well. A receipt or existing training output blocks duplicate submission in that directory.
+
+**Access.** The submitting account needs `uv`, the `cs-433` allocation, membership in [the W&B project](https://wandb.ai/multisafe_epfl/mixed-spp-1p5b), and write access to both the [public model](https://huggingface.co/multisafe/apertus-1.5b-mixed-spp) and [public checkpoint bucket](https://huggingface.co/buckets/multisafe/apertus-1.5b-mixed-spp-checkpoints). Use your own W&B and Hugging Face logins. The bundle owner can grant a confirmed teammate read access with `bash /scratch/dejean/plain-spp-1p5b-v1/grant-plain.sh USERNAME`. The [grant script](grant-plain.sh) checks the course group and restricts the grant to the separate copy. The bundle contains no credentials, checkpoints or live training directories.
+
+**Reproduction.** The [launcher](launch-plain.sh) checks the [source manifest](revision.sha256) and all [18 input digests](plain-inputs.sha256). A checkout of the same revision can use the same launcher with `--inputs DIR` pointing at the frozen `base/` and `mt-cache-v3/` directories. The verified model revision, v3 training and validation splits, order, 320-sequence global batch, optimizer, two epochs, four-hour saves and validation definitions match the four-GPU Reflections run below. Plain selects `baseline`, which omits reflection text on marked examples. Both arms evaluate the same held-out reflection and ordinary-text losses. Behavioral rates remain unavailable until matched SFT. The Plain launcher checks GPU type and count on the node. The private synthetic GPU fit script belonged to the Reflections restart.
+
+**Outputs.** The command submits four sequential half-epoch jobs on four L40S GPUs each. Record the printed IDs from `$RUN/mt/jobs-plain-4gpu-v1.tsv`, the executable revision, job status and W&B link here after submission. The W&B ID is `<run directory name>-plain-4gpu-v1`. Logs go to `$RUN/logs`. Local saves go to `$RUN/mt/plain-4gpu-v1`, and every save is mirrored under `<plan SHA-256>/plain-4gpu-v1/checkpoint-<step>`. Use only one production Plain chain for this namespace. For recovery, first confirm the old writer has stopped, then use the verified state for the interrupted segment. The restore arguments for this arm are `--arm plain --attempt plain-4gpu-v1`.
+
+**Checks before handoff.** The staged [revision manifest](revision.sha256) has SHA-256 `20e2837d9c8488fb5b589c553749861db4c21acb65af8c7e3238230dabecc225`. On 31 December the owner ran the command above with `--dry-run` in a disposable private directory using the existing uv cache and `UV_LINK_MODE=symlink` for installed dependencies. The model and cache were independent copies. All 18 files, the approved schedule, W&B project membership and both Hub write checks passed. The launcher printed four commands with three success dependencies and produced no submission receipt. Slurm accepted the first request with `sbatch --test-only`. The teammate's credentials will be checked at launch.
+
+ShellCheck and Ruff passed. A temporary fixture using `uv run --offline --no-sync python -B -m torch.distributed.run --nproc-per-node=4` exercised both arms on CPU/Gloo. Eight synthetic runs covered uninterrupted training, timed saves, and cold resumes on and between validation points. The resumed weights, optimizer, scheduler, rank RNGs, input exposure and nine validation reports matched. Cross-arm restores failed in both directions as expected. Uploads in that test were simulated. This handoff did not run a GPU job or upload a production checkpoint.
 
 ## Four-GPU Reflections restart
 
@@ -32,7 +52,7 @@ We canceled the [original chains](jobs.tsv) with `scancel` after verifying the j
 
 Every save includes model and tokenizer files, FP32 master parameters and Adam state, scheduler, Trainer state, four RNG files, exposure and prior validation history. The [Hub helper](recovery_hub.py) publishes and verifies every save in the [model repository](https://huggingface.co/multisafe/apertus-1.5b-mixed-spp) and [bucket](https://huggingface.co/buckets/multisafe/apertus-1.5b-mixed-spp-checkpoints) under `<plan SHA-256>/reflections-4gpu-v1/checkpoint-<step>`. All four milestones and the two newest timed saves stay on scratch. Rotation follows successful mirror verification. A failed upload stops the chain and leaves the sealed source available for retry, subject to the storage limitations described below.
 
-**Dispatch.** The v5 staging directory uses the unchanged v3 corpus. The [revision manifest](revision.sha256) SHA-256 is `cf29c625356051143e474a78011fb7e6ccd1de97ae63e03478d2a6ce2cc0893e`. The temporary four-rank GPU check has SHA-256 `2465810c90644a7592a32f6d2d02b9806c50e601d7f9cc2b96d0e925868b3411`. Logs go to `$RUN/logs/mixed-reflections-4gpu-v1-<segment>-<job>.out`.
+**Dispatch.** The v5 staging directory uses the unchanged v3 corpus. The [Reflections revision manifest](https://github.com/HampSwe/ml-course-project/blob/afc00bbae88ababa67ed996b8018abf1f63ecf19/experiments/2026-12-31-mixed-spp-1p5b/revision.sha256) SHA-256 is `cf29c625356051143e474a78011fb7e6ccd1de97ae63e03478d2a6ce2cc0893e`. The temporary four-rank GPU check has SHA-256 `2465810c90644a7592a32f6d2d02b9806c50e601d7f9cc2b96d0e925868b3411`. Logs go to `$RUN/logs/mixed-reflections-4gpu-v1-<segment>-<job>.out`.
 
 ```bash
 export RUN=/scratch/dejean/mixed-spp-20261231-sjRZfUBg

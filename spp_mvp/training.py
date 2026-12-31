@@ -685,16 +685,16 @@ def train(args):
     mixed = plan.get("recipe") == MIXED_RECIPE
     recovery_interval = getattr(args, "recovery_interval_seconds", None)
     if recovery_interval is not None:
-        from spp_mvp.mixed_recovery import RECOVERY_INTERVAL_SECONDS, TIMED_ATTEMPT
+        from spp_mvp.mixed_recovery import RECOVERY_INTERVAL_SECONDS, TIMED_ATTEMPTS
 
         if (
             not mixed
-            or args.arm != "en"
+            or args.arm not in TIMED_ATTEMPTS
             or recovery_interval != RECOVERY_INTERVAL_SECONDS
             or (stop is not None and stop % save_steps)
         ):
             raise ValueError(
-                "Four-hour recovery requires mixed Reflections and half-epoch stops"
+                "Four-hour recovery requires a mixed training arm and half-epoch stops"
             )
     if stop is not None and stop % save_steps:
         from spp_mvp.mixed_recovery import mixed_restart_steps
@@ -940,7 +940,8 @@ def train(args):
         )
         if recovery_interval is not None:
             identity.update(
-                recovery_interval_seconds=recovery_interval, attempt=TIMED_ATTEMPT
+                recovery_interval_seconds=recovery_interval,
+                attempt=TIMED_ATTEMPTS[args.arm],
             )
     if english:
         identity.update(
@@ -1391,7 +1392,7 @@ def main():
         "--recovery-interval-seconds",
         type=int,
         default=argparse.SUPPRESS,
-        help="Enable four-hour resumable saves for the four-rank Reflections attempt",
+        help="Enable four-hour resumable saves for four-rank mixed training",
     )
     parser.add_argument(
         "--keep-full-steps",

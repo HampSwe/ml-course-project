@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=mixed-reflections-4gpu-v1
+#SBATCH --job-name=mixed-spp-4gpu-v1
 #SBATCH --account=cs-433
 #SBATCH --partition=l40s
 #SBATCH --qos=academic
@@ -13,13 +13,14 @@
 set -euo pipefail
 umask 077
 : "${SLURM_JOB_ID:?Submit this script with sbatch}"
-arm=${1:?reflections}
+arm=${1:?plain or reflections}
 segment=${2:?allocation number from 1 to 4}
 RUN=${3:?private run directory}
 CODE=${4:?locked uv project}
 EXP="$RUN/mt-code-v5"
-attempt=reflections-4gpu-v1
-[[ "$arm" == reflections && "$segment" =~ ^[1-4]$ ]] || exit 2
+case "$arm" in plain|reflections) ;; *) exit 2 ;; esac
+[[ "$segment" =~ ^[1-4]$ ]] || exit 2
+attempt="$arm-4gpu-v1"
 
 mkdir -p "$RUN/mt" "$RUN/wandb"
 exec 9>"$RUN/mt/$attempt.lock"
@@ -38,7 +39,7 @@ export WANDB_RUN_ID="${RUN##*/}-$attempt"
 # The pinned uploader has its own uv environment. Fail before using GPU time if
 # its dependencies, credentials or remote destinations are unavailable.
 uv run --offline --locked --script "$EXP/recovery_hub.py" check
-if [[ "$segment" == 1 ]]; then
+if [[ "$arm" == reflections && "$segment" == 1 ]]; then
     # Check memory and distributed execution in a disposable process group.
     echo "2465810c90644a7592a32f6d2d02b9806c50e601d7f9cc2b96d0e925868b3411  $RUN/preflight-fit-4gpu.py" | sha256sum -c -
     export RUN CODE EXP
