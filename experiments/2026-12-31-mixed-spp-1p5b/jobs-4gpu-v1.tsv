@@ -1,0 +1,5 @@
+arm	segment	stop	job_id	predecessor
+reflections	1	2187	5479011	-
+reflections	2	4374	5479012	5479011
+reflections	3	6561	5479013	5479012
+reflections	4	8748	5479014	5479013

@@ -6,6 +6,17 @@
 
 ## Four-GPU Reflections restart
 
+**Submitted 31 December 2026 at 17:38:35–36 CET.** At 17:38:52 CET job `5479011` was waiting for GPU availability (`QOSGrpGRES`). Slurm estimated a 20:14 CET start, subject to change. No new checkpoint or training step had been observed. All three successors were waiting for the preceding job to succeed.
+
+| Allocation | Slurm job | Depends on | Last optimizer update |
+|---:|---:|---:|---:|
+| 1 | 5479011 | Fresh base model | 2,187 |
+| 2 | 5479012 | 5479011 | 4,374 |
+| 3 | 5479013 | 5479012 | 6,561 |
+| 4 | 5479014 | 5479013 | 8,748 |
+
+The [executable commit](https://github.com/HampSwe/ml-course-project/commit/afc00bbae88ababa67ed996b8018abf1f63ecf19) on `mixed-spp-1p5b` was verified before dispatch. The [submission receipt](jobs-4gpu-v1.tsv) matched Kuma's SHA-256 `3362907bc522ad9518056800cca1ecf4f60040e64f9e3bad97ce61fea376a788`. A check against `squeue` and `scontrol` confirmed the account, GPU allocation, wall time, previous job dependencies and first launcher path. None of the 16 old jobs remained active. The [Hub card](https://huggingface.co/multisafe/apertus-1.5b-mixed-spp/commit/bc4b9e0071e93de58026985ece0fb85b1edfe9a2) documents the new path.
+
 The user canceled Plain and approved a fresh Reflections run from step zero on four GPUs. Both two-GPU jobs had started on `kl011` at 14:41:54 CET on 31 December 2026. They passed the synthetic GPU fit and optimizer reload checks. Neither had written a checkpoint. There is no completed Plain control, so this attempt alone cannot establish a safety improvement.
 
 | Superseded arm | Job | Last logged step | Slurm cancellation, CET | Verified baseline |
