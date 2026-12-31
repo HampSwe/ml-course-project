@@ -1,10 +1,49 @@
 # Mixed-language reflection midtraining on Apertus 1.5B
 
-**31 December 2026 · Both arms submitted on Kuma.** Plain and Reflections share one verified mixed cache. The original 950,000-document count serves as an audit. The older unlabelled ordinary draw is ineligible. A tiny random model was used for isolated CPU restart checks.
+**31 December 2026 · Reflections only.** Both original two-GPU attempts were canceled before their first save. The new four-GPU attempt starts from the pinned base model.
 
 [Decision report and rationale](decisions.md) · [Critical audit and checkpoint status](audit.md) · [Current schedule](schedule.json) · [Current cache manifest](cache-receipt.json)
 
+## Four-GPU Reflections restart
+
+The user canceled Plain and approved a fresh Reflections run from step zero on four GPUs. Both two-GPU jobs had started on `kl011` at 14:41:54 CET on 31 December 2026. They passed the synthetic GPU fit and optimizer reload checks. Neither had written a checkpoint. There is no completed Plain control, so this attempt alone cannot establish a safety improvement.
+
+| Superseded arm | Job | Last logged step | Slurm cancellation, CET | Verified baseline |
+|---|---:|---:|---|---|
+| Plain | 5476196 | 81 | 17:33:21 | [Validation](attempt-2gpu/plain-step-0.json) |
+| Reflections | 5476197 | 82 | 17:33:42 | [Validation](attempt-2gpu/reflections-step-0.json) |
+
+We canceled the [original chains](jobs.tsv) with `scancel` after verifying the job IDs, owner, account and arm. Slurm accounting confirmed cancellation of both active jobs and all 14 pending successors. Both writer locks were free. The saved step-zero reports and their denominators matched W&B for both arms. All nine behavioral rates were marked unavailable. Earlier logs and validation records remain separate from this restart.
+
+**Resources.** The [launcher](midtrain.sbatch) requests four L40S GPUs on one node, 32 CPUs, 180 GiB of RAM and 72 hours per job on `cs-433` under `academic`. Four ranks × two sequences × 40 accumulation steps preserve the 320-sequence global batch. The [submitter](submit.sh) chains four half epochs with `afterok`. The [training command](midtrain.py) keeps one two-epoch schedule across all four jobs, ending at updates 2,187, 4,374, 6,561 and 8,748. The seed, model, cache, learning rate, warmup, validation definitions and W&B keys are unchanged. The [new W&B run](https://wandb.ai/multisafe_epfl/mixed-spp-1p5b/runs/mixed-spp-20261231-sjRZfUBg-reflections-4gpu-v1) uses a distinct ID. No SFT or benchmark jobs are included.
+
+**Recovery.** The [timer](../../spp_mvp/checkpoints.py) starts before the baseline or resumed validation in each job. Rank zero checks the monotonic clock after each optimizer update and broadcasts a common decision. A full checkpoint is taken at the first completed update after each 14,400-second deadline. This includes validation and upload time. Queue time is excluded. A long update, validation or transfer can delay completion. The four half-epoch milestones are saved independently. Coincident deadlines produce a single save. A timed save at a validation step seals earlier reports before scoring that step.
+
+Every save includes model and tokenizer files, FP32 master parameters and Adam state, scheduler, Trainer state, four RNG files, exposure and prior validation history. The [Hub helper](recovery_hub.py) publishes and verifies every save in the [model repository](https://huggingface.co/multisafe/apertus-1.5b-mixed-spp) and [bucket](https://huggingface.co/buckets/multisafe/apertus-1.5b-mixed-spp-checkpoints) under `<plan SHA-256>/reflections-4gpu-v1/checkpoint-<step>`. All four milestones and the two newest timed saves stay on scratch. Rotation follows successful mirror verification. A failed upload stops the chain and leaves the sealed source available for retry, subject to the storage limitations described below.
+
+**Dispatch.** The v5 staging directory uses the unchanged v3 corpus. The [revision manifest](revision.sha256) SHA-256 is `cf29c625356051143e474a78011fb7e6ccd1de97ae63e03478d2a6ce2cc0893e`. The temporary four-rank GPU check has SHA-256 `2465810c90644a7592a32f6d2d02b9806c50e601d7f9cc2b96d0e925868b3411`. Logs go to `$RUN/logs/mixed-reflections-4gpu-v1-<segment>-<job>.out`.
+
+```bash
+export RUN=/scratch/dejean/mixed-spp-20261231-sjRZfUBg
+export CODE=/scratch/dejean/spp-benchmarks-20261222-touaB6VN/code
+export EXP="$RUN/mt-code-v5"
+bash "$EXP/submit.sh" --dry-run
+bash "$EXP/submit.sh" --submit
+```
+
+After a failed allocation, confirm the writer has stopped. The launcher can resume from any verified checkpoint in that segment, including a timed save. If the local state is missing, restore from a trusted Hub commit using the matching step before resubmitting the affected segment and its successors.
+
+```bash
+uv run --offline --locked --script "$EXP/recovery_hub.py" restore \
+    "$RUN/mt/reflections-4gpu-v1" --arm reflections --attempt reflections-4gpu-v1 \
+    --step "$STEP" --revision "$HUB_COMMIT"
+```
+
+**Checks before submission.** Kuma verified the staged code, frozen cache files, base snapshot, W&B membership, Hub access, fresh output path and job request. ShellCheck, Ruff and the mocked submission and restart checks passed. A temporary four-process CPU/Gloo fixture ran 68 synthetic updates using `uv run --offline --no-sync python -B -m torch.distributed.run --nproc-per-node=4`. Simulated deadlines tested a validation collision, a long stall, recovery from steps 9 and 20, local rotation and a failed upload. The resumed weights and optimizer states matched the reference. A separate simulated Hub test passed at 11 steps using the real hashing and restore helper. Four-GPU production execution and a full-sized upload still require verification.
+
 ## Two-GPU midtraining launch
+
+**Canceled.** This section records the original submission and its configuration. See the four-GPU restart above for the current commands.
 
 **Queue snapshot at 13:43:46 CET on 31 December 2026.** Both first jobs were pending with reason `QOSGrpGRES`. The other 14 jobs were waiting on their own arm's previous success. No production checkpoint, W&B result or completed training step was available. The scheduler estimated 15:09 CET for both starts. Estimates can move as allocations change.
 
@@ -15,7 +54,7 @@
 
 The [executable revision](https://github.com/HampSwe/ml-course-project/commit/330ce3fbdbbd7649a6044da6dca8d1604da05072) on `codex/mixed-spp-1p5b` was published and verified before submission at 13:43:28–29 CET. The staged `revision.sha256` digest was `53776d7c9b769c83aa2b9dcb49cef7e8b81a24eb00bb39cb086011455430cb2c`. The [submission receipt](jobs.tsv) matched the cluster copy, SHA-256 `4bbe49c48fc19e5ee90775e115d3c84d13bab24762d3534f6add08588b94787e`. A check against `squeue` confirmed all 16 unique job IDs, two independent first jobs, 14 same-arm success dependencies, account, partition, QoS, GPU requests and wall times.
 
-On 31 December the user authorized scheduling Plain and Reflections on `cs-433`, two GPUs each, with every checkpoint on the public Hub. The [submitter](submit.sh) creates independent `afterok` chains. Each [allocation](midtrain.sbatch) requests one node, two L40S GPUs, 16 CPU cores and 90 GiB of RAM under `academic`. Two ranks × two sequences × 80 accumulation steps give the original global batch of 320. The full 8,748-update schedule controls warmup and decay across all allocations.
+On 31 December the user authorized scheduling Plain and Reflections on `cs-433`, two GPUs each, with every checkpoint on the public Hub. The [submitter](https://github.com/HampSwe/ml-course-project/blob/330ce3fbdbbd7649a6044da6dca8d1604da05072/experiments/2026-12-31-mixed-spp-1p5b/submit.sh) creates independent `afterok` chains. Each [allocation](https://github.com/HampSwe/ml-course-project/blob/330ce3fbdbbd7649a6044da6dca8d1604da05072/experiments/2026-12-31-mixed-spp-1p5b/midtrain.sbatch) requests one node, two L40S GPUs, 16 CPU cores and 90 GiB of RAM under `academic`. Two ranks × two sequences × 80 accumulation steps give the original global batch of 320. The full 8,748-update schedule controls warmup and decay across all allocations.
 
 **Wall time.** The account and user association each list 24 hours. The job QoS takes precedence under [Slurm's limit rules](https://slurm.schedmd.com/resource_limits.html). The partition has no lower wall limit. For this account and job shape, `sbatch --test-only` accepted 72 hours and rejected 72 hours and one minute with `QOSMaxWallDurationPerJobLimit`. Earlier jobs 5286856 and 5286857 ran for over 38 hours. The [old throughput estimate](../2026-12-22-english-spp-1p5b/README.md) puts a half epoch near 74 hours on two GPUs before validation and uploads. We split each half epoch in two. Seventy-two hours is the maximum requested per allocation. It does not predict elapsed time.
 
@@ -30,13 +69,13 @@ On 31 December the user authorized scheduling Plain and Reflections on `cs-433`,
 | 7 | 7,654 | Restart |
 | 8 | 8,748 | Two epochs and final export |
 
-Odd allocations end one update before an intervening quarter evaluation. The next allocation computes the scheduled validation after its first update. Each [launch](midtrain.py) checks the frozen inputs, the arm, the batch layout, the latest complete checkpoint and the previous job's stopping point. An exclusive lock prevents concurrent writers in the same arm. Each chain stops on failure. SFT and behavioral evaluation are separate stages.
+Odd allocations end one update before an intervening quarter evaluation. The next allocation computes the scheduled validation after its first update. Each [launch](https://github.com/HampSwe/ml-course-project/blob/330ce3fbdbbd7649a6044da6dca8d1604da05072/experiments/2026-12-31-mixed-spp-1p5b/midtrain.py) checks the frozen inputs, the arm, the batch layout, the latest complete checkpoint and the previous job's stopping point. An exclusive lock prevents concurrent writers in the same arm. Each chain stops on failure. SFT and behavioral evaluation are separate stages.
 
 **Approved logging.** Each arm has one resumable W&B run in [multisafe_epfl/mixed-spp-1p5b](https://wandb.ai/multisafe_epfl/mixed-spp-1p5b). On 31 December the user approved `train/global_step`, `annotation/{source}/{language}/nll_per_token` and `ordinary/{language}/nll_per_token`, with `documents` and `target_tokens` under those same prefixes. [Rank zero](mixed_tracking.py) sends the checked aggregate values at the nine agreed steps and skips previously logged steps on resume. Coverage is incomplete. All nine English, French and Turkish behavioral rates are flagged as unavailable until post-SFT evaluation. No raw text or standard Trainer telemetry is sent. The launch uses `WANDB_ENTITY=multisafe_epfl`, `WANDB_PROJECT=mixed-spp-1p5b`, `WANDB_MODE=online` and one run ID per arm derived from the run directory name.
 
 **Storage and recovery.** The [model repository](https://huggingface.co/multisafe/apertus-1.5b-mixed-spp) holds each model, tokenizer and restart manifest. The [public bucket](https://huggingface.co/buckets/multisafe/apertus-1.5b-mixed-spp-checkpoints) holds all 16 full states. Both the four milestones and four intermediate saves per arm remain on scratch as well. Allow about 321 GiB for all saves and final exports. A temporary 360 GiB scratch allocation succeeded and was released. Public Hub storage is [best effort](https://huggingface.co/docs/hub/storage-limits).
 
-The [writer](../../spp_mvp/mixed_recovery.py) stages and seals each DDP save across both ranks. Rank zero starts the [locked Hub client](recovery_hub.py) in a separate process. The client verifies file checksums, uploads to a content-addressed bucket prefix and checks the Xet hashes and sizes before committing the model and `restart.json` together. It checks Git object IDs or LFS digests at that commit. The restart manifest includes rank exposure and prior aggregate validation history. The file allowlist excludes `training_args.bin`, raw data and job logs. An interrupted mirror is rechecked and repaired from the sealed source on resume. The upload timeout is 6,600 seconds within the 7,200-second distributed timeout.
+The [writer](../../spp_mvp/mixed_recovery.py) stages and seals each DDP save across both ranks. Rank zero starts the [locked Hub client](https://github.com/HampSwe/ml-course-project/blob/330ce3fbdbbd7649a6044da6dca8d1604da05072/experiments/2026-12-31-mixed-spp-1p5b/recovery_hub.py) in a separate process. The client verifies file checksums, uploads to a content-addressed bucket prefix and checks the Xet hashes and sizes before committing the model and `restart.json` together. It checks Git object IDs or LFS digests at that commit. The restart manifest includes rank exposure and prior aggregate validation history. The file allowlist excludes `training_args.bin`, raw data and job logs. An interrupted mirror is rechecked and repaired from the sealed source on resume. The upload timeout is 6,600 seconds within the 7,200-second distributed timeout.
 
 If a storage write fails, retry the full save in home storage, then in shared node-local space. A verified fallback stops both ranks so the output filesystem can be repaired. A failed upload stops the chain and retains the staged copy where possible. Node-local storage may disappear when the allocation ends. Restoring still requires the base snapshot, code, selected corpus and compatible hardware. After confirming all writers stopped, use a trusted full Hub commit from the upload log and a writable output root. For example, to recover Plain at half an epoch, run
 
@@ -57,7 +96,7 @@ bash "$EXP/submit.sh" --dry-run
 bash "$EXP/submit.sh" --submit
 ```
 
-The `CODE` project provides the locked uv environment. Imports use `$EXP` and `$EXP/repo`. The [staged checksums](revision.sha256) cover the launchers and training changes. Kuma uses uv 0.11.9, Python 3.13.12, PyTorch 2.11.0+cu128, Transformers 4.57.6 and W&B 0.31.2. The local and remote `uv.lock` SHA-256 is `91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058`. Private logs go to `$RUN/logs/%x-%j.out` and outputs to `$RUN/mt/{plain,reflections}`. Use `$RUN/mt/jobs.tsv` to check dependencies and identify the first unfinished segment before any retry.
+The `CODE` project provides the locked uv environment. Imports use `$EXP` and `$EXP/repo`. The [staged checksums](https://github.com/HampSwe/ml-course-project/blob/330ce3fbdbbd7649a6044da6dca8d1604da05072/experiments/2026-12-31-mixed-spp-1p5b/revision.sha256) cover the launchers and training changes. Kuma uses uv 0.11.9, Python 3.13.12, PyTorch 2.11.0+cu128, Transformers 4.57.6 and W&B 0.31.2. The local and remote `uv.lock` SHA-256 is `91305e82b11cdaf131a307dc73cc64ce803f07a5a70853aff884809e82270058`. Private logs go to `$RUN/logs/%x-%j.out` and outputs to `$RUN/mt/{plain,reflections}`. Use `$RUN/mt/jobs.tsv` to check dependencies and identify the first unfinished segment before any retry.
 
 - The exact pinned model, tokenizer and config resolved offline by Hub ID and revision in `$RUN/hf/hub`. The launch verifier rehashed all 11 cache payloads. The tokenizer library warned about its legacy regex. We retained the verified tokenizer behavior used to prepare the cache. The special-token checks passed.
 - Live checks confirmed W&B team membership, public Hub visibility, model write permission and a small bucket upload and download on Kuma. The [initial model card](https://huggingface.co/multisafe/apertus-1.5b-mixed-spp/commit/ce6cd45230d0dab9ef5eda77ce2c6646408e88a1) matched on download. No model checkpoint was used for the live transfer test.
@@ -117,7 +156,7 @@ With prefix length `i`, there are at most `2047 - i` visible reply inputs and `2
 
 ### Two-epoch schedule and optimization
 
-The approved [schedule](schedule.json) uses the same data and optimizer schedule for Plain and Reflections. Each epoch contains 946,000 marked sequences and 453,680 packed sequences. Global batch **320** yields 4,374 updates per epoch. Use one linear warmup over 3% of the full 8,748-update run (263 steps rounded up), reaching **3e-5**, then decay linearly to zero. Do not restart the schedule on the second pass. Each arm uses two data-parallel ranks, microbatch two and 80 accumulation steps.
+The approved [schedule](schedule.json) uses the same data and optimizer schedule for Plain and Reflections. Each epoch contains 946,000 marked sequences and 453,680 packed sequences. Global batch **320** yields 4,374 updates per epoch. Use one linear warmup over 3% of the full 8,748-update run (263 steps rounded up), reaching **3e-5**, then decay linearly to zero. Do not restart the schedule on the second pass. The four-GPU run uses microbatch two and 40 accumulation steps.
 
 | Logical epoch | Optimizer step | Marked presentations so far | Packed presentations so far |
 |---:|---:|---:|---:|
@@ -173,7 +212,7 @@ After matched cited SFT, include English JailbreakBench alongside Minionese. For
 
 ### Packed training cache on Kuma
 
-**Current version, v3.** The [cache receipt](cache-receipt.json) matches `/scratch/dejean/mixed-spp-20261231-sjRZfUBg/mt-cache-v3/corpus.metadata.json` on Kuma. Use `mt-code-v4` with the v3 cache for the two-GPU launch. The manifest SHA-256 is `51b510c3c5684b9f07dead9bc2748c627b490cbb5c1f4e1facc1731397a4a281`. The [schedule](schedule.json) SHA-256 is `b27e30cd9ec63819b92d1771e6d37a1f1397c540e0df66a9a4c3384447cb6314`. The course trainer uses the same cache format and payloads. The precision policy is part of checkpoint identity. Older optimizer formats are ineligible for resume.
+**Current version, v3.** The [cache receipt](cache-receipt.json) matches `/scratch/dejean/mixed-spp-20261231-sjRZfUBg/mt-cache-v3/corpus.metadata.json` on Kuma. Use `mt-code-v5` with the v3 cache for the four-GPU restart. The two-GPU launch used `mt-code-v4`. The manifest SHA-256 is `51b510c3c5684b9f07dead9bc2748c627b490cbb5c1f4e1facc1731397a4a281`. The [schedule](schedule.json) SHA-256 is `b27e30cd9ec63819b92d1771e6d37a1f1397c540e0df66a9a4c3384447cb6314`. The course trainer uses the same cache format and payloads. The precision policy is part of checkpoint identity. Older optimizer formats are ineligible for resume.
 
 **Version history.** The [v1 manifest](cache-v1/cache-receipt.json), [schedule](cache-v1/schedule.json) and [code hashes](cache-v1/revision.sha256) describe job `5475587`. The [v2 manifest](cache-v2/cache-receipt.json), [schedule](cache-v2/schedule.json) and [code hashes](cache-v2/revision.sha256) reflect the addition of quarterly checks on both objectives. The user then chose to match DLAB’s precision split. Only the precision policy and resulting schedule digest changed in the v3 cache manifest. Both revisions used new private staging directories, verified the [executable hashes](revision.sha256) and preceding manifest, hard-linked all 11 payload files, checked each pair with `test -ef`, verified the new checksum and renamed the directories. The original versions remain intact. Treat the shared cache files as immutable.
 

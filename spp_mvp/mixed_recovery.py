@@ -10,6 +10,8 @@ from pathlib import Path
 import torch.distributed as dist
 
 HUB_PLAN_SHA256 = "51b510c3c5684b9f07dead9bc2748c627b490cbb5c1f4e1facc1731397a4a281"
+TIMED_ATTEMPT = "reflections-4gpu-v1"
+RECOVERY_INTERVAL_SECONDS = 4 * 60 * 60
 
 
 class RecoverySaved(RuntimeError):
@@ -26,11 +28,18 @@ def publish_enabled(identity):
 
 
 def mixed_restart_steps(half_epoch):
-    """Two allocations per half epoch, with the last at the permanent save."""
-    # An odd quarter is scored live and must never be a transient save. On
-    # the frozen plan no boundary collides, even after integer rounding.
+    """Allocation boundaries for the original two-rank schedule."""
     live = {(i * half_epoch + 1) // 2 for i in range(1, 8, 2)}
     return {i * half_epoch // 2 for i in range(1, 9)} - live - {0}
+
+
+def timed_recovery(identity):
+    return (
+        identity.get("attempt") == TIMED_ATTEMPT
+        and identity.get("recovery_interval_seconds") == RECOVERY_INTERVAL_SECONDS
+        and identity["arm"] == "en"
+        and identity["world_size"] == 4
+    )
 
 
 def upload_checkpoint(path):
@@ -174,7 +183,15 @@ def resume_mixed_checkpoint(args, path, identity):
     from spp_mvp.checkpoints import read_checkpoint
 
     receipt = _coordinated(args, read_checkpoint, path, identity)
-    if receipt["step"] not in mixed_restart_steps(identity["save_steps"]):
+    step = receipt["step"]
+    if (
+        type(step) is not int
+        or not 0 < step <= identity["max_steps"]
+        or (
+            not timed_recovery(identity)
+            and step not in mixed_restart_steps(identity["save_steps"])
+        )
+    ):
         raise ValueError(f"Unexpected mixed checkpoint step: {path}")
     if publish_enabled(identity):
         _mirror(args, path)
@@ -227,6 +244,10 @@ def save_mixed_checkpoint(trainer, callback, save):
             shutil.rmtree(stage, ignore_errors=True)
         if publish:
             _mirror(args, path)
+            # Preserve every permanent save. Rotate only the timed snapshots
+            # of this attempt, after verifying the replacement on the Hub.
+            if kind == "scratch" and timed_recovery(callback.identity):
+                _coordinated(args, callback._prune, Path(output), leader=True)
         if kind == "scratch":
             return
         if kind == "node" and args.process_index == 0:

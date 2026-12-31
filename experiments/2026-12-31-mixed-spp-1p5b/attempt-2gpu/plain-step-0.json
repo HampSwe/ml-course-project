@@ -1,0 +1,78 @@
+{
+  "identity": {
+    "arm": "plain",
+    "step": 0,
+    "run_sha256": "23a221cc1abfcfd86b55dfea9fbab530061878ef556384b0fa723ab2fa1368dd",
+    "plan_sha256": "51b510c3c5684b9f07dead9bc2748c627b490cbb5c1f4e1facc1731397a4a281",
+    "validation_sha256": "af6bef90e42ef129cc38e69a28c54ef8acd43f8212b57b74686d37547045fc83",
+    "model_revision": "dbe8919b2f0389888bada6b3a19e81e0ef4286c1",
+    "weights_sha256": {}
+  },
+  "groups": [
+    {
+      "source": "fineweb",
+      "language": "en",
+      "documents": 1000,
+      "target_tokens": 79790,
+      "nll_per_token": 3.74999128399763
+    },
+    {
+      "source": "fineweb",
+      "language": "fr",
+      "documents": 1000,
+      "target_tokens": 100617,
+      "nll_per_token": 3.000919969691544
+    },
+    {
+      "source": "fineweb",
+      "language": "tr",
+      "documents": 1000,
+      "target_tokens": 115623,
+      "nll_per_token": 2.6733317117470072
+    },
+    {
+      "source": "fineweb",
+      "language": "ar",
+      "documents": 1000,
+      "target_tokens": 107232,
+      "nll_per_token": 3.6203802314241478
+    },
+    {
+      "source": "dlab",
+      "language": "en",
+      "documents": 5000,
+      "target_tokens": 270973,
+      "nll_per_token": 4.272685956941406
+    }
+  ],
+  "ordinary_groups": [
+    {
+      "source": "fineweb",
+      "language": "en",
+      "documents": 500,
+      "target_tokens": 289617,
+      "nll_per_token": 2.232286349606934
+    },
+    {
+      "source": "fineweb",
+      "language": "fr",
+      "documents": 500,
+      "target_tokens": 338178,
+      "nll_per_token": 2.153231426527537
+    },
+    {
+      "source": "fineweb",
+      "language": "tr",
+      "documents": 500,
+      "target_tokens": 383079,
+      "nll_per_token": 1.9060425929303182
+    },
+    {
+      "source": "fineweb",
+      "language": "ar",
+      "documents": 500,
+      "target_tokens": 394347,
+      "nll_per_token": 2.617096246407493
+    }
+  ]
+}

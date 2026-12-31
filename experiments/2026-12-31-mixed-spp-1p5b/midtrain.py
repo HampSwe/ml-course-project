@@ -1,4 +1,4 @@
-"""Check the frozen Kuma inputs and resume one mixed training allocation."""
+"""Check the frozen inputs and run one four-GPU Reflections allocation."""
 
 import argparse
 import hashlib
@@ -15,10 +15,11 @@ from schedule import trainer_args
 from spp_mvp.checkpoints import latest_checkpoint
 from spp_mvp.mixed_recovery import HUB_PLAN_SHA256
 
-ARMS = {"plain": "baseline", "reflections": "en"}
-STOPS = [i * 2187 // 2 for i in range(9)]
-WORLD_SIZE = 2
+ATTEMPT = "reflections-4gpu-v1"
+STOPS = [0, 2187, 4374, 6561, 8748]
+WORLD_SIZE = 4
 MICROBATCH = 2
+RECOVERY_INTERVAL_SECONDS = 14_400
 
 
 def sha(path):
@@ -33,9 +34,9 @@ def verify_inputs(cache):
     plan = json.loads(manifest.read_bytes())
     if (
         plan["global_batch"] != 320
-        or plan["keep_full_steps"] != STOPS[2::2]
+        or plan["keep_full_steps"] != STOPS[1:]
         or plan["max_steps"] != STOPS[-1]
-        or plan["save_steps"] != STOPS[2]
+        or plan["save_steps"] != STOPS[1]
     ):
         raise ValueError("Unexpected batch, save steps or training duration")
     # Pinned Apertus v1.1 from the project's December 11 1.5B profile.
@@ -57,6 +58,8 @@ def verify_inputs(cache):
 
 
 def restart(out, arm, segment):
+    if arm != "reflections" or out.name != ATTEMPT or out.is_symlink():
+        raise ValueError(f"Wrong output directory for {ATTEMPT}: {out}")
     previous, target = STOPS[segment - 1 : segment + 1]
     last = latest_checkpoint(out)
     if last is None:
@@ -67,12 +70,14 @@ def restart(out, arm, segment):
     identity = receipt["identity"]
     if (
         last.is_symlink()
-        or receipt["step"] not in (previous, target)
-        or identity["arm"] != ARMS[arm]
+        or not previous <= receipt["step"] <= target
+        or identity["arm"] != "en"
+        or identity.get("attempt") != ATTEMPT
+        or identity.get("recovery_interval_seconds") != RECOVERY_INTERVAL_SECONDS
         or identity["inputs_sha256"]["plan"] != HUB_PLAN_SHA256
         or identity["world_size"] != WORLD_SIZE
         or identity["batch_size"] != MICROBATCH
-        or identity["gradient_accumulation_steps"] != 80
+        or identity["gradient_accumulation_steps"] != 40
         or identity["gradient_checkpointing"] is not True
     ):
         raise ValueError(f"Wrong checkpoint for {arm} segment {segment}: {last}")
@@ -95,31 +100,34 @@ def restart(out, arm, segment):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    parser.add_argument("arm", choices=ARMS)
+    parser.add_argument("arm", choices=["reflections"])
     parser.add_argument("segment", type=int, choices=range(1, len(STOPS)))
     args = parser.parse_args()
     if (
         os.environ["WANDB_ENTITY"] != "multisafe_epfl"
         or os.environ["WANDB_PROJECT"] != "mixed-spp-1p5b"
         or os.environ["WANDB_MODE"] != "online"
+        or os.environ["WANDB_RUN_ID"] != f"{args.run.name}-{ATTEMPT}"
     ):
         raise ValueError("Unexpected mixed W&B destination")
     if torch.cuda.device_count() != WORLD_SIZE:
-        raise ValueError("Expected exactly two CUDA devices on one node")
+        raise ValueError("Expected exactly four CUDA devices on one node")
     for rank in range(WORLD_SIZE):
         with torch.cuda.device(rank):
             if "L40S" not in torch.cuda.get_device_name(
                 rank
             ) or not torch.cuda.is_bf16_supported(including_emulation=False):
                 raise ValueError(f"Expected a full native BF16 L40S at rank {rank}")
-    out = args.run / "mt" / args.arm
+    out = args.run / "mt" / ATTEMPT
     flags = verify_inputs(args.run / "mt-cache-v3")
     last = restart(out, args.arm, args.segment)
     flags += [
         "--output-dir",
         str(out),
         "--arm",
-        ARMS[args.arm],
+        "en",
+        "--recovery-interval-seconds",
+        str(RECOVERY_INTERVAL_SECONDS),
         "--gradient-checkpointing",
         "--wandb",
         "--run-name",

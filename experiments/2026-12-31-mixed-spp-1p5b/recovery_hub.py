@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["huggingface-hub==1.33.0", "hf-xet==1.8.0"]
 # ///
-"""Publish every mixed milestone and recover it from a pinned public Hub commit."""
+"""Mirror full timed and milestone checkpoints and restore from a pinned commit."""
 
 import argparse
 import hashlib
@@ -21,6 +21,7 @@ OPTIONAL = {"generation_config.json", "special_tokens_map.json", "chat_template.
 STATE = {"optimizer.pt", "scheduler.pt", "trainer_state.json"}
 DIGEST = re.compile("[0-9a-f]{64}")
 STOPS = {i * 2187 // 2 for i in range(1, 9)}
+FOUR_GPU = "reflections-4gpu-v1"
 
 
 def sha(path):
@@ -43,6 +44,22 @@ def validate(receipt, arm, step):
     spec = plan()
     identity, state, files = (receipt[k] for k in ("identity", "state", "files"))
     world = identity["world_size"]
+    attempt = identity.get("attempt")
+    if attempt is not None:
+        if (
+            attempt != FOUR_GPU
+            or arm != "reflections"
+            or world != 4
+            or identity["batch_size"] != 2
+            or identity["gradient_accumulation_steps"] != 40
+            or identity["gradient_checkpointing"] is not True
+            or identity["recovery_interval_seconds"] != 14400
+            or type(step) is not int
+            or not 1 <= step <= spec["max_steps"]
+        ):
+            raise ValueError("Unexpected four-GPU attempt or recovery settings")
+    elif step not in STOPS or "recovery_interval_seconds" in identity:
+        raise ValueError("Unexpected legacy checkpoint step or timer")
     if (
         type(world) is not int
         or world < 1
@@ -68,7 +85,6 @@ def validate(receipt, arm, step):
         )
         or identity["bf16"] is not True
         or receipt["step"] != step
-        or step not in STOPS
         or set(state) != {"ranks", "validation_history"}
         or any(
             set(r) != {"identity", "groups", "ordinary_groups"}
@@ -197,7 +213,8 @@ def save(api, path, tmp):
     from huggingface_hub.errors import HfHubHTTPError
 
     arm, step, receipt = snapshot(path)
-    prefix = f"{PLAN}/{arm}/{path.name}"
+    folder = receipt["identity"].get("attempt") or arm
+    prefix = f"{PLAN}/{folder}/{path.name}"
     index = f"{prefix}/restart.json"
     metadata = tmp / "restart.json"
     metadata.write_bytes(manifest_bytes(receipt))
@@ -247,17 +264,32 @@ def save(api, path, tmp):
     )
 
 
-def restore(api, out, arm, step, revision, tmp):
-    if not re.fullmatch("[a-f0-9]{40}", revision) or step not in STOPS:
-        raise ValueError("Supply a trusted full commit SHA and a scheduled save step")
+def restore(api, out, arm, step, revision, tmp, attempt=None):
+    if (
+        not re.fullmatch("[a-f0-9]{40}", revision)
+        or (attempt is None and step not in STOPS)
+        or (
+            attempt is not None
+            and (
+                attempt != FOUR_GPU
+                or arm != "reflections"
+                or not 1 <= step <= plan()["max_steps"]
+            )
+        )
+    ):
+        raise ValueError(
+            "Supply a trusted full commit SHA, attempt and checkpoint step"
+        )
     dest = out / f"checkpoint-{step}"
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(f"Refusing to replace {dest}")
-    prefix = f"{PLAN}/{arm}/{dest.name}"
+    prefix = f"{PLAN}/{attempt or arm}/{dest.name}"
     index = f"{prefix}/restart.json"
     metadata = Path(api.hf_hub_download(REPO, index, revision=revision, local_dir=tmp))
     receipt = json.loads(metadata.read_bytes())
     validate(receipt, arm, step)
+    if receipt["identity"].get("attempt") != attempt:
+        raise ValueError("Checkpoint belongs to a different attempt")
     verify_commit(api, revision, {index: metadata})
     verify_bucket(api, prefix, receipt)
     root = bucket_prefix(prefix, receipt)
@@ -284,6 +316,11 @@ def main():
     resume = sub.add_parser("restore")
     resume.add_argument("path", type=Path)
     resume.add_argument("--arm", required=True, choices=ARMS.values())
+    resume.add_argument(
+        "--attempt",
+        choices=[FOUR_GPU],
+        help="Select the four-GPU attempt. Omit for the earlier two-GPU run.",
+    )
     resume.add_argument("--step", required=True, type=int)
     resume.add_argument("--revision", required=True)
     args = parser.parse_args()
@@ -310,7 +347,9 @@ def main():
         if args.action == "save":
             save(api, args.path, tmp)
         elif args.action == "restore":
-            restore(api, args.path, args.arm, args.step, args.revision, tmp)
+            restore(
+                api, args.path, args.arm, args.step, args.revision, tmp, args.attempt
+            )
         else:
             plan()
             print(

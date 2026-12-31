@@ -683,6 +683,19 @@ def train(args):
     plan = json.loads(raw_plan)
     english = plan.get("recipe") == "english-spp-1p5b"
     mixed = plan.get("recipe") == MIXED_RECIPE
+    recovery_interval = getattr(args, "recovery_interval_seconds", None)
+    if recovery_interval is not None:
+        from spp_mvp.mixed_recovery import RECOVERY_INTERVAL_SECONDS, TIMED_ATTEMPT
+
+        if (
+            not mixed
+            or args.arm != "en"
+            or recovery_interval != RECOVERY_INTERVAL_SECONDS
+            or (stop is not None and stop % save_steps)
+        ):
+            raise ValueError(
+                "Four-hour recovery requires mixed Reflections and half-epoch stops"
+            )
     if stop is not None and stop % save_steps:
         from spp_mvp.mixed_recovery import mixed_restart_steps
 
@@ -867,6 +880,10 @@ def train(args):
         raise ValueError("English SPP must consume both streams exactly once")
     if mixed:
         check_mixed_schedule(args, plan, training_args.world_size, marked, compact)
+        if recovery_interval is not None and (
+            training_args.world_size != 4 or args.batch_size != 2
+        ):
+            raise ValueError("Timed recovery requires four ranks and microbatch two")
     schedule = MatchedSchedule(
         marked, compact, sample_count, args.annotated_weight, args.seed, exact=mixed
     )
@@ -921,6 +938,10 @@ def train(args):
             validation_loss="reflection_nll_per_token_by_source_and_language",
             ordinary_validation_loss="safe_fineweb_nll_per_token_by_language_2_to_1919",
         )
+        if recovery_interval is not None:
+            identity.update(
+                recovery_interval_seconds=recovery_interval, attempt=TIMED_ATTEMPT
+            )
     if english:
         identity.update(
             recipe=plan["recipe"],
@@ -1366,6 +1387,12 @@ def main():
     parser.add_argument("--val-compact", default=0, type=int)
     parser.add_argument("--eval-steps", type=int, nargs="+")
     parser.add_argument("--save-steps", default=0, type=int)
+    parser.add_argument(
+        "--recovery-interval-seconds",
+        type=int,
+        default=argparse.SUPPRESS,
+        help="Enable four-hour resumable saves for the four-rank Reflections attempt",
+    )
     parser.add_argument(
         "--keep-full-steps",
         type=int,

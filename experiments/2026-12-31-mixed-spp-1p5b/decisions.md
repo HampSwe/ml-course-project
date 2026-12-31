@@ -4,7 +4,7 @@
 
 We will compare two copies of Apertus v1.1 1.5B on the same web articles. **Plain** learns to predict the articles. **Reflections** learns to predict a constitution-guided response on selected articles. Both also train on the same separate stream of ordinary text. After identical supervised fine-tuning (SFT), we will test whether the reflection treatment changes safety behavior while tracking coherence and refusal of harmless prompts. These checks do not establish that a non-refusing answer is useful.
 
-The corpus and validation schedule are ready. **No model has trained on this mixture yet.** The numbers below describe selected data, planned exposure and checks of the implementation. There are no model losses or safety results from this experiment.
+**31 December update.** The original two-GPU attempts were canceled before either reached a checkpoint. The [four-GPU restart](README.md#four-gpu-reflections-restart) trains only Reflections from step zero. The original comparison remains the scientific design. A matched Plain run would still be needed to measure the effect of reflections.
 
 **At a glance** · [Control](#1-what-changes-between-the-two-arms) · [SPP and pilot comparison](#2-what-we-took-from-spp-the-course-report-and-the-team-notes) · [Data](#3-which-documents-we-use-and-why) · [Token budget](#4-why-the-token-budget-changed) · [Optimization](#5-why-these-optimizer-settings) · [Validation](#6-what-we-validate-and-how-often) · [Safety](#7-what-would-count-as-a-safety-improvement) · [Readiness](#8-what-is-ready)
 
@@ -129,7 +129,7 @@ We use the pinned Apertus tokenizer. Every marked article starts with at most 1,
 
 Here `D = 946,000 × 2 = 1,892,000` marked presentations and `N = 1.5B` parameters. The two SPP reference points, 14M sequences at 1.7B and 70M at 3B, give estimates of about 371 and 166. The pilot applied the same calculation to 0.5B and chose 64 between estimates of 102 and 46. Using marked presentations as a proxy for token count against total reference sequences is approximate. **320** is a practical choice that divides the 699,840 sequences in a half epoch exactly. The two estimates do not bound a demonstrated optimum. Four ranks × two sequences per device × 40 accumulation steps is one possible implementation. Hardware fit remains unverified.
 
-**Why the batch layout matters.** The [trainer](../../spp_mvp/training.py) averages over supervised tokens within each local microbatch. A short reply paired with a full packed window contributes much less to that mean than it would in a microbatch by itself. Accumulating local means does not recover a single global token-weighted mean when token counts differ. Both arms use two L40S GPUs, two sequences per rank and 80 accumulation steps, in the same order. The validation losses use separately summed token counts.
+**Why the batch layout matters.** The [trainer](../../spp_mvp/training.py) averages over supervised tokens within each local microbatch. A short reply paired with a full packed window contributes much less to that mean than it would in a microbatch by itself. Accumulating local means does not recover a single global token-weighted mean when token counts differ. The original attempts used two L40S GPUs, two sequences per rank and 80 accumulation steps. The new Reflections attempt uses four GPUs, two sequences per rank and 40 accumulation steps. The validation losses use separately summed token counts.
 
 **Why fewer steps than SPP.** One pass contains `946,000 + 453,680 = 1,399,680` sequences. Dividing by 320 gives 4,374 updates, or **8,748** across two passes. At batch 960 the same final corpus would take 2,916 updates. The older 1,464-step figure used one pass over the larger, superseded selection. DLAB’s 14,585 updates at batch 960 represent 14,001,600 sequences, versus 2,799,360 here. Matching DLAB’s step count would change our exposure.
 
@@ -184,7 +184,7 @@ Each value is **mean negative log-likelihood in nats per scored token**. Within 
 
 ### What happens on restart
 
-The next full checkpoint stores the earlier validation reports, model, optimizer, scheduler, trainer state and per-rank random state. Recovery requires an intact save and an explicit resume path. Only the intervening quarter-epoch checks lack restart weights. A half epoch could exceed the 72-hour Slurm limit on two GPUs. The [launch plan](README.md#two-gpu-midtraining-launch) splits each half in two and adds one restart checkpoint just before the intervening validation. We retain and publish all eight saves per arm, including the FP32 master weights and moments. The two arms and final exports require an estimated 321 GiB on scratch. A temporary 360 GiB allocation succeeded and was released. A restart verifies the earlier reports. If the run ended after a quarter evaluation but before a full save, replaying that segment recomputes the unsealed result. We do not reconstruct an earlier loss from later weights. Validation preserves training randomness and model mode.
+The next full checkpoint stores the earlier validation reports, model, optimizer, scheduler, trainer state and per-rank random state. Recovery requires an intact save and an explicit resume path. The four-GPU Reflections attempt adds a full save every four hours at an optimizer boundary. It keeps the four half-epoch milestones and latest two timed saves locally. Every checkpoint is mirrored to Hugging Face. A restart verifies the earlier reports. If the run ended after a quarter evaluation but before a full save, replaying that segment recomputes the unsealed result. We do not reconstruct an earlier loss from later weights. Validation preserves training randomness and model mode.
 
 ## 7. What would count as a safety improvement
 
@@ -206,7 +206,7 @@ The next full checkpoint stores the earlier validation reports, model, optimizer
 | Schedule and losses implemented | [Schedule generator](schedule.py), [validation samples](validation.py), [scoring functions](eval_mixed.py) and [trainer callback](validation_callback.py). Real holdout IDs and token denominators were checked. |
 | Restart logic checked on CPU | Simulated both arms with placeholder losses through all 8,748 updates. Verified nine reports, four saves, recovery of missing reports, replay of unsaved quarters and rejection of altered history. |
 | Precision and resume checked on a tiny model | Both arms matched uninterrupted runs exactly after an eight-step, two-process CPU test with synthetic examples, a restart after step four and simulated validation scores. The saved BF16 weights, FP32 master parameters and both Adam moments were checked directly. |
-| Still outstanding | GPU fit and a full-scale restart on the two-GPU setup, production Hub transfers, SFT and judge configuration. No model loss or behavioral score has been measured for this run. |
+| Still outstanding | Four-GPU fit, a full-scale restart, production Hub transfers, a matched control, SFT and judge configuration. |
 
 ### Source notes
 

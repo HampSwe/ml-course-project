@@ -223,11 +223,15 @@ class MixedValidation(TrainerCallback):
             state.global_step in self.steps
             and state.global_step not in self.saves
             and state.global_step > 0
+            and not control.should_save
         ):
             self._run(state.global_step)
         return control
 
     def on_save(self, args, state, control, **kwargs):
-        if state.global_step in self.saves:
+        # A timer can land on an odd quarter. Like a permanent save, seal only
+        # the earlier reports, then score this update once. A cold restart
+        # from this checkpoint can reconstruct that same score from its model.
+        if state.global_step in self.steps:
             self._run(state.global_step)
         return control

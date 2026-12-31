@@ -167,6 +167,38 @@ class Checkpoints(TrainerCallback):
         self.archive = archive
         self.transactional = transactional
         self.save_started = None
+        self.recovery_interval = identity.get("recovery_interval_seconds")
+        self.recovery_deadline = None
+        if self.recovery_interval is not None:
+            import torch.distributed as dist
+
+            # Arm before baseline or resumed validation, which can take a
+            # substantial part of an allocation. Only rank zero keeps time.
+            if not dist.is_initialized() or dist.get_rank() == 0:
+                self.recovery_deadline = time.monotonic() + self.recovery_interval
+
+    def _recovery_due(self, args):
+        if self.recovery_interval is None:
+            return False
+
+        import torch
+
+        due = False
+        if args.process_index == 0:
+            now = time.monotonic()
+            if now >= self.recovery_deadline:
+                due = True
+                # Keep the original cadence even during long uploads. A single
+                # save covers every elapsed deadline at this optimizer boundary.
+                elapsed = now - self.recovery_deadline
+                self.recovery_deadline += (
+                    1 + int(elapsed // self.recovery_interval)
+                ) * self.recovery_interval
+        if args.world_size > 1:
+            flag = torch.tensor(int(due), dtype=torch.int32, device=args.device)
+            torch.distributed.broadcast(flag, src=0)
+            due = bool(flag.item())
+        return due
 
     def on_train_begin(self, args, state, control, **kwargs):
         if args.save_only_model or args.save_total_limit:
@@ -194,7 +226,12 @@ class Checkpoints(TrainerCallback):
 
     def on_step_end(self, args, state, control, **kwargs):
         step = state.global_step
-        if step in self.milestones or (self.save_steps and step % self.save_steps == 0):
+        # Consume the deadline even if the same step is also a permanent save.
+        if (
+            self._recovery_due(args)
+            or step in self.milestones
+            or (self.save_steps and step % self.save_steps == 0)
+        ):
             # The mixed writer checks for collisions on rank zero and shares
             # any filesystem error with every rank before entering Trainer.
             if (
