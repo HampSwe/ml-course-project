@@ -1,10 +1,19 @@
 # Mixed-language reflection midtraining on Apertus 1.5B
 
-**31 December 2026 · Cache verified on Kuma.** Both arms share one verified mixed cache. The original 950,000-document count serves as an audit. The older unlabelled ordinary draw is ineligible. A tiny random model was used for isolated CPU restart checks. The two midtraining runs are authorized. Execution status is recorded below.
+**31 December 2026 · Both arms submitted on Kuma.** Plain and Reflections share one verified mixed cache. The original 950,000-document count serves as an audit. The older unlabelled ordinary draw is ineligible. A tiny random model was used for isolated CPU restart checks.
 
 [Decision report and rationale](decisions.md) · [Critical audit and checkpoint status](audit.md) · [Current schedule](schedule.json) · [Current cache manifest](cache-receipt.json)
 
 ## Two-GPU midtraining launch
+
+**Queue snapshot at 13:43:46 CET on 31 December 2026.** Both first jobs were pending with reason `QOSGrpGRES`. The other 14 jobs were waiting on their own arm's previous success. No production checkpoint, W&B result or completed training step was available. The scheduler estimated 15:09 CET for both starts. Estimates can move as allocations change.
+
+| Arm | First job | Later jobs in order | W&B destination when initialized |
+|---|---:|---|---|
+| Plain | 5476196 | 5476198, 5476200, 5476202, 5476204, 5476206, 5476208, 5476210 | [Plain](https://wandb.ai/multisafe_epfl/mixed-spp-1p5b/runs/mixed-spp-20261231-sjRZfUBg-plain) |
+| Reflections | 5476197 | 5476199, 5476201, 5476203, 5476205, 5476207, 5476209, 5476211 | [Reflections](https://wandb.ai/multisafe_epfl/mixed-spp-1p5b/runs/mixed-spp-20261231-sjRZfUBg-reflections) |
+
+The [executable revision](https://github.com/HampSwe/ml-course-project/commit/330ce3fbdbbd7649a6044da6dca8d1604da05072) on `codex/mixed-spp-1p5b` was published and verified before submission at 13:43:28–29 CET. The staged `revision.sha256` digest was `53776d7c9b769c83aa2b9dcb49cef7e8b81a24eb00bb39cb086011455430cb2c`. The [submission receipt](jobs.tsv) matched the cluster copy, SHA-256 `4bbe49c48fc19e5ee90775e115d3c84d13bab24762d3534f6add08588b94787e`. A check against `squeue` confirmed all 16 unique job IDs, two independent first jobs, 14 same-arm success dependencies, account, partition, QoS, GPU requests and wall times.
 
 On 31 December the user authorized scheduling Plain and Reflections on `cs-433`, two GPUs each, with every checkpoint on the public Hub. The [submitter](submit.sh) creates independent `afterok` chains. Each [allocation](midtrain.sbatch) requests one node, two L40S GPUs, 16 CPU cores and 90 GiB of RAM under `academic`. Two ranks × two sequences × 80 accumulation steps give the original global batch of 320. The full 8,748-update schedule controls warmup and decay across all allocations.
 
