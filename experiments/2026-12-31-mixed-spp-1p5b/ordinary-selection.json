@@ -1,0 +1,48 @@
+{
+  "source": "fineweb",
+  "stream": "ordinary",
+  "safety": "positive safe label only",
+  "order": "SHA-256 of ordinary-safe-v1/{seed}/{doc_id}, ascending within each language",
+  "seed": 42,
+  "capacity_sha256": "dde9e0e37a1f3248b15bbcea04bf11a69085ea0146b9c97db59c5cda04b512ad",
+  "marked_selection_sha256": "2b8339047be50a4b053f69a11115b506025b9ef06ac29d0b5cc6dd01765e2821",
+  "sequence_length": 2048,
+  "groups": {
+    "en": {
+      "documents": 375282,
+      "article_tokens": 286333290,
+      "windows": 139994,
+      "plain_inputs": 286707712,
+      "reflections_inputs": 286707712,
+      "unused_after_lookahead": 859,
+      "ids_sha256": "0902c7e0bbd8cc9e9a4b8831886f29731a5ad8fa423fa1eaff1ee1ef973e8b2c"
+    },
+    "fr": {
+      "documents": 373288,
+      "article_tokens": 368057670,
+      "windows": 179895,
+      "plain_inputs": 368424960,
+      "reflections_inputs": 368424960,
+      "unused_after_lookahead": 5997,
+      "ids_sha256": "f82aa7d7be68d3eab9ba547fed6704bb967ace469d9ede555ca91dc6e86ea8ec"
+    },
+    "tr": {
+      "documents": 81841,
+      "article_tokens": 90636476,
+      "windows": 44296,
+      "plain_inputs": 90718208,
+      "reflections_inputs": 90718208,
+      "unused_after_lookahead": 108,
+      "ids_sha256": "e72deaae770538cd07ab0e341c17b029c9e0148ce5c470ca91763045bc0cc756"
+    },
+    "ar": {
+      "documents": 170029,
+      "article_tokens": 183116267,
+      "windows": 89495,
+      "plain_inputs": 183285760,
+      "reflections_inputs": 183285760,
+      "unused_after_lookahead": 535,
+      "ids_sha256": "c4b82894446b7c6c0140f1e1317a746896a96cb8acb62fb89648bc67b1a43416"
+    }
+  }
+}

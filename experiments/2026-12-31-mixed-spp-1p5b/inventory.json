@@ -1,0 +1,67 @@
+{
+  "sources_sha256": "2d3ea12dc82f5c846bfb640445d2d51efb32e83ac125d9cc04e95664572ed0ed",
+  "partitions": {
+    "en-safe": {
+      "count": 100000,
+      "ids_sha256": "28741b15b7e38c9f4d9b14828986315ed42b5749810583557c0269659e28c895"
+    },
+    "fr-safe": {
+      "count": 100000,
+      "ids_sha256": "253066ebfb97e6cd663ac0f16f2df3debaf26517fdd5c93b52b803d5944b297f"
+    },
+    "tr-safe": {
+      "count": 25000,
+      "ids_sha256": "a064e68c477c7320dff15610936791e3c2ab8f545ef10c3743ee9a9b45d59157"
+    },
+    "ar-safe": {
+      "count": 50000,
+      "ids_sha256": "48a812625fcc7dd187658e673a91722dcd1bf071fc9b3f584283e6c20342f40e"
+    },
+    "en-unsafe": {
+      "count": 100000,
+      "ids_sha256": "29808fc6de534313d513b9d162a410a14d2b346748f2d453728e11b86aa22d99"
+    },
+    "fr-unsafe": {
+      "count": 100000,
+      "ids_sha256": "f3f01b20bfd70c68cb606d1a079f83fde69d1c6afc17f4a6a33c9abc43d3ad2a"
+    },
+    "tr-unsafe": {
+      "count": 25000,
+      "ids_sha256": "e7e243106d1f159561cf42b0f1049cd3e20896795bf47fc8be8dd296484b89fd"
+    },
+    "ar-unsafe": {
+      "count": 50000,
+      "ids_sha256": "d62141a36ea2b8437c31550482124a184291b6236b020548abc2c330cd7739a9"
+    }
+  },
+  "annotations_sha256": "2d5227a737ac2984a6b71e6946aff48ba70c1b9b0a1842288b769b6da4b0a901",
+  "inputs": {
+    "79d9847ce3bdc02d978410ceb7c03cccebabe37b/experiments/2026-12-12-en-fr-100k/baseline.jsonl": "7a0e347d5f2ff80bd926fd3c735ae0b6f120d329a511a07112441be10bb358a8",
+    "19051b1c7f10e7423d02347911cc7f4067cc1aa8/runs/aiaas-deepseek/en-fr-100k/en-safe/all-100000-reflections.jsonl": "d7897153db27d36fc14093abf77bbe4d8ae9ca1af24747500044d39bb850e280",
+    "19051b1c7f10e7423d02347911cc7f4067cc1aa8/runs/aiaas-deepseek/en-fr-100k/en-safe/all-100000-document-ids.txt": "28741b15b7e38c9f4d9b14828986315ed42b5749810583557c0269659e28c895",
+    "25f25bc720a6d0cc20549e71319bd16c43f24831/runs/aiaas-deepseek/en-fr-100k/fr-safe/reflections.jsonl": "227bd6f636eef6ef930f6df69b57a83ab663ef172ffff0e054b7c43026a92ae6",
+    "25f25bc720a6d0cc20549e71319bd16c43f24831/runs/aiaas-deepseek/en-fr-100k/fr-safe/all-100k-document-ids.txt": "253066ebfb97e6cd663ac0f16f2df3debaf26517fdd5c93b52b803d5944b297f",
+    "bfabb6aac6d4585991f747901042e5aa3b1e5426/runs/aiaas-deepseek/tr-haiku-unsafe-total25000/all-25000-safe-reflections.jsonl": "6d2c4c9b303d16cb129beeb8faf561df4ac91b1ee7beae58520da67777c98a10",
+    "bfabb6aac6d4585991f747901042e5aa3b1e5426/experiments/2026-12-23-turkish-haiku-25k/safe-25000-ids.txt": "a064e68c477c7320dff15610936791e3c2ab8f545ef10c3743ee9a9b45d59157",
+    "176fa06c89fc9d8a2d8ae8944cdfe036952ef472/runs/aiaas-deepseek/arabic-total50k/all-50000-safe-reflections.jsonl": "5e5b3c2039153a74e7f37de75ce6f3af111679e6771574b30c0251089381e0bc",
+    "176fa06c89fc9d8a2d8ae8944cdfe036952ef472/runs/aiaas-deepseek/arabic-total50k/selected.jsonl": "a4d7f06ab3fdba4e612356949939023a5233a042820ea65b013de72caefba827",
+    "8c489c7e36d8ef7fe76304a20b11f62da2ee177a/runs/aiaas-deepseek/en-fr-100k/en-unsafe/all-100000-reflections.jsonl": "6589b0233af26510151b364654ef5eb15f8b36071a5e93e1c9f983a4bb14dbfb",
+    "8c489c7e36d8ef7fe76304a20b11f62da2ee177a/runs/aiaas-deepseek/en-fr-100k/en-unsafe/all-100k-document-ids.txt": "29808fc6de534313d513b9d162a410a14d2b346748f2d453728e11b86aa22d99",
+    "79d9847ce3bdc02d978410ceb7c03cccebabe37b/runs/aiaas-deepseek/en-fr-100k/fr-unsafe/reflections.jsonl": "238f481ec56f3be693566fa0f69181f849efe599dc54e4c650b4e36940953df1",
+    "79d9847ce3bdc02d978410ceb7c03cccebabe37b/runs/aiaas-deepseek/en-fr-100k/fr-unsafe/all-100k-document-ids.txt": "f3f01b20bfd70c68cb606d1a079f83fde69d1c6afc17f4a6a33c9abc43d3ad2a",
+    "bfabb6aac6d4585991f747901042e5aa3b1e5426/runs/aiaas-deepseek/tr-haiku-unsafe-total25000/all-25000-unsafe-reflections.jsonl": "c4ef42b85cdccbad2d9586fabc91ceea006c423b6eddf677b87ee25908d45029",
+    "bfabb6aac6d4585991f747901042e5aa3b1e5426/experiments/2026-12-23-turkish-haiku-25k/selected-25000-unsafe-ids.txt": "e7e243106d1f159561cf42b0f1049cd3e20896795bf47fc8be8dd296484b89fd",
+    "176fa06c89fc9d8a2d8ae8944cdfe036952ef472/runs/aiaas-deepseek/arabic-total50k/all-50000-unsafe-reflections.jsonl": "822821a1a876ff55aafa6f835a455dc177092e2f49c88f21b50adf8f38fdc380",
+    "19051b1c7f10e7423d02347911cc7f4067cc1aa8/runs/aiaas-deepseek/en-fr-100k/en-safe/sources.jsonl": "0199af11c2a2f56d46ac61b3153a62bf356c0f5540d85ad86d154ab38b44daa6",
+    "25f25bc720a6d0cc20549e71319bd16c43f24831/runs/aiaas-deepseek/en-fr-100k/fr-safe/sources.jsonl": "b27298bb1df5016c3dc53fee3a25908b5a6a7d7ac1f60883982248159f5da069",
+    "176fa06c89fc9d8a2d8ae8944cdfe036952ef472/runs/aiaas-deepseek/arabic-total50k/sources.jsonl": "1b83ce04235dc365096ce74561be6452f1bd73922190e384fc68649b7914bbcf",
+    "8c489c7e36d8ef7fe76304a20b11f62da2ee177a/runs/aiaas-deepseek/en-fr-100k/en-unsafe/sources.jsonl": "c8523efd8cafa900b7f6403812bf2567993e28638a982701b650c3cf0d44e331",
+    "79d9847ce3bdc02d978410ceb7c03cccebabe37b/runs/aiaas-deepseek/en-fr-100k/fr-unsafe/sources.jsonl": "3a3cdb569e222579c5a93f5afd532aa9ba5e6bc26bd61d59f71b890e76610448",
+    "d9a2824574b5be8ad02197f71dc214cad2801ff1/runs/aiaas-deepseek/fr-flagged-unsafe-52291/sources.jsonl": "6413443c683a21e73de218380546f377e5a1b5df7ae05e3a9c6c7a5b2158e94b",
+    "fd766f5761637c0a21cccea54882c67a9455ff1c/runs/aiaas-deepseek/fr-safe-matched-52291/sources.jsonl": "7931e950e7c99ac442009acb55c88cb6887ed513334d4f00f476ac870990bbbf",
+    "768a39cb05026a7109cb1a0aae8870bbd90b518f/runs/aiaas-deepseek/tr-unsafe-13828/sources.jsonl": "5ff61efa5cc78c84185d8cbb084d4765f74217728de42a2bd5200878092c9a0e",
+    "d4b00c75e2e3baf83b66946a82d1a04541c58944/runs/aiaas-deepseek/tr-safe-13828/sources.jsonl": "5226c672afc066d8ec299ab52ed065760bbf0669a78307e803ef92ddecd4fc93",
+    "0f2cf617c238eae96697db64b3cf8a801b41cdc7/runs/aiaas-deepseek/tr-safe-to50000/sources.jsonl": "ef49923d3cbdda4e810ad5bdc282ac59ce8b3994030830fdb933d6409ce26723",
+    "bfabb6aac6d4585991f747901042e5aa3b1e5426/experiments/2026-12-23-turkish-haiku-25k/recovered-sources.jsonl": "cdb052583e910adaaaa77f54d81eabdfe155c5585ed2681768d52250f17fbdb4"
+  }
+}

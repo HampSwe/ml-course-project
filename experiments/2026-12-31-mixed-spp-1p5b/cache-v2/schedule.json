@@ -1,0 +1,77 @@
+{
+  "recipe": "mixed-spp-1p5b",
+  "status": "schedule_frozen",
+  "selection_sha256": "2b8339047be50a4b053f69a11115b506025b9ef06ac29d0b5cc6dd01765e2821",
+  "arms": [
+    "plain",
+    "reflections"
+  ],
+  "seed": 42,
+  "epochs": 2,
+  "steps_per_epoch": 4374,
+  "max_steps": 8748,
+  "save_steps": 2187,
+  "keep_full_steps": [
+    2187,
+    4374,
+    6561,
+    8748
+  ],
+  "annotation_loss_steps": [
+    0,
+    1094,
+    2187,
+    3281,
+    4374,
+    5468,
+    6561,
+    7655,
+    8748
+  ],
+  "ordinary_loss_steps": [
+    0,
+    1094,
+    2187,
+    3281,
+    4374,
+    5468,
+    6561,
+    7655,
+    8748
+  ],
+  "global_batch": 320,
+  "optimizer": "adamw",
+  "adam_beta1": 0.9,
+  "adam_beta2": 0.95,
+  "adam_epsilon": 1e-08,
+  "weight_decay": 0.1,
+  "max_grad_norm": 1.0,
+  "pdf_batch_estimates": {
+    "1.7B": 370.693,
+    "3B": 165.592
+  },
+  "learning_rate": 3e-05,
+  "lr_scheduler_type": "linear",
+  "warmup_ratio": 0.03,
+  "warmup_steps": 263,
+  "article_content_limit": 1919,
+  "reflection_limit": "remaining_context_including_one_lookahead_target",
+  "sequence_length": 2048,
+  "annotated_weight": 0.6758687700045725,
+  "marked_per_epoch": 946000,
+  "ordinary_per_epoch": 453680,
+  "marked_presentations_per_arm": 1892000,
+  "compact_presentations_per_arm": 907360,
+  "padded_positions_per_arm": 5733089280,
+  "planned_unpadded_inputs": {
+    "plain": 3509031924,
+    "reflections": 3655394252
+  },
+  "ordinary_windows": {
+    "en": 139994,
+    "fr": 179895,
+    "tr": 44296,
+    "ar": 89495
+  },
+  "ordinary_selection_sha256": "07bcf12b7d6075b803a4e1b549b6066f2a789f7702afeb2a27bb3c7c1bf216b9"
+}

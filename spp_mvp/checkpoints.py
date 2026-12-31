@@ -157,6 +157,7 @@ class Checkpoints(TrainerCallback):
         state: Callable | None = None,
         evaluate: Callable | None = None,
         archive: Callable | None = None,
+        transactional: bool = False,
     ):
         self.identity = identity
         self.milestones = set(milestones)
@@ -164,6 +165,7 @@ class Checkpoints(TrainerCallback):
         self.state = state
         self.evaluate = evaluate
         self.archive = archive
+        self.transactional = transactional
         self.save_started = None
 
     def on_train_begin(self, args, state, control, **kwargs):
@@ -193,7 +195,12 @@ class Checkpoints(TrainerCallback):
     def on_step_end(self, args, state, control, **kwargs):
         step = state.global_step
         if step in self.milestones or (self.save_steps and step % self.save_steps == 0):
-            if (Path(args.output_dir) / f"checkpoint-{step}" / RECEIPT).exists():
+            # The mixed writer checks for collisions on rank zero and shares
+            # any filesystem error with every rank before entering Trainer.
+            if (
+                not self.transactional
+                and (Path(args.output_dir) / f"checkpoint-{step}" / RECEIPT).exists()
+            ):
                 raise ValueError(
                     f"Refusing to overwrite a sealed checkpoint at update {step}"
                 )
@@ -202,6 +209,11 @@ class Checkpoints(TrainerCallback):
         return control
 
     def on_save(self, args, state, control, **kwargs):
+        if self.transactional:
+            # The mixed writer has already sealed and published the full save.
+            if state.is_world_process_zero:
+                self._log_saved(args, state.global_step)
+            return control
         if args.world_size == 1:
             report = self.state() if self.state is not None else None
             self._seal(args, state.global_step, report, kwargs.get("model"))
@@ -227,9 +239,8 @@ class Checkpoints(TrainerCallback):
             raise RuntimeError(f"Checkpoint sealing failed: {error[0]}")
         return control
 
-    def _seal(self, args, step, report, model):
-        directory = Path(args.output_dir)
-        path = directory / f"checkpoint-{step}"
+    def seal_files(self, path, step, report):
+        """Bind all rank files and exposure to a single complete checkpoint."""
         if (path / RECEIPT).exists():
             raise ValueError(f"A checkpoint receipt already exists: {path}")
         receipt = {
@@ -246,10 +257,21 @@ class Checkpoints(TrainerCallback):
         }
         _check_state(path, receipt)
         _write_receipt(path, receipt)
+
+    def _seal(self, args, step, report, model):
+        directory = Path(args.output_dir)
+        path = directory / f"checkpoint-{step}"
+        self.seal_files(path, step, report)
         if self.archive:
             self.archive(path)
         else:
             self._prune(directory)
+        self._log_saved(args, step)
+        if self.evaluate is not None and step in self.milestones:
+            evaluate_checkpoint(self.evaluate, path, step, model)
+
+    def _log_saved(self, args, step):
+        path = Path(args.output_dir) / f"checkpoint-{step}"
         elapsed = time.monotonic() - self.save_started if self.save_started else 0.0
         print(
             f"Saved full checkpoint at update {step} in {elapsed:.1f}s: {path}",
@@ -266,8 +288,6 @@ class Checkpoints(TrainerCallback):
                         "checkpoint/save_seconds": elapsed,
                     }
                 )
-        if self.evaluate is not None and step in self.milestones:
-            evaluate_checkpoint(self.evaluate, path, step, model)
 
     def _prune(self, directory):
         retained = 0
@@ -279,6 +299,10 @@ class Checkpoints(TrainerCallback):
                 receipt.get("resume") is not True
                 or receipt["identity"] != self.identity
             ):
+                continue
+            # Protected saves retain all optimizer, scheduler and per-rank RNG files
+            # in addition to the rolling restart window. They require no evaluation.
+            if receipt["step"] in self.identity.get("keep_full_steps", ()):
                 continue
             retained += 1
             if retained <= 2:

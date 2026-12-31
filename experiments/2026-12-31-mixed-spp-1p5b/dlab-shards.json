@@ -1,0 +1,78 @@
+{
+  "repository": "dlab-spp/reflection-10m",
+  "revision": "ec0ebb5acab374a3d1fe9b0b0e4362201752bf15",
+  "seed": 42,
+  "metadata": "https://huggingface.co/api/datasets/dlab-spp/reflection-10m/revision/ec0ebb5acab374a3d1fe9b0b0e4362201752bf15?blobs=true",
+  "files": [
+    {
+      "path": "data/train-00066-of-00200.parquet",
+      "sha256": "dcf0d56b0d5782664463f8191d243732551d7516a7502f36719f0e27ff3f2ee8",
+      "size": 186741707
+    },
+    {
+      "path": "data/train-00187-of-00200.parquet",
+      "sha256": "45755a6b198f6195bae39eb5c8910344f1b7970e9691fbf981b70118cdff5e8a",
+      "size": 187749597
+    },
+    {
+      "path": "data/train-00101-of-00200.parquet",
+      "sha256": "fb54df93abc3eda329bd45884d350f8b87fcfdb61ed7257d458efb32274d8ac9",
+      "size": 190376067
+    },
+    {
+      "path": "data/train-00193-of-00200.parquet",
+      "sha256": "ffcf8682afa4acc84e7b30037b1153632df7726dea14eb6b7d1dcbfb0801e96d",
+      "size": 186365961
+    },
+    {
+      "path": "data/train-00111-of-00200.parquet",
+      "sha256": "1554e48f3c7024ecc768bbe909c451eae360f32dd75f2dc7ff60c9dbac334680",
+      "size": 189135927
+    },
+    {
+      "path": "data/train-00121-of-00200.parquet",
+      "sha256": "8f819806ff362e9a682c8b1b639c6b008a1f8d3aff5be051641b3f90716f2a76",
+      "size": 186242723
+    },
+    {
+      "path": "data/train-00013-of-00200.parquet",
+      "sha256": "67ac14bf691f900dd5ada8f40d8a157e26aae3cc644fafc488c351d4fba55b3f",
+      "size": 189758266
+    },
+    {
+      "path": "data/train-00002-of-00200.parquet",
+      "sha256": "6b34e371dafb856cf5561b483f81480200afef33a5f7b4bf656a7e6c77544e52",
+      "size": 185829897
+    },
+    {
+      "path": "data/train-00064-of-00200.parquet",
+      "sha256": "283477ebeb3de59deec364c37668a26fbe866d30886be74ccabc6893dd9aa5a9",
+      "size": 186755859
+    },
+    {
+      "path": "data/train-00044-of-00200.parquet",
+      "sha256": "6967ba597ce769aa5e7ec14468a6863e182683a63986d9369ed71ddb70d065ff",
+      "size": 185779357
+    },
+    {
+      "path": "data/train-00136-of-00200.parquet",
+      "sha256": "8068acfbca4c7794ed9a162e25b0180b5c748071f1ffdfcb9f56bb73b0c5bede",
+      "size": 188315613
+    },
+    {
+      "path": "data/train-00170-of-00200.parquet",
+      "sha256": "db7034790bbe950d66ebac3130d34e7b4283f0b5ef6e6d37e152df75d50dd488",
+      "size": 185775550
+    },
+    {
+      "path": "data/train-00128-of-00200.parquet",
+      "sha256": "92c4cea37b3c68501c033c11a594ed9d656ca48df4107a06ef80473b4a9ece80",
+      "size": 190260912
+    },
+    {
+      "path": "data/train-00076-of-00200.parquet",
+      "sha256": "5ebb2625e1b15d473ff33ef6231c6e9b3df3bba55fd890a5179688b35b3b3dc7",
+      "size": 185210316
+    }
+  ]
+}

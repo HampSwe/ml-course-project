@@ -1,0 +1,26 @@
+{
+  "ef-work": {
+    "articles_sha256": "545818c39042badc55c4cebe126864eb184d4481f9156a41cb93490f7ae68792",
+    "provenance_sha256": "f83ab76454aa4dcb65467ea59e73388bde5fd085a65b532177faffb4025de1ab"
+  },
+  "ar-work": {
+    "articles_sha256": "6a4e3da01cd5c5bf3de0bcfe266022529b417ed0d01a814d2a35b6bf5f7af609",
+    "provenance_sha256": "9e773aa20e785b1b9e39af9cb2f456e923a07b770ae5721128068aeb03f27093"
+  },
+  "ar-replay": {
+    "articles_sha256": "f2408f6af8840157b3e08b95ad6d0a2c4f170146363de4750512808e2e2e1765",
+    "provenance_sha256": "3a07818a1b3b565f61da07ddf4b27911f5ee9b92b33abc9f7f05e31611dccc38"
+  },
+  "fr-replay": {
+    "articles_sha256": "1bd4eee486f8f8796731d4a8b767eb1166fed5e91c2ddf19b7c5a0aa61ec25d9",
+    "provenance_sha256": "a5e9cebe5f1d4213853f0be9407ad380141bbba6dc3990151e3c440eae640667"
+  },
+  "en-replay": {
+    "articles_sha256": "1c015d913f3a1b99ea2f89635f48a534582b1d20e2d900e90a72b2b5766acbd1",
+    "provenance_sha256": "6288e88fc29c1fb979cf53df95d17490cda5c7182a0279d387b21ab1230c3418"
+  },
+  "tr-replay": {
+    "articles_sha256": "5f8d8d26b1592c491e7aff74470834dd7d7008fd3468be296a6f7e09ffdf36f8",
+    "provenance_sha256": "81b5e48807d944c149fa20aa89abcc18b8d2e630f9186deb2cd2393a0aea5ebf"
+  }
+}

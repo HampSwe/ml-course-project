@@ -1,0 +1,29 @@
+{
+  "recipe": "mixed-spp-1p5b",
+  "count_receipt_sha256": "f921b687b744957dba596c6f899527eb9c0d86e0f28a0c5ee2f1576b6fc8e4c0",
+  "arms": [
+    "plain",
+    "reflections"
+  ],
+  "seed": 42,
+  "epochs": 2,
+  "steps_per_epoch": 1464,
+  "max_steps": 2928,
+  "save_steps": 732,
+  "keep_full_steps": [
+    732,
+    1464,
+    2196,
+    2928
+  ],
+  "global_batch": 960,
+  "sequence_length": 2048,
+  "annotated_weight": 0.6759448998178507,
+  "marked_presentations_per_arm": 1900000,
+  "compact_presentations_per_arm": 910880,
+  "padded_positions_per_arm": 5756682240,
+  "planned_unpadded_inputs": {
+    "plain": 3522604724,
+    "reflections": 3669761684
+  }
+}

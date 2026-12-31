@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import random
 from array import array
 from collections import Counter
@@ -21,6 +22,15 @@ ASSISTANT_START_ID = 67
 ASSISTANT_END_ID = 68
 PAD_ID = 3
 IGNORE_INDEX = -100
+MIXED_RECIPE = "mixed-spp-1p5b"
+MIXED_OPTIMIZER = {
+    "precision_policy": "bf16_model_grad_fp32_master_adamw_v1",
+    "adam_beta1": 0.9,
+    "adam_beta2": 0.95,
+    "adam_epsilon": 1e-8,
+    "weight_decay": 0.1,
+    "max_grad_norm": 1.0,
+}
 
 
 def load_tokenizer(model_path, revision):
@@ -109,6 +119,32 @@ def make_streams(
     revision,
     reflections_path=None,
 ):
+    metadata_path = run_dir / "corpus.metadata.json"
+    plan = json.loads(metadata_path.read_text())
+    if plan.get("recipe") == MIXED_RECIPE:
+        from spp_mvp.mixed_streams import cached_streams
+
+        tokenizer_file, _ = pinned_tokenizer_file(model_path, revision)
+        if (
+            arm not in ("baseline", "en")
+            or reflections_path is not None
+            or revision != plan["model_revision"]
+            or file_hash(tokenizer_file) != plan["tokenizer_sha256"]
+            or sequence_length != plan["sequence_length"]
+            or sequence_length - reflection_budget - 1 != plan["article_content_limit"]
+        ):
+            raise ValueError(
+                "Mixed cache requires its pinned model and embedded replies"
+            )
+        marked, compact = cached_streams(run_dir, plan, tokenizer, arm == "en")
+        return (
+            marked,
+            compact,
+            {
+                "plan": file_hash(metadata_path),
+                "files": plan["files"],
+            },
+        )
     corpus_path = run_dir / "corpus.jsonl"
     corpus_metadata = verified_artifact(corpus_path, "corpus_sha256")
     tokenizer_file, _ = pinned_tokenizer_file(model_path, revision)
@@ -360,7 +396,7 @@ def split_validation_streams(marked, compact, marked_per_language, compact_count
 class MatchedSchedule:
     """Interleave deterministically before batching, using the same order in every arm."""
 
-    def __init__(self, marked, compact, length, annotated_weight, seed):
+    def __init__(self, marked, compact, length, annotated_weight, seed, *, exact=False):
         self.marked, self.compact = marked, compact
         self.marked_order = array("I", range(len(marked)))
         self.compact_order = array("I", range(len(compact)))
@@ -369,6 +405,7 @@ class MatchedSchedule:
         rng.shuffle(self.compact_order)
         self.length = length
         self.annotated_weight = annotated_weight
+        self.exact = exact
 
     def __len__(self):
         return self.length
@@ -376,8 +413,14 @@ class MatchedSchedule:
     def __getitem__(self, index):
         if not 0 <= index < self.length:
             raise IndexError(index)
-        annotated_before = int(index * self.annotated_weight)
-        if int((index + 1) * self.annotated_weight) > annotated_before:
+        if self.exact:
+            period = len(self.marked) + len(self.compact)
+            annotated_before = index * len(self.marked) // period
+            annotated_after = (index + 1) * len(self.marked) // period
+        else:
+            annotated_before = int(index * self.annotated_weight)
+            annotated_after = int((index + 1) * self.annotated_weight)
+        if annotated_after > annotated_before:
             slot = annotated_before % len(self.marked)
             sample = self.marked[self.marked_order[slot]]
         else:
@@ -515,6 +558,52 @@ class RankExposure:
             )
 
 
+def check_mixed_schedule(args, plan, world_size, marked, compact):
+    """Require two complete passes over the same shuffled, frozen streams."""
+    per_epoch = len(marked) + len(compact)
+    batch = args.batch_size * args.gradient_accumulation_steps * world_size
+    half = plan["save_steps"]
+    saves = [i * half for i in range(1, 5)]
+    quarters = [(i * half + 1) // 2 for i in range(9)]
+    if (
+        not len(marked)
+        or not len(compact)
+        or plan["epochs"] != 2
+        or len(marked) != plan["marked_per_epoch"]
+        or len(compact) != plan["ordinary_per_epoch"]
+        or len(compact) != sum(plan["ordinary_windows"].values())
+        or 2 * len(marked) != plan["marked_presentations_per_arm"]
+        or 2 * len(compact) != plan["compact_presentations_per_arm"]
+        or batch != plan["global_batch"]
+        or per_epoch != plan["steps_per_epoch"] * batch
+        or half * 2 != plan["steps_per_epoch"]
+        or args.max_steps != saves[-1]
+        or plan["keep_full_steps"] != saves
+        or plan["annotation_loss_steps"] != quarters
+        or plan["ordinary_loss_steps"] != quarters
+        or args.annotated_weight != len(marked) / per_epoch
+        or plan.get("optimizer") != "adamw"
+        or plan["lr_scheduler_type"] != "linear"
+        or math.ceil(args.max_steps * args.warmup_ratio) != plan["warmup_steps"]
+        or any(plan[k] != v for k, v in MIXED_OPTIMIZER.items())
+        or any(
+            getattr(args, k) != plan[k]
+            for k in (
+                "seed",
+                "max_steps",
+                "annotated_weight",
+                "learning_rate",
+                "warmup_ratio",
+                "save_steps",
+                "keep_full_steps",
+            )
+        )
+    ):
+        raise ValueError(
+            "Mixed optimizer, checkpoint or two-pass stream schedule changed"
+        )
+
+
 def train(args):
     import torch
     from torch.nn import functional
@@ -547,6 +636,7 @@ def train(args):
     val_compact = getattr(args, "val_compact", 0)
     milestones = tuple(getattr(args, "eval_steps", ()) or ())
     save_steps = getattr(args, "save_steps", 0)
+    keep_full_steps = tuple(getattr(args, "keep_full_steps", ()) or ())
     resume = getattr(args, "resume_from_checkpoint", None)
     if (
         not 0 <= warmup_ratio < 1
@@ -565,27 +655,82 @@ def train(args):
         raise ValueError(
             "Evaluation steps must be increasing, within the run and have validation inputs"
         )
+    if keep_full_steps and (
+        not save_steps
+        or sorted(set(keep_full_steps)) != list(keep_full_steps)
+        or any(
+            step <= 0 or step > args.max_steps or step % save_steps
+            for step in keep_full_steps
+        )
+        or getattr(args, "archive_script", None)
+    ):
+        raise ValueError(
+            "Keep full checkpoints at increasing periodic save steps within the run, "
+            "without an external archive script"
+        )
     checkpointed = bool(milestones or save_steps)
     stop = getattr(args, "stop_at_step", None)
-    if stop is not None and (
-        not save_steps or not 0 < stop < args.max_steps or stop % save_steps
-    ):
-        raise ValueError("Stop only at a periodic checkpoint before the final update")
+    if stop is not None and (not save_steps or not 0 < stop < args.max_steps):
+        raise ValueError("Stop only at a checkpoint before the final update")
     if resume and (
         not checkpointed or resume.resolve().parent != args.output_dir.resolve()
     ):
         raise ValueError(
             "Resume requires a checkpoint in the original checkpoint-enabled output directory"
         )
+    plan_path = args.run_dir / "corpus.metadata.json"
+    raw_plan = plan_path.read_bytes()
+    plan = json.loads(raw_plan)
+    english = plan.get("recipe") == "english-spp-1p5b"
+    mixed = plan.get("recipe") == MIXED_RECIPE
+    if stop is not None and stop % save_steps:
+        from spp_mvp.mixed_recovery import mixed_restart_steps
+
+        if not mixed or stop not in mixed_restart_steps(save_steps):
+            raise ValueError(
+                "Stop only at a scheduled checkpoint or allocation boundary"
+            )
     if args.output_dir.exists() and any(args.output_dir.iterdir()) and not resume:
-        raise ValueError(f"Output directory is not empty: {args.output_dir}")
+        # The first quarter can finish before the first full checkpoint.
+        reports = args.output_dir / "eval"
+        if not (
+            mixed
+            and set(args.output_dir.iterdir()) == {reports}
+            and reports.is_dir()
+            and not reports.is_symlink()
+            and (reports / "step-0.json").is_file()
+            and all(
+                p.name in {f"step-{i}.json" for i in plan["annotation_loss_steps"][:2]}
+                and p.is_file()
+                and not p.is_symlink()
+                for p in reports.iterdir()
+            )
+        ):
+            raise ValueError(f"Output directory is not empty: {args.output_dir}")
     if resume and (args.output_dir / "midtraining.json").exists():
         raise ValueError("Mid-training already finished; use its final weights")
 
+    if mixed and (
+        val_marked_per_lang
+        or val_compact
+        or milestones
+        or not keep_full_steps
+        or getattr(args, "fsdp", False)
+    ):
+        raise ValueError("Mixed runs require the fixed holdout and full DDP saves")
+    if mixed and args.wandb:
+        from mixed_tracking import check_destination
+
+        check_destination(args.run_name)
+    if mixed and (
+        plan.get("status") != "cache_verified"
+        or plan.get("cache_version") != 1
+        or args.model != plan["model"]
+        or args.model_revision != plan["model_revision"]
+    ):
+        raise ValueError("Use the verified mixed cache and its pinned base model")
     run_name = args.run_name or args.output_dir.name
     project = configure_wandb(run_name) if args.wandb else None
-    plan = json.loads((args.run_dir / "corpus.metadata.json").read_text())
-    english = plan.get("recipe") == "english-spp-1p5b"
     archive = getattr(args, "archive_script", None)
     if archive and not english:
         raise ValueError("Public checkpointing is only for English SPP")
@@ -616,6 +761,10 @@ def train(args):
     eval_datasets = {}
     split = None
     split_sha256 = None
+    if mixed:
+        split_sha256 = plan["validation_sha256"]
+        if hashes["plan"] != hashlib.sha256(raw_plan).hexdigest():
+            raise ValueError("Mixed manifest changed while loading")
     if english:
         eval_datasets["annotated_5k"] = reflection_validation(
             args.run_dir, plan, tokenizer
@@ -635,8 +784,37 @@ def train(args):
             "Use FSDP activation checkpointing without --gradient-checkpointing"
         )
     use_bfloat16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    optimizer_override = None
+    if mixed:
+        from spp_mvp.master_adamw import MasterAdamW
+
+        if torch.cuda.is_available() and not torch.cuda.is_bf16_supported(
+            including_emulation=False
+        ):
+            raise ValueError("Mixed midtraining requires native BF16 on CUDA")
+        if plan.get("precision_policy") != MasterAdamW.FORMAT:
+            raise ValueError(
+                "Mixed cache requires the pinned BF16/FP32 optimizer policy"
+            )
+        # CPU fixtures exercise this same precision path. Never fall back to
+        # training the whole mixed model in FP32 on unsupported hardware.
+        use_bfloat16 = True
+        optimizer_override = (
+            MasterAdamW,
+            {
+                "lr": args.learning_rate,
+                "betas": (plan["adam_beta1"], plan["adam_beta2"]),
+                "eps": plan["adam_epsilon"],
+                "weight_decay": plan["weight_decay"],
+            },
+        )
     training_args = TrainingArguments(
         **(fsdp_options() if getattr(args, "fsdp", False) else {}),
+        **(
+            {"ddp_timeout": 7200, "optim": "adamw_torch", "logging_strategy": "no"}
+            if mixed
+            else {}
+        ),
         output_dir=str(args.output_dir),
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
@@ -649,9 +827,9 @@ def train(args):
         lr_scheduler_type="linear",
         warmup_ratio=warmup_ratio,
         adam_beta1=0.9,
-        adam_beta2=0.95 if english else 0.999,
+        adam_beta2=0.95 if english or mixed else 0.999,
         adam_epsilon=1e-8,
-        weight_decay=0.1 if english else 0.0,
+        weight_decay=0.1 if english or mixed else 0.0,
         max_grad_norm=1.0,
         seed=args.seed,
         bf16=use_bfloat16,
@@ -660,12 +838,14 @@ def train(args):
         logging_steps=logging_steps,
         save_strategy="no",
         prediction_loss_only=True,
-        report_to=["wandb"] if project else [],
+        # Mixed runs log only the approved holdout aggregates on rank zero.
+        report_to=["wandb"] if project and not mixed else [],
         run_name=run_name,
         remove_unused_columns=False,
     )
     if checkpointed and (
-        (training_args.world_size != 1 and not english) or getattr(args, "fsdp", False)
+        (training_args.world_size != 1 and not (english or mixed))
+        or getattr(args, "fsdp", False)
     ):
         raise ValueError(
             "Resumable mid-training currently supports one process without FSDP"
@@ -685,8 +865,10 @@ def train(args):
         or int(sample_count * args.annotated_weight) != len(marked)
     ):
         raise ValueError("English SPP must consume both streams exactly once")
+    if mixed:
+        check_mixed_schedule(args, plan, training_args.world_size, marked, compact)
     schedule = MatchedSchedule(
-        marked, compact, sample_count, args.annotated_weight, args.seed
+        marked, compact, sample_count, args.annotated_weight, args.seed, exact=mixed
     )
     exposure = RankExposure(
         training_args.process_index, training_args.world_size, args.batch_size
@@ -725,6 +907,20 @@ def train(args):
         "eval_steps": list(milestones),
         "save_steps": save_steps,
     }
+    if keep_full_steps:
+        # A resume must preserve the same retention policy. Older runs omit this key.
+        identity["keep_full_steps"] = list(keep_full_steps)
+    if mixed:
+        identity.update(
+            **MIXED_OPTIMIZER,
+            optimizer="spp_mvp.master_adamw.MasterAdamW",
+            recipe=MIXED_RECIPE,
+            lr_scheduler_type="linear",
+            warmup_steps=plan["warmup_steps"],
+            eval_steps=plan["annotation_loss_steps"],
+            validation_loss="reflection_nll_per_token_by_source_and_language",
+            ordinary_validation_loss="safe_fineweb_nll_per_token_by_language_2_to_1919",
+        )
     if english:
         identity.update(
             recipe=plan["recipe"],
@@ -740,16 +936,21 @@ def train(args):
         state = receipt["state"]
         return (
             state["ranks"][training_args.process_index]
-            if training_args.world_size > 1
+            if mixed or training_args.world_size > 1
             else state
         )
 
     if resume:
-        from spp_mvp.checkpoints import read_checkpoint
+        if mixed:
+            from spp_mvp.mixed_recovery import resume_mixed_checkpoint
 
-        receipt = read_checkpoint(resume, identity)
+            receipt = resume_mixed_checkpoint(training_args, resume, identity)
+        else:
+            from spp_mvp.checkpoints import read_checkpoint
+
+            receipt = read_checkpoint(resume, identity)
         resumed_step = receipt["step"]
-        if stop and stop <= resumed_step:
+        if stop and stop <= resumed_step and not mixed:
             print(
                 f"Verified checkpoint {resumed_step} already covers segment ending at {stop}"
             )
@@ -778,7 +979,18 @@ def train(args):
         )
 
     class SPPTrainer(Trainer):
+        def _save_checkpoint(self, model, trial):
+            save = super()._save_checkpoint
+            if not mixed:
+                return save(model, trial)
+            from spp_mvp.mixed_recovery import save_mixed_checkpoint
+
+            save_mixed_checkpoint(self, checkpoints, lambda: save(model, trial))
+
         def log(self, logs, start_time=None):
+            if mixed:
+                # Mixed diagnostics are written privately by the validation callback.
+                return
             if english and "train_runtime" in logs:
                 # Trainer uses the whole schedule as denominator after a resume.
                 steps = self.state.global_step - resumed_step
@@ -802,13 +1014,13 @@ def train(args):
             if model.training:
                 exposure.consume(rows)
                 microbatches = exposure.samples // args.batch_size
-                if microbatches == 1 or microbatches % 1000 == 0:
+                if not mixed and (microbatches == 1 or microbatches % 1000 == 0):
                     print(
                         f"Mid-training exposure: {json.dumps(exposure.report())}",
                         flush=True,
                     )
             labels = inputs.pop("labels")
-            if english:
+            if english or mixed:
                 bias = attention_bias(inputs["input_ids"], inputs.pop("insertions"))
                 inputs = dict(inputs, attention_mask=bias)
             # Apertus can project only the positions needed for this microbatch.
@@ -834,6 +1046,7 @@ def train(args):
     trainer = SPPTrainer(
         model=model,
         args=training_args,
+        optimizer_cls_and_kwargs=optimizer_override,
         train_dataset=schedule,
         eval_dataset=eval_datasets if english else None,
         processing_class=tokenizer,
@@ -841,7 +1054,7 @@ def train(args):
             args.sequence_length,
             tokenizer.pad_token_id,
             trace_schedule=True,
-            defer_mask=english,
+            defer_mask=english or mixed,
         ),
     )
     trainer.model_accepts_loss_kwargs = False
@@ -913,12 +1126,12 @@ def train(args):
             },
         )
 
-    def checkpoint_state():
+    def exposure_state():
         report = exposure.report()
         if training_args.world_size > 1:
             ranks = [None] * training_args.world_size
             torch.distributed.all_gather_object(ranks, report)
-            if project and trainer.is_world_process_zero():
+            if project and not mixed and trainer.is_world_process_zero():
                 trainer.log(
                     {
                         f"exposure/{k}": sum(r[k] for r in ranks)
@@ -930,7 +1143,7 @@ def train(args):
                     }
                 )
             return {"ranks": ranks}
-        if project:
+        if project and not mixed:
             metrics = {
                 f"exposure/{key}": report[key]
                 for key in (
@@ -944,6 +1157,16 @@ def train(args):
                 metrics["memory/peak_cuda_bytes"] = torch.cuda.max_memory_allocated()
             trainer.log(metrics)
         return report
+
+    def checkpoint_state():
+        state = exposure_state()
+        if mixed:
+            if training_args.world_size == 1:
+                state = {"ranks": [state]}
+            state["validation_history"] = mixed_validation.before_save(
+                trainer.state.global_step
+            )
+        return state
 
     if checkpointed:
         from spp_mvp.checkpoints import (
@@ -960,18 +1183,37 @@ def train(args):
                 check=True,
             )
 
-        trainer.add_callback(
-            Checkpoints(
-                identity,
-                sorted(set(milestones) | {args.max_steps}),
-                save_steps=save_steps,
-                state=checkpoint_state,
-                evaluate=evaluate_milestone if milestones else None,
-                archive=publish if archive else None,
-            )
+        # A short Slurm allocation needs a complete restart point. It does
+        # not change the optimizer horizon, permanent saves or evaluation grid.
+        save_triggers = set(milestones) | {args.max_steps}
+        if mixed and stop is not None:
+            save_triggers.add(stop)
+        checkpoints = Checkpoints(
+            identity,
+            sorted(save_triggers),
+            save_steps=save_steps,
+            state=checkpoint_state,
+            evaluate=evaluate_milestone if milestones else None,
+            archive=publish if archive else None,
+            transactional=mixed,
         )
+        trainer.add_callback(checkpoints)
         if resume:
             evaluate_checkpoint(evaluate_milestone, resume, resumed_step, model)
+    if mixed:
+        from validation_callback import MixedValidation
+
+        arm_name = "plain" if args.arm == "baseline" else "reflections"
+        mixed_validation = MixedValidation(
+            trainer, tokenizer, args, plan, identity, evaluation_identity
+        )
+        # Run checkpoint-bound evaluations only after Checkpoints has sealed all ranks.
+        trainer.add_callback(mixed_validation)
+        mixed_validation.start(receipt if resume else None)
+        history = mixed_validation.history
+        if stop and stop <= resumed_step:
+            return
+
     if getattr(args, "fsdp", False):
         from spp_mvp.fsdp import synchronize_each_microbatch
 
@@ -982,7 +1224,7 @@ def train(args):
         training_metrics = {}
     else:
         result = trainer.train(resume_from_checkpoint=str(resume) if resume else None)
-        training_metrics = result.metrics
+        training_metrics = {} if mixed else result.metrics
     if checkpointed:
         final_checkpoint = args.output_dir / f"checkpoint-{stop or args.max_steps}"
         final = read_checkpoint(final_checkpoint, identity)
@@ -998,7 +1240,7 @@ def train(args):
             f"Incomplete schedule coverage on rank {exposure.rank}: {exposure.samples} samples"
         )
     local_report = exposure.report()
-    if torch.cuda.is_available():
+    if not mixed and torch.cuda.is_available():
         local_report.update(
             peak_cuda_allocated_bytes=torch.cuda.max_memory_allocated(),
             peak_cuda_reserved_bytes=torch.cuda.max_memory_reserved(),
@@ -1011,6 +1253,11 @@ def train(args):
         for field in ("input_tokens", "context_targets", "reflection_targets"):
             if sum(r[field] for r in reports) != plan[field][args.arm]:
                 raise ValueError(f"Observed {field} differs from the frozen plan")
+    if mixed and (
+        sum(r["input_tokens"] for r in reports)
+        != plan["planned_unpadded_inputs"][arm_name]
+    ):
+        raise ValueError("Mixed input-token exposure differs from the frozen schedule")
     trainer.save_model()
     if trainer.is_world_process_zero():
         from spp_mvp.evaluation import save_json
@@ -1045,7 +1292,11 @@ def train(args):
         if english:
             manifest["identity"] = identity
         if checkpointed or split is not None:
-            marked_presentations = int(sample_count * args.annotated_weight)
+            marked_presentations = (
+                plan["marked_presentations_per_arm"]
+                if mixed
+                else int(sample_count * args.annotated_weight)
+            )
             manifest.update(
                 validation_split=split,
                 validation_split_sha256=split_sha256,
@@ -1061,6 +1312,14 @@ def train(args):
                 base_hashes=base_hashes,
                 trainer_log_history=trainer.state.log_history,
                 metrics_resumed_at_step=resumed_step,
+            )
+        if mixed:
+            if [r["identity"]["step"] for r in history] != identity["eval_steps"]:
+                raise ValueError("Incomplete mixed validation history")
+            manifest.update(
+                identity=identity,
+                eval_steps=identity["eval_steps"],
+                eval_history=history,
             )
         if english:
             history = [
@@ -1107,6 +1366,13 @@ def main():
     parser.add_argument("--val-compact", default=0, type=int)
     parser.add_argument("--eval-steps", type=int, nargs="+")
     parser.add_argument("--save-steps", default=0, type=int)
+    parser.add_argument(
+        "--keep-full-steps",
+        type=int,
+        nargs="+",
+        default=argparse.SUPPRESS,
+        help="Preserve full local optimizer checkpoints at these periodic save steps",
+    )
     parser.add_argument("--archive-script", type=Path)
     parser.add_argument(
         "--stop-at-step", type=int, help="End an allocation at a verified checkpoint"

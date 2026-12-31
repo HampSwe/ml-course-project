@@ -1,0 +1,12 @@
+99da56328bacf07368067f707d4cfbfb52b6d60a7e3582c0a67160e7492eb91e  experiments/2026-12-31-mixed-spp-1p5b/archive_sources.py
+7cea1f77cf667bf26d581c5e8343c3908a245029520eb4160b4586643301ecaa  experiments/2026-12-31-mixed-spp-1p5b/download_dlab.py
+909bfaf436a06b8aa70bd8df17e64e2d25435cadf417439e7718d65fae4156a0  experiments/2026-12-31-mixed-spp-1p5b/encode_dlab.py
+ba14c8937c15dd6332401f2b3f27d480b7ba943bc893b728460431e0bd439cf7  experiments/2026-12-31-mixed-spp-1p5b/encode_fineweb.py
+78012f79f04afacf58e3cd5564cf173e9db62e7e45278210e65171b3a1f9f9de  experiments/2026-12-31-mixed-spp-1p5b/encode_ordinary.py
+49c863c931a6a1db55486ec00a14e95350070394d5e371206442e684a348a2c0  experiments/2026-12-31-mixed-spp-1p5b/freeze.py
+a952f08ee741888de81ab6d6011b09b4ac6adcc4f4980e7b19e4e32e2cf09c1e  experiments/2026-12-31-mixed-spp-1p5b/inputs.py
+cd8d1b7a669db40765f1ab4d350594a0dce1138eb19409967c7568b38ef82240  experiments/2026-12-31-mixed-spp-1p5b/kuma_encode.py
+78159c968435e3a46b5f47c99ee52f7377fef912383f8f7dc018f9021abf2a07  experiments/2026-12-31-mixed-spp-1p5b/prepare.py
+859ac0e6fd2a068192c0f4fa0bcbed1fd7dfa520fd2ffefbb500584d51b13683  experiments/2026-12-31-mixed-spp-1p5b/recover.py
+1ee97f66ca214296aa18cec95bb53396d5fea716bcd4337bbdb0ede9acc728cc  experiments/2026-12-31-mixed-spp-1p5b/replay.py
+2d3ea12dc82f5c846bfb640445d2d51efb32e83ac125d9cc04e95664572ed0ed  experiments/2026-12-31-mixed-spp-1p5b/sources.json

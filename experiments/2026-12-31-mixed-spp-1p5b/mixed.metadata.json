@@ -1,0 +1,45 @@
+{
+  "recipe": "mixed-spp-1p5b",
+  "seed": 42,
+  "global_batch": 960,
+  "max_steps": 1464,
+  "sequence_length": 2048,
+  "content_limit": 1919,
+  "annotated_weight": 0.6759448998178507,
+  "sample_count": 1405440,
+  "marked_sequences": 950000,
+  "compact_sequences": 455440,
+  "padded_tokens": 2878341120,
+  "validation_size": 5000,
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "fineweb_per_label": {
+    "en": 100000,
+    "fr": 100000,
+    "tr": 25000,
+    "ar": 50000
+  },
+  "dlab_per_label": 200000,
+  "ordinary_windows": {
+    "en": 287646,
+    "fr": 95882,
+    "tr": 23971,
+    "ar": 47941
+  },
+  "marked_ids_sha256": "3c54471a878d4158455a8f7d3b3cf5075c2dfad33cce68603c1aeff68714900e",
+  "compact_ids_sha256": "29a2528d3359743ab026a370b39c14060fd6fc09f6f08802dbaed9be7307c3c0",
+  "inventory_sha256": "ca00f64f25c098b872b984b6ad7155ce60f11489c5b7009717b59b19177bff7f",
+  "dlab": {
+    "repository": "dlab-spp/reflection-10m",
+    "revision": "ec0ebb5acab374a3d1fe9b0b0e4362201752bf15",
+    "shards": 200
+  },
+  "validation_ids_sha256": "9b4ad396b6cb33d0888ccb630a3275c97c288e6ffa18189c045d96cdd5f66883",
+  "purpose": "token_count_only",
+  "midtraining": {
+    "article_stream": "pretokenized",
+    "reflections": "tokenize raw text on demand at stored insertion index"
+  },
+  "training_cache_created": false,
+  "inputs_sha256": "72c924c90fd6050db44ce47924ec76115528326d082f8a5f1fbd55a4b70e28b8",
+  "counts_sha256": "5884b86fc5f41cdcd5a4b8162bbfd5638ce12e2f20c77244dc79d3809b413b76"
+}

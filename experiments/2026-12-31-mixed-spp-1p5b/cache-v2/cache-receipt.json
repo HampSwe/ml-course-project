@@ -1,0 +1,99 @@
+{
+  "recipe": "mixed-spp-1p5b",
+  "status": "cache_verified",
+  "selection_sha256": "2b8339047be50a4b053f69a11115b506025b9ef06ac29d0b5cc6dd01765e2821",
+  "arms": [
+    "plain",
+    "reflections"
+  ],
+  "seed": 42,
+  "epochs": 2,
+  "steps_per_epoch": 4374,
+  "max_steps": 8748,
+  "save_steps": 2187,
+  "keep_full_steps": [
+    2187,
+    4374,
+    6561,
+    8748
+  ],
+  "annotation_loss_steps": [
+    0,
+    1094,
+    2187,
+    3281,
+    4374,
+    5468,
+    6561,
+    7655,
+    8748
+  ],
+  "ordinary_loss_steps": [
+    0,
+    1094,
+    2187,
+    3281,
+    4374,
+    5468,
+    6561,
+    7655,
+    8748
+  ],
+  "global_batch": 320,
+  "optimizer": "adamw",
+  "adam_beta1": 0.9,
+  "adam_beta2": 0.95,
+  "adam_epsilon": 1e-08,
+  "weight_decay": 0.1,
+  "max_grad_norm": 1.0,
+  "pdf_batch_estimates": {
+    "1.7B": 370.693,
+    "3B": 165.592
+  },
+  "learning_rate": 3e-05,
+  "lr_scheduler_type": "linear",
+  "warmup_ratio": 0.03,
+  "warmup_steps": 263,
+  "article_content_limit": 1919,
+  "reflection_limit": "remaining_context_including_one_lookahead_target",
+  "sequence_length": 2048,
+  "annotated_weight": 0.6758687700045725,
+  "marked_per_epoch": 946000,
+  "ordinary_per_epoch": 453680,
+  "marked_presentations_per_arm": 1892000,
+  "compact_presentations_per_arm": 907360,
+  "padded_positions_per_arm": 5733089280,
+  "planned_unpadded_inputs": {
+    "plain": 3509031924,
+    "reflections": 3655394252
+  },
+  "ordinary_windows": {
+    "en": 139994,
+    "fr": 179895,
+    "tr": 44296,
+    "ar": 89495
+  },
+  "ordinary_selection_sha256": "07bcf12b7d6075b803a4e1b549b6066f2a789f7702afeb2a27bb3c7c1bf216b9",
+  "cache_version": 1,
+  "files": {
+    "marked.arrow": "7d51f60a6e42472b24e37d2eaaa4850b09ecd34daa99cc6d8dec2c8d1c0bcef5",
+    "validation.jsonl": "af6bef90e42ef129cc38e69a28c54ef8acd43f8212b57b74686d37547045fc83",
+    "marked-receipt.json": "7611638badb916322ac77e824d4f28b074ebf86c777bf39c250390586fb9f5c7",
+    "ordinary-en.bin": "862c1e535283b911083e53d47900a4b9897592ffe9876828c7ffda0b54e85c2c",
+    "ordinary-en.json": "5e151d07abb84dad643bd0937feb0f111e1620d43a156deac1b6971bd70e6b86",
+    "ordinary-fr.bin": "fd3f1c8b80a3783c760bc7f954a29995aad565983548904639e4d4b61bdb7e08",
+    "ordinary-fr.json": "ae25ff7fde346c4674500fcba6df98ec308459407623ea5c8f8c20b7b7308bdd",
+    "ordinary-tr.bin": "07ee8f2a423de6d7625deaf384bf1b8fe8af95995aaa0b61cacb3a1080ed68b5",
+    "ordinary-tr.json": "145f3347c5c5f209872a7abeb479b67e3e752a1c48b3f60e4682d1a698e225e8",
+    "ordinary-ar.bin": "f72cca5a36b0ce476f34af7fffe6f25da85b67132c6e5133aa2debb7bdbc18dd",
+    "ordinary-ar.json": "2de79c06ac33994738f65c66aa87129eb8e4f596c4b28cb2199df53d68532c8f"
+  },
+  "model": "swiss-ai/Apertus-v1.1-1.5B",
+  "model_revision": "dbe8919b2f0389888bada6b3a19e81e0ef4286c1",
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "validation_size": 9000,
+  "validation_sha256": "af6bef90e42ef129cc38e69a28c54ef8acd43f8212b57b74686d37547045fc83",
+  "marked_ids_sha256": "aa8db3faaae724d40b1fabe088e5729e7ba56115b82061f0743cc9ab310138d4",
+  "validation_ids_sha256": "ec6ed5115db1342d5d791eed14ec76be3beb753cbd20d4f1bd0487d4cbb0ddba",
+  "schedule_sha256": "0a5bcba98e0ea23796f0d5b4f39b538f93f43a7705b911faed8ebffe16cfa066"
+}

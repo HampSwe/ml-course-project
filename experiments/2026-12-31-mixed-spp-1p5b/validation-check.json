@@ -1,0 +1,36 @@
+{
+  "validation_sha256": "af6bef90e42ef129cc38e69a28c54ef8acd43f8212b57b74686d37547045fc83",
+  "verified_all_prefixes": true,
+  "groups": [
+    {
+      "source": "fineweb",
+      "language": "en",
+      "documents": 1000,
+      "target_tokens": 79790
+    },
+    {
+      "source": "fineweb",
+      "language": "fr",
+      "documents": 1000,
+      "target_tokens": 100617
+    },
+    {
+      "source": "fineweb",
+      "language": "tr",
+      "documents": 1000,
+      "target_tokens": 115623
+    },
+    {
+      "source": "fineweb",
+      "language": "ar",
+      "documents": 1000,
+      "target_tokens": 107232
+    },
+    {
+      "source": "dlab",
+      "language": "en",
+      "documents": 5000,
+      "target_tokens": 270973
+    }
+  ]
+}

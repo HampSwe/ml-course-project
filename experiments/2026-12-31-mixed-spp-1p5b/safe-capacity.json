@@ -1,0 +1,67 @@
+{
+  "scope": "screened FineWeb replay and Arabic archives, one pass, no repeats",
+  "tokenizer_sha256": "be12f4375d655cc740864e3a9041bcddd8477942f209d9e7f27f6c8767162638",
+  "selection_sha256": "2b8339047be50a4b053f69a11115b506025b9ef06ac29d0b5cc6dd01765e2821",
+  "sequence_length": 2048,
+  "groups": {
+    "en": {
+      "candidate_ids": 375737,
+      "eligible_documents": 375283,
+      "article_tokens": 286333881,
+      "available_windows": 139994,
+      "available_inputs": 286707712,
+      "target_windows": 287267,
+      "target_inputs": 588322816,
+      "missing_windows": 147273,
+      "candidate_manifest_sha256": "ca5d64cd7a951a96e00ccddd79f46134077866cee05a9214710c4643d3081370",
+      "ordered_key_hashes_sha256": "3e0f0e7457302c6d75a50f708faa0b2bd9e78b94cbdbf516c9226deff6d69210",
+      "count_receipt_sha256": "f0b7bad01336b6c42d15cb1ff4e8f532b26931c073af49233eaacd0a87f0f7f7"
+    },
+    "fr": {
+      "candidate_ids": 381790,
+      "eligible_documents": 381752,
+      "article_tokens": 376328382,
+      "available_windows": 183940,
+      "available_inputs": 376709120,
+      "target_windows": 95436,
+      "target_inputs": 195452928,
+      "missing_windows": 0,
+      "candidate_manifest_sha256": "8133a3da9e10e42b471d8f36ca128f4095ed21153d68fa20a12269ec8cbe1408",
+      "ordered_key_hashes_sha256": "2c2209e9579a91a9f22664a89fb5b939851a56c82ac8d67b51bcd9e677f71968",
+      "count_receipt_sha256": "d7ae1052851e7e27179e96eca4bc51b50dde332ea5424fc4cda06e46592d2ffe"
+    },
+    "tr": {
+      "candidate_ids": 412238,
+      "eligible_documents": 412225,
+      "article_tokens": 455403520,
+      "available_windows": 222566,
+      "available_inputs": 455815168,
+      "target_windows": 23499,
+      "target_inputs": 48125952,
+      "missing_windows": 0,
+      "candidate_manifest_sha256": "90d3a8b075aec6d2bc46bfbbfd34be20fc5ded302f6dfad3c7ab681f73928327",
+      "ordered_key_hashes_sha256": "8959fc50a661f68201f411e68d1d421b25eabee3da4d9668fc4e549f0d973cc7",
+      "count_receipt_sha256": "2841d970735cbc6c4f14f615ff4f1a09140ff7c485a26f0f9ee43c9b44603186"
+    },
+    "ar": {
+      "candidate_ids": 610086,
+      "eligible_documents": 610076,
+      "article_tokens": 656045363,
+      "available_windows": 320632,
+      "available_inputs": 656654336,
+      "target_windows": 47478,
+      "target_inputs": 97234944,
+      "missing_windows": 0,
+      "candidate_manifest_sha256": "42e4cb2101e32ba2444c03ec634e3109fb95c3889ae84558f2bf710e42893472",
+      "ordered_key_hashes_sha256": "9edac8e3b1e177e25a0cd1f197775ca456a680077ebb4947918c6da4322728ce",
+      "count_receipt_sha256": "cc56e38ce6ec2720c611c32a5761a26d4e884730b58504ecbdbb847752429fb0"
+    }
+  },
+  "proportional_mix_feasible": false,
+  "illustrative_capped_proportional_windows": {
+    "en": 139994,
+    "fr": 179895,
+    "tr": 44296,
+    "ar": 89495
+  }
+}

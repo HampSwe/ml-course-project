@@ -1,0 +1,48 @@
+{
+  "seed": 42,
+  "original_ids_sha256": "3c54471a878d4158455a8f7d3b3cf5075c2dfad33cce68603c1aeff68714900e",
+  "dlab_validation_ids_sha256": "9b4ad396b6cb33d0888ccb630a3275c97c288e6ffa18189c045d96cdd5f66883",
+  "validation_size": 9000,
+  "validation_sha256": "af6bef90e42ef129cc38e69a28c54ef8acd43f8212b57b74686d37547045fc83",
+  "validation_ids_sha256": "ec6ed5115db1342d5d791eed14ec76be3beb753cbd20d4f1bd0487d4cbb0ddba",
+  "fineweb_validation_per_label": 500,
+  "marked_ids_sha256": "aa8db3faaae724d40b1fabe088e5729e7ba56115b82061f0743cc9ab310138d4",
+  "marked_sequences": 946000,
+  "groups": [
+    {
+      "source": "dlab",
+      "language": "en",
+      "documents": 400000,
+      "plain_inputs": 406513769,
+      "reflections_inputs": 427967663
+    },
+    {
+      "source": "fineweb",
+      "language": "ar",
+      "documents": 99000,
+      "plain_inputs": 85761123,
+      "reflections_inputs": 96076487
+    },
+    {
+      "source": "fineweb",
+      "language": "en",
+      "documents": 199000,
+      "plain_inputs": 132069036,
+      "reflections_inputs": 148019386
+    },
+    {
+      "source": "fineweb",
+      "language": "fr",
+      "documents": 199000,
+      "plain_inputs": 161660637,
+      "reflections_inputs": 181636865
+    },
+    {
+      "source": "fineweb",
+      "language": "tr",
+      "documents": 49000,
+      "plain_inputs": 39374757,
+      "reflections_inputs": 44860085
+    }
+  ]
+}
