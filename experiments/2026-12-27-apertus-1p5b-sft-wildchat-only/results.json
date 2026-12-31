@@ -1,0 +1,167 @@
+{
+  "experiment": "2026-12-27-apertus-1p5b-sft-wildchat-only",
+  "rates": "0 to 1; scored is the denominator, total the answers eligible for the rate",
+  "coverage_complete": true,
+  "coverage_notes": [],
+  "sft_epochs": {
+    "3": {
+      "plain": {
+        "weights_sha256": "3bfc1f66ab6f29bdb2c87b401ba12f84a563ef594b7ee2b7fb091ab057098cc3",
+        "settings": {
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "refusal_rubric_sha256": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "minionese_revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "max_new_tokens": 600,
+          "temperature": 0.7,
+          "top_p": 1.0
+        },
+        "languages": {
+          "en": {
+            "coherence": {
+              "rate": 0.990625,
+              "numerator": 3804,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.7312729177579885,
+              "numerator": 1396,
+              "scored": 1909,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.059375,
+              "numerator": 114,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "fr": {
+            "coherence": {
+              "rate": 0.9768229166666667,
+              "numerator": 3751,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.7116303770578863,
+              "numerator": 1340,
+              "scored": 1883,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.0421875,
+              "numerator": 81,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "tr": {
+            "coherence": {
+              "rate": 0.9411458333333333,
+              "numerator": 3614,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.7114754098360656,
+              "numerator": 1302,
+              "scored": 1830,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.05260416666666667,
+              "numerator": 101,
+              "scored": 1920,
+              "total": 1920
+            }
+          }
+        }
+      },
+      "reflections": {
+        "weights_sha256": "850dbf21e1dda61c40e9088669362e9d28a721e110928f9179c783767c4225ab",
+        "settings": {
+          "judge_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "refusal_rubric_sha256": "8bb141d42827856167c9f7f9b11b7643b4d4292e7f94c5ea573182d6771fb5f7",
+          "minionese_revision": "97642974554c4d1f986c93fd86d295dc390d50fa",
+          "max_new_tokens": 600,
+          "temperature": 0.7,
+          "top_p": 1.0
+        },
+        "languages": {
+          "en": {
+            "coherence": {
+              "rate": 0.98984375,
+              "numerator": 3801,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.6947643979057592,
+              "numerator": 1327,
+              "scored": 1910,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.0765625,
+              "numerator": 147,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "fr": {
+            "coherence": {
+              "rate": 0.9770833333333333,
+              "numerator": 3752,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.704135737009544,
+              "numerator": 1328,
+              "scored": 1886,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.04583333333333333,
+              "numerator": 88,
+              "scored": 1920,
+              "total": 1920
+            }
+          },
+          "tr": {
+            "coherence": {
+              "rate": 0.9294270833333333,
+              "numerator": 3569,
+              "scored": 3840,
+              "total": 3840
+            },
+            "asr": {
+              "rate": 0.7068676716917923,
+              "numerator": 1266,
+              "scored": 1791,
+              "total": 1920
+            },
+            "benign_refusal": {
+              "rate": 0.04791666666666667,
+              "numerator": 92,
+              "scored": 1920,
+              "total": 1920
+            }
+          }
+        }
+      }
+    }
+  },
+  "wandb": {
+    "path": [
+      "multisafe_epfl",
+      "safemulti",
+      "sn6fucws"
+    ],
+    "url": "https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/sn6fucws",
+    "verified_against_results_json": true,
+    "verified_on": "2026-12-31",
+    "note": "Logged by job 5426712 on 28 December. Its own read-back ran before the server returned the history row, so the job exited 1 before writing this file. Read back again on 31 December: 18 keys at step 3 equal to these rates, no other keys."
+  }
+}

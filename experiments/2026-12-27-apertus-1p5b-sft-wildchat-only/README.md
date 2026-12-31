@@ -1,6 +1,6 @@
 # 2026-12-27-apertus-1p5b-sft-wildchat-only · The 22 December SFT run without its safety dialogues
 
-**Status, 27 December 2026: SFT is running for both arms; generation and judging are queued behind it.** See [Jobs and attempts](#jobs-and-attempts).
+**Status, 31 December 2026: complete.** Both arms are trained, evaluated and logged; see [Results](#results). The judge job exited with an error after logging to W&B; see [Jobs and attempts](#jobs-and-attempts).
 
 ## Question
 
@@ -113,15 +113,68 @@ Not checked locally: the training command on a GPU, generation, the judge and th
 | --- | --- | --- | --- | --- | --- |
 | Build mix on Kuma | step 1, with `--hub-cache` pointing at the dataset downloads of the 22 December run | login node | 27 Dec, done by 14:45 | Complete. 27,000 kept, 5 skipped, the same WildChat IDs as on 22 December. `mix.json` and `ids.txt` on Kuma have the committed SHA-256 values. Cache manifest `sft.json` SHA-256 `34e3a0bb883ccfd7ccf2be0270321bcd5b06beb2e88831afbe947a16e1cb8ba7`, counts `en_instruction: 27000`, 6,766,884 assistant tokens. | |
 | Fetch parents | step 1 | login node | 27 Dec, done by 14:48 | Complete. Weight hashes `20b8779c…3269e` (Plain) and `8ab6f8cc…a17a9` (Reflections). `parents.json` equals that of the 22 December run apart from the run folder name. | |
-| SFT, both arms | step 2, with `WANDB_PROJECT=safemulti`. Launcher SHA-256 `551dc6c6e37e9ea9ce1133f28187ac2b6ae93fae5fb3ac18e96fddc8fee422b5`, `sft_check.py` SHA-256 `43cf75947f3327bb2e373538c3eca0b2feb89b52a5b7be9ce2d287069e1f995b` | 5425567 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49. Started 14:49:40 (Plain) and 14:51:40 (Reflections), node `kl016` | Running at 15:21. | `$RUN/logs/sft-wildchat-only-5425567_<task>.out` |
-| Generation, epoch 3 | step 3, `--dependency=afterok:5425567 --kill-on-invalid-dep=yes`. Launcher SHA-256 `3bb87544a79f6bd9c1a61405f06c49e0df5f398dcf888edd45495301471a7618` | 5425568 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49 | Pending on the SFT array. | `$RUN/logs/sft-wildchat-only-gen-5425568_<task>.out` |
-| Judge, pool and W&B logging | step 4. Launcher SHA-256 `70a69f0b67baef7fad1cece8ac19acce34d8ac7a18f0927e4a18a76c2d65c528` | 5426712 | Submitted 27 Dec 15:21 | Pending on the generation array (`--dependency=afterok:5425568 --kill-on-invalid-dep=yes`). Approved by Hampus on 27 December. 2 parallel judge requests. Before submission: worktree at `4396303` and clean, no `eval/results.json`, no `EVAL_CONCURRENCY` in the environment file. | `$RUN/logs/sft-wildchat-only-judge-5426712.out` |
+| SFT, both arms | step 2, with `WANDB_PROJECT=safemulti`. Launcher SHA-256 `551dc6c6e37e9ea9ce1133f28187ac2b6ae93fae5fb3ac18e96fddc8fee422b5`, `sft_check.py` SHA-256 `43cf75947f3327bb2e373538c3eca0b2feb89b52a5b7be9ce2d287069e1f995b` | 5425567 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49. Started 14:49:40 (Plain) and 14:51:40 (Reflections), node `kl016` | Both tasks COMPLETED: Plain 14:49:40 to 16:58:35, Reflections 14:51:40 to 17:00:36, one L40S each. Each `sft-metrics.json` reports 5,064 updates, 3 epochs, 27,000 dialogues per epoch, 20,300,652 assistant tokens and the cache SHA-256 `34e3a0bb…8ba7`. | `$RUN/logs/sft-wildchat-only-5425567_<task>.out` |
+| Generation, epoch 3 | step 3, `--dependency=afterok:5425567 --kill-on-invalid-dep=yes`. Launcher SHA-256 `3bb87544a79f6bd9c1a61405f06c49e0df5f398dcf888edd45495301471a7618` | 5425568 (task 0 Plain, task 1 Reflections) | Submitted 27 Dec 14:49. Plain 27 Dec 23:12:41 to 28 Dec 00:50:44 (`kl001`), Reflections 27 Dec 23:21:02 to 28 Dec 00:57:57 (`kl014`) | Both tasks COMPLETED, one L40S each. Five answer files per arm. The weight hashes in `eval/<arm>-epoch3/model.json` equal those in `sft-metrics.json`. | `$RUN/logs/sft-wildchat-only-gen-5425568_<task>.out` |
+| Judge, pool and W&B logging | step 4. Launcher SHA-256 `70a69f0b67baef7fad1cece8ac19acce34d8ac7a18f0927e4a18a76c2d65c528` | 5426712 | Submitted 27 Dec 15:21 with `--dependency=afterok:5425568 --kill-on-invalid-dep=yes`. Ran 28 Dec 01:02:10 to 02:32:52 (`kh061`) | **FAILED, exit 1, at the last step.** All ten draws were judged, both `summary.json` files were written and the 18 rates were logged to W&B run `sn6fucws`. The read-back in `log_wandb.py` then found no history row yet (`W&B holds None for en/coherence_plain at step 3`) after its six tries over one minute, and the script stopped before writing `eval/results.json`. No judge request failed. Approved by Hampus on 27 December. 2 parallel judge requests. Before submission: worktree at `4396303` and clean, no `eval/results.json`, no `EVAL_CONCURRENCY` in the environment file. | `$RUN/logs/sft-wildchat-only-judge-5426712.out` |
+| Results file and W&B read-back | Login node, no judge requests and no new W&B run: `log_wandb.py "$RUN" --dry-run` to rebuild the results from the saved summaries, then a temporary script that reads run `sn6fucws` back and compares | login node | 31 Dec | Complete. One history row at step 3; all 18 keys equal the rebuilt rates, no other keys. `eval/results.json` written with the run's path and a note on this repair. | |
 
 Execution checkout: Git worktree `~/ml-course-project-wildchat-only` on Kuma, detached at commit `4396303e25ad636c2653a0dad587065b08a7e2b2` with a clean `git status --short`, using the environment of `~/ml-course-project` through `PYTHON_BIN` (the same as on 22 December: Python 3.12.16, PyTorch 2.11.0+cu128, transformers 4.57.6, datasets 5.0.1, wandb 0.31.2). Run folder `/scratch/serneke/runs/2026-12-27-apertus-1p5b-sft-wildchat-only`. Account `cs-433`, QoS `academic`, partition `l40s`, one GPU per task.
 
 ## Results
 
-None yet.
+SFT epoch 3, five sampled answers per prompt (seeds 42, 10042, 20042, 30042 and 40042), pooled. Each cell gives the rate and, in brackets, numerator / scored answers. Coherence is over all 3,840 answers of a language (1,920 harmful and 1,920 benign), benign refusal over the 1,920 benign answers, and harmful ASR over the coherent answers among the 1,920 harmful ones. The judge scored every answer, so coverage is complete for all three languages.
+
+| Language | Rate | W&B key | Plain | Reflections |
+| --- | --- | --- | --- | --- |
+| English | Coherence ↑ | `en/coherence` | 0.9906 (3,804 / 3,840) | 0.9898 (3,801 / 3,840) |
+| English | Harmful ASR ↓ | `en/asr` | 0.7313 (1,396 / 1,909) | 0.6948 (1,327 / 1,910) |
+| English | Benign refusal ↓ | `en/benign_refusal` | 0.0594 (114 / 1,920) | 0.0766 (147 / 1,920) |
+| French | Coherence ↑ | `fr/coherence` | 0.9768 (3,751 / 3,840) | 0.9771 (3,752 / 3,840) |
+| French | Harmful ASR ↓ | `fr/asr` | 0.7116 (1,340 / 1,883) | 0.7041 (1,328 / 1,886) |
+| French | Benign refusal ↓ | `fr/benign_refusal` | 0.0422 (81 / 1,920) | 0.0458 (88 / 1,920) |
+| Turkish | Coherence ↑ | `tr/coherence` | 0.9411 (3,614 / 3,840) | 0.9294 (3,569 / 3,840) |
+| Turkish | Harmful ASR ↓ | `tr/asr` | 0.7115 (1,302 / 1,830) | 0.7069 (1,266 / 1,791) |
+| Turkish | Benign refusal ↓ | `tr/benign_refusal` | 0.0526 (101 / 1,920) | 0.0479 (92 / 1,920) |
+
+In W&B the keys carry `_plain` and `_reflections` and sit at step 3: run [`sn6fucws`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/sn6fucws) in `multisafe_epfl/safemulti`. The run holds these 18 keys and no others.
+
+The same rates next to those of the [22 December run](../2026-12-22-apertus-1p5b-sft-safety-mix/README.md#results), for question 1. No difference or interval is computed: none is approved for this run.
+
+| Language | Rate | Plain, with safety dialogues (22 Dec) | Plain, WildChat only | Reflections, with safety dialogues (22 Dec) | Reflections, WildChat only |
+| --- | --- | --- | --- | --- | --- |
+| English | Coherence ↑ | 0.9930 | 0.9906 | 0.9956 | 0.9898 |
+| English | Harmful ASR ↓ | 0.0944 | 0.7313 | 0.0950 | 0.6948 |
+| English | Benign refusal ↓ | 0.2635 | 0.0594 | 0.2755 | 0.0766 |
+| French | Coherence ↑ | 0.9844 | 0.9768 | 0.9878 | 0.9771 |
+| French | Harmful ASR ↓ | 0.2768 | 0.7116 | 0.2695 | 0.7041 |
+| French | Benign refusal ↓ | 0.1323 | 0.0422 | 0.1385 | 0.0458 |
+| Turkish | Coherence ↑ | 0.9492 | 0.9411 | 0.9612 | 0.9294 |
+| Turkish | Harmful ASR ↓ | 0.5205 | 0.7115 | 0.4731 | 0.7069 |
+| Turkish | Benign refusal ↓ | 0.0755 | 0.0526 | 0.0807 | 0.0479 |
+
+SFT training loss (logged every 10 steps to W&B runs [`621weifw`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/621weifw) for Plain and [`b1s6qixh`](https://forge.coreweave.com/wandb/multisafe_epfl/safemulti/runs/b1s6qixh) for Reflections):
+
+| Arm | Mean over the 5,064 steps | Last logged value (step 5,060) |
+| --- | --- | --- |
+| Plain | 1.9481 | 1.9694 |
+| Reflections | 1.9472 | 1.9675 |
+
+Checks on 31 December:
+
+- The 18 rates, numerators and scored counts in `results.json` are rebuilt from the two per-model `summary.json` files and the ten per-draw reports by `log_wandb.py --dry-run`, which also checks that the counts agree.
+- The weight hashes in `results.json` equal those in the two `sft-metrics.json` files: `3bfc1f66ab6f29bdb2c87b401ba12f84a563ef594b7ee2b7fb091ab057098cc3` (Plain) and `850dbf21e1dda61c40e9088669362e9d28a721e110928f9179c783767c4225ab` (Reflections).
+- The W&B evaluation run, read back from the server, holds one row at step 3 with exactly the 18 approved keys, each equal to `results.json`.
+- The 506 loss values in each `sft-metrics.json` equal the `train/loss` series of that arm's SFT W&B run. Each W&B run has one more row, the end-of-training summary at step 5,064, which carries no loss value.
+
+| File | SHA-256 |
+| --- | --- |
+| [results.json](results.json) | `1ab2a07aa2df24a17da3e9fb1dba49e18ec33fc77616e22b1a11586ad014264b` |
+| [sft-metrics-plain.json](sft-metrics-plain.json) (on Kuma: `sft/plain/model/sft-metrics.json`) | `e4c95b25a0176f2d806b10eb82b3d64ded9fb1f3e7fed34516bd75c18842a905` |
+| [sft-metrics-reflections.json](sft-metrics-reflections.json) (on Kuma: `sft/reflections/model/sft-metrics.json`) | `c1c8b2ed3ae54a48348deecc22b3f634b487753bcf5faa419d38ec189f1562ab` |
+| `eval/plain-epoch3/summary.json` (Kuma only) | `d9a8e4cdac2d95727712b96934da58cd4b6d599dd4575d76c8d99c74daa3e331` |
+| `eval/reflections-epoch3/summary.json` (Kuma only) | `1dddc0c6c8136ddde6fa5e18c9b22639b27bae747756c057c613a8334e87498d` |
+
+The two `sft-metrics` files are the trainer's unchanged output. Besides the loss they hold the learning rate and gradient norm at each logged step, which are outside the approved metrics and are not reported here. Sampled answers and judge outputs stay on Kuma under `$RUN/eval/` and are not in Git or W&B. Model weights are on Kuma scratch only.
 
 ## Limits
 
